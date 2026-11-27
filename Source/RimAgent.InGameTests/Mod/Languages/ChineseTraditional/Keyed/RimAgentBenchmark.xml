@@ -66,6 +66,14 @@
   <RimAgent.Benchmark.Task.skill_food_runway>技能：存糧天數</RimAgent.Benchmark.Task.skill_food_runway>
   <RimAgent.Benchmark.Task.skill_mood>技能：心情</RimAgent.Benchmark.Task.skill_mood>
   <RimAgent.Benchmark.Task.skill_schedule>技能：作息</RimAgent.Benchmark.Task.skill_schedule>
+  <RimAgent.Benchmark.Tier.endgame>[結局步驟]</RimAgent.Benchmark.Tier.endgame>
+  <RimAgent.Benchmark.Task.ship_layout>飛船佈局</RimAgent.Benchmark.Task.ship_layout>
+  <RimAgent.Benchmark.Task.ship_startup>啟動飛船反應爐</RimAgent.Benchmark.Task.ship_startup>
+  <RimAgent.Benchmark.Task.ship_board>進入休眠艙</RimAgent.Benchmark.Task.ship_board>
+  <RimAgent.Benchmark.Task.void_monolith>虛空巨石</RimAgent.Benchmark.Task.void_monolith>
+  <RimAgent.Benchmark.Task.skill_ship_research>技能：飛船研究</RimAgent.Benchmark.Task.skill_ship_research>
+  <RimAgent.Benchmark.Task.skill_ship_layout>技能：飛船佈局</RimAgent.Benchmark.Task.skill_ship_layout>
+  <RimAgent.Benchmark.Task.skill_royal_honor>技能：皇家榮譽</RimAgent.Benchmark.Task.skill_royal_honor>
   <RimAgent.Benchmark.Tier.skill>[技能比較]</RimAgent.Benchmark.Tier.skill>
   <RimAgent.Benchmark.SkillsDone>RimAgent 技能開關比較：{0}</RimAgent.Benchmark.SkillsDone>
 </LanguageData>

@@ -23,7 +23,7 @@ namespace RimAgent.InGameTests;
 /// 真模型 benchmark：在同一張地圖上依序下一組固定指令，每題前清空對話，跑完依遊戲狀態自動判分，
 /// 輸出成功率、工具呼叫與失敗數、耗時，用來比較模型與 RimAgent 版本。不是測試，不斷言。
 /// 只有隔離環境的 Config 有 <see cref="MarkerFileName"/> 才啟動；模型照 seed 進來的玩家設定，
-/// 標記檔根節點可帶 model="供應商:模型"、reasoning="強度" 覆寫，survey="true" 只比較勘查工具，selfcheck="true" 不叫模型只檢查題目；思考強度不沿用玩家設定，預設為中，Routing 是自動。結果附加到 SaveData/RimAgent/Benchmark.jsonl，
+/// 標記檔根節點可帶 model="供應商:模型"、reasoning="強度" 覆寫，survey="true" 只比較勘查工具，tier="endgame" 只跑結局步驟題，selfcheck="true" 不叫模型只檢查題目；思考強度不沿用玩家設定，預設為中，Routing 是自動。結果附加到 SaveData/RimAgent/Benchmark.jsonl，
 /// 最後一行 Log "[RimAgent.InGameTests] Benchmark DONE" 彙總。
 /// 也可在開發模式的除錯動作「RimAgent」分類手動起跑（全部、基本或高難度題），用目前的模型設定與開跑時選的思考強度，跑完還原。
 /// </summary>
@@ -40,6 +40,7 @@ public sealed partial class BenchmarkComponent : GameComponent
 
     private const string Basic = "basic";
     private const string Hard = "hard";
+    private const string Endgame = "endgame";
 
     // 高難度題的場景準備會生成物件或挑選對象，判分時要用同一批。
     private static Building _stove;
@@ -86,7 +87,9 @@ public sealed partial class BenchmarkComponent : GameComponent
         MineSteelTask(), DeconstructWallTask(), UnforbidWoodTask(), CancelCutTask(), AnimalAreaTask(),
         DraftMoveTask(), WearHatTask(), DoorHoldOpenTask(), AcceptQuestTask(),
         SurveyRichSoilTask(), SurveyWallGapTask(), SurveyFirmGroundTask(), SurveyClearGroundTask(), SurveyOreTask(), SurveyFordTask(),
-        SkillTriageTask(), SkillManhunterTask(), SkillNewColonistTask(), SkillFoodRunwayTask(), SkillMoodTask(), SkillScheduleTask()
+        SkillTriageTask(), SkillManhunterTask(), SkillNewColonistTask(), SkillFoodRunwayTask(), SkillMoodTask(), SkillScheduleTask(),
+        ShipLayoutTask(), ShipStartupTask(), ShipBoardTask(), MonolithTask(),
+        SkillShipResearchTask(), SkillShipLayoutTask(), SkillRoyalHonorTask()
     ];
 
     private static BenchTask StockpileTask() =>
@@ -312,9 +315,10 @@ public sealed partial class BenchmarkComponent : GameComponent
             return;
         }
         int rounds = Math.Clamp((int?)marker?.Attribute("rounds") ?? DefaultRounds, 1, MaxRounds);
-        if ((bool?)marker?.Attribute("survey") == true) _ = CompareSurveyAsync(isolated: true, rounds);
-        else if ((bool?)marker?.Attribute("skills") == true) _ = CompareSkillsAsync(isolated: true, rounds);
-        else _ = RunAsync(tier: null, isolated: true);
+        string tier = (string)marker?.Attribute("tier");
+        if ((bool?)marker?.Attribute("survey") == true || tier == Survey) _ = CompareSurveyAsync(isolated: true, rounds);
+        else if ((bool?)marker?.Attribute("skills") == true || tier == SkillTier) _ = CompareSkillsAsync(isolated: true, rounds);
+        else _ = RunAsync(tier, isolated: true);
     }
 
     /// <summary>同一時間只跑一輪：題目共用同一個會話與地圖。</summary>
@@ -539,6 +543,9 @@ public sealed partial class BenchmarkComponent : GameComponent
     [DebugAction("RimAgent", "Benchmark: hard tasks", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     private static void DebugRunHard() => ConfirmAndRun(Hard);
 
+    [DebugAction("RimAgent", "Benchmark: endgame steps", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    private static void DebugRunEndgame() => ConfirmAndRun(Endgame);
+
     [DebugAction("RimAgent", "Benchmark: inspect_area vs take_screenshot", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     private static void DebugRunSurvey() => ConfirmAndRun(Survey);
 
@@ -640,8 +647,8 @@ public sealed partial class BenchmarkComponent : GameComponent
         public string Seed { get; init; }
         public string Biome { get; init; }
         public int StartTick { get; init; }
-        public Dictionary<string, int> PassedByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Survey] = 0, [SkillTier] = 0 };
-        public Dictionary<string, int> InvalidByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Survey] = 0, [SkillTier] = 0 };
+        public Dictionary<string, int> PassedByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Endgame] = 0, [Survey] = 0, [SkillTier] = 0 };
+        public Dictionary<string, int> InvalidByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Endgame] = 0, [Survey] = 0, [SkillTier] = 0 };
         public Dictionary<string, bool?> TaskOutcomes { get; } = new(StringComparer.Ordinal);
         public int FallbackTasks { get; set; }
         public int PassedWithoutFallback { get; set; }

@@ -124,22 +124,11 @@ internal static class ShipLayoutCheck
         if (ctx.Spawned.Any(b => b.Destroyed)) ctx.Failures.Add("remove_blueprint touched a finished building");
     }
 
-    /// <summary>離地圖邊緣留一格：原版連通判定會讀零件外圍的格子，不檢查是否在圖內。</summary>
-    private static CellRect? FindClearArea(Map map)
-    {
-        for (int cx = 1; cx + Width < map.Size.x - 1; cx += 4)
-        {
-            for (int cz = 1; cz + Height < map.Size.z - 1; cz += 4)
-            {
-                var candidate = new CellRect(cx, cz, Width, Height);
-                if (candidate.Cells.All(c => !c.Fogged(map) && c.Standable(map) && c.GetEdifice(map) == null && c.GetThingList(map).TrueForAll(t => t is Plant))) return candidate;
-            }
-        }
-        return null;
-    }
+    /// <summary>OpenSite 離地圖邊緣留一格：原版連通判定會讀零件外圍的格子，不檢查是否在圖內。</summary>
+    private static CellRect? FindClearArea(Map map) => BenchmarkComponent.OpenSite(map, Width, Height);
 
     /// <summary>以左下角指定位置，換算成原版要的中心格。</summary>
-    private static IntVec3 CenterFor(ThingDef def, int minX, int minZ)
+    internal static IntVec3 CenterFor(ThingDef def, int minX, int minZ)
     {
         var probe = new IntVec3(minX, 0, minZ);
         CellRect occupied = GenAdj.OccupiedRect(probe, Rot4.North, def.size);

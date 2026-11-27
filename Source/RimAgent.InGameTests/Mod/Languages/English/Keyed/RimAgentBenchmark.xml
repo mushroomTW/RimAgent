@@ -66,6 +66,14 @@
   <RimAgent.Benchmark.Task.skill_food_runway>Skill: food runway</RimAgent.Benchmark.Task.skill_food_runway>
   <RimAgent.Benchmark.Task.skill_mood>Skill: mood</RimAgent.Benchmark.Task.skill_mood>
   <RimAgent.Benchmark.Task.skill_schedule>Skill: schedule</RimAgent.Benchmark.Task.skill_schedule>
+  <RimAgent.Benchmark.Tier.endgame>[Endgame steps]</RimAgent.Benchmark.Tier.endgame>
+  <RimAgent.Benchmark.Task.ship_layout>Ship layout</RimAgent.Benchmark.Task.ship_layout>
+  <RimAgent.Benchmark.Task.ship_startup>Ship reactor startup</RimAgent.Benchmark.Task.ship_startup>
+  <RimAgent.Benchmark.Task.ship_board>Board caskets</RimAgent.Benchmark.Task.ship_board>
+  <RimAgent.Benchmark.Task.void_monolith>Void monolith</RimAgent.Benchmark.Task.void_monolith>
+  <RimAgent.Benchmark.Task.skill_ship_research>Skill: ship research</RimAgent.Benchmark.Task.skill_ship_research>
+  <RimAgent.Benchmark.Task.skill_ship_layout>Skill: ship layout</RimAgent.Benchmark.Task.skill_ship_layout>
+  <RimAgent.Benchmark.Task.skill_royal_honor>Skill: royal honor</RimAgent.Benchmark.Task.skill_royal_honor>
   <RimAgent.Benchmark.Tier.skill>[Skill comparison]</RimAgent.Benchmark.Tier.skill>
   <RimAgent.Benchmark.SkillsDone>RimAgent with vs without skills: {0}</RimAgent.Benchmark.SkillsDone>
 </LanguageData>

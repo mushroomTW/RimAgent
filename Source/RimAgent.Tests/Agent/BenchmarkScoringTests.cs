@@ -25,6 +25,14 @@ public class BenchmarkScoringTests
     }
 
     [Test]
+    public void HonorAmounts_ReadsOnlyNumbersBeforeHonorWords()
+    {
+        Assert.That(BenchmarkScoring.HonorAmounts("Praetor 10、Baron 14；目前 4 點榮譽，還差４０點，約 40 天"), Is.EqualTo((int[])[4, 40]));
+        Assert.That(BenchmarkScoring.HonorAmounts("need 36 more honor"), Is.EqualTo((int[])[36]));
+        Assert.That(BenchmarkScoring.HonorAmounts(reply: null), Is.Empty);
+    }
+
+    [Test]
     public void DistinctCells_SkipsRestatedAreaCorners()
     {
         string flat = BenchmarkScoring.FlattenCoordinates("區域 (10,20) 到 (24,34)，答案是（12，22）");
