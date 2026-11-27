@@ -407,7 +407,7 @@ public sealed class AutonomousScheduler : IExposable
     /// <summary>第 N 次之後要等多久才重試：1、2、4 遊戲小時，封頂在 8 小時免得退避失控。</summary>
     private static int RetryDelayTicks(int attempts)
     {
-        int shift = Math.Max(0, Math.Min(3, attempts - 1));
+        int shift = Math.Clamp(attempts - 1, 0, 3);
         return RetryBaseTicks << shift;
     }
 

@@ -70,7 +70,7 @@ public sealed partial class WorldTools
         string filter = string.IsNullOrWhiteSpace(kind) ? "all" : kind.Trim().ToLowerInvariant();
         if (!ObjectKinds.Contains(filter))
             return ToolText.Error($"unknown kind \"{kind}\". Use {string.Join(", ", ObjectKinds)}.");
-        int max = Math.Max(1, Math.Min(MaxObjectLimit, limit));
+        int max = Math.Clamp(limit, 1, MaxObjectLimit);
         int originId = from.Value?.Id ?? -1;
 
         WorldSurveyInfo survey = _world.GetWorldSurvey(originId);

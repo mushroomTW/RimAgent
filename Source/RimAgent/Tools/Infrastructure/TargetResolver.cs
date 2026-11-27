@@ -8,8 +8,6 @@ namespace RimAgent.Tools;
 
 public static class TargetResolver
 {
-    public const string SelectionKeyword = "selection";
-
     public static readonly string[] EveryoneKeywords = ["all", "everyone", "*"];
 
     public static bool IsEveryoneKeyword(string? input)
@@ -164,11 +162,6 @@ public static class TargetResolver
     {
         if (bounds.Contains(x, z)) return null;
         return string.Create(CultureInfo.InvariantCulture, $"Error: cell ({x},{z}) is outside the map. Valid x is 0-{bounds.Width - 1}, valid z is 0-{bounds.Height - 1}.");
-    }
-
-    public static bool IsSelectionKeyword(string? area)
-    {
-        return string.Equals((area ?? string.Empty).Trim(), SelectionKeyword, StringComparison.OrdinalIgnoreCase);
     }
 
     private static IEnumerable<string> Names(ColonistInfo c)

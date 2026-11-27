@@ -492,21 +492,6 @@ public class ColonyAgentSessionTests
     }
 
     [Test]
-    public async Task UpdatedMaxStepsApplyWithoutReloading()
-    {
-        _client.CallTool("get_colony_overview", arguments: null); // 腳本用完會重複最後一則：模型永遠要求再呼叫工具
-        ColonyAgentSession session = NewSession(maxSteps: 8);
-        session.UpdateMaxSteps(2);
-
-        Assert.That(session.MaxSteps, Is.EqualTo(2));
-        await Assert.DoesNotThrowAsync(async () => await session.SendAsync("loop forever"));
-
-        Assert.That(_client.CallCount, Is.LessThanOrEqualTo(3));
-        Assert.That(session.Transcript.Snapshot().Count(e => e.Kind == TranscriptKind.Tool), Is.LessThanOrEqualTo(2));
-        Assert.That(session.IsBusy, Is.False);
-    }
-
-    [Test]
     public async Task EntriesOfOneInstructionShareAnInstructionId()
     {
         _client.CallTool("get_colony_overview", arguments: null).Reply("Two colonists.").Reply("Sure.");

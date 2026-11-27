@@ -11,7 +11,6 @@ public sealed class DecisionRiskChecker : IRiskChecker
 {
     public const double RiskThreshold = 0.6;
     public const double AuthorizedThreshold = 0.7;
-    private static readonly string[] _newlineSplit = ["\r\n", "\r", "\n"];
 
     private readonly IDecisionService? _decisionService;
     private readonly Func<IDecisionService?>? _serviceFactory;
@@ -207,43 +206,10 @@ public sealed class DecisionRiskChecker : IRiskChecker
         string kindInstructions = "What is the most significant effect of this action?";
         Dictionary<string, string> kindOptions = DefaultKindOptions();
 
-        string[] lines = markdown.Split(_newlineSplit, StringSplitOptions.None);
-        string? currentSection = null;
-        var sectionLines = new List<string>();
-
-        void ProcessSection(string? section, List<string> slines)
-        {
-            if (string.IsNullOrEmpty(section)) return;
-            string key = section.Trim().ToLowerInvariant();
-            if (key == "risk")
-            {
-                DecisionCriteriaParser.ParseNoulSection(slines, ref riskInstructions, ref riskWhenTrue, ref riskWhenFalse);
-            }
-            else if (key == "authorized")
-            {
-                DecisionCriteriaParser.ParseNoulSection(slines, ref authInstructions, ref authWhenTrue, ref authWhenFalse);
-            }
-            else if (key == "kind")
-            {
-                ParseChoiceSection(slines, ref kindInstructions, kindOptions);
-            }
-        }
-
-        foreach (string line in lines)
-        {
-            string trimmed = line.Trim();
-            if (trimmed.StartsWith("## ", StringComparison.Ordinal))
-            {
-                ProcessSection(currentSection, sectionLines);
-                currentSection = trimmed.Substring(3).Trim();
-                sectionLines.Clear();
-            }
-            else if (currentSection != null)
-            {
-                sectionLines.Add(line);
-            }
-        }
-        ProcessSection(currentSection, sectionLines);
+        Dictionary<string, List<string>> sections = DecisionCriteriaParser.SplitSections(markdown);
+        if (sections.TryGetValue("risk", out List<string>? risk)) DecisionCriteriaParser.ParseNoulSection(risk, ref riskInstructions, ref riskWhenTrue, ref riskWhenFalse);
+        if (sections.TryGetValue("authorized", out List<string>? auth)) DecisionCriteriaParser.ParseNoulSection(auth, ref authInstructions, ref authWhenTrue, ref authWhenFalse);
+        if (sections.TryGetValue("kind", out List<string>? kind)) ParseChoiceSection(kind, ref kindInstructions, kindOptions);
 
         var qRisk = DecisionQuestion.Noul("risk", riskInstructions, riskWhenTrue, riskWhenFalse);
         var qAuth = DecisionQuestion.Noul("authorized", authInstructions, authWhenTrue, authWhenFalse);

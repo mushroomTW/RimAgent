@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
+using static RimAgent.Agent.DecisionCriteriaParser;
 
 namespace RimAgent.Agent;
 
@@ -216,10 +217,5 @@ public sealed class DecisionReasoningRouter
             }
             sb.AppendLine(CultureInfo.InvariantCulture, $"assistant: {Escape(text)}");
         }
-    }
-
-    private static string Escape(string? value)
-    {
-        return (value ?? string.Empty).Replace("<", "\\<", StringComparison.Ordinal);
     }
 }

@@ -134,7 +134,7 @@ public sealed class SubagentTools
         string? model = _model?.Invoke(subagent.Name);
         ReasoningLevel reasoning = subagent.Reasoning ?? _reasoning?.Invoke() ?? ReasoningLevel.Auto;
         // 每個任務的迴圈不超過剩餘額度：額度共用，超過的迭代只會拿到錯誤。
-        int steps = remaining.HasValue ? Math.Max(1, Math.Min(MaxSteps, remaining.Value)) : MaxSteps;
+        int steps = remaining.HasValue ? Math.Clamp(remaining.Value, 1, MaxSteps) : MaxSteps;
 
         string[] reports;
         try

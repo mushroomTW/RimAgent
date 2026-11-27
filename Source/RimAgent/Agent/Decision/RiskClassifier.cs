@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
+using static RimAgent.Agent.DecisionCriteriaParser;
 
 namespace RimAgent.Agent;
 
@@ -128,16 +129,6 @@ public sealed class RiskClassifier : IRiskChecker
                Section("tool_name", q.ToolName) +
                Section("tool_arguments", q.Arguments) +
                Section("action_preview", q.Preview);
-    }
-
-    private static string Section(string tag, string? value)
-    {
-        return "<" + tag + ">\n" + Escape(value ?? string.Empty) + "\n</" + tag + ">\n";
-    }
-
-    private static string Escape(string value)
-    {
-        return value.Replace("<", "\\<", StringComparison.Ordinal);
     }
 
     /// <summary>找出回覆裡第一個 JSON 物件；兩個欄位缺一或值不合法就回 null（由呼叫端當失敗處理）。</summary>

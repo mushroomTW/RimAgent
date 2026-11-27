@@ -206,20 +206,6 @@ public static class AgentPackLoader
         body.Length = 0;
     }
 
-    /// <summary>只讀子代理（設定頁用，不必讀整個擴充包）；缺檔、壞檔一樣視為空。</summary>
-    public static IReadOnlyList<AgentSubagent> LoadSubagentsOnly(string? rootDir)
-    {
-        if (string.IsNullOrEmpty(rootDir)) return [];
-        try
-        {
-            return LoadSubagents(Path.Combine(rootDir, "Agents"));
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
-
     /// <summary>Agents/*/AGENT.md，依資料夾名排序；同名子代理只留第一個（名稱是設定頁與委派的鍵）。</summary>
     private static List<AgentSubagent> LoadSubagents(string agentsDir)
     {

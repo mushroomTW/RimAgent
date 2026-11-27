@@ -272,8 +272,8 @@ public sealed class MapOverviewTools
 
     internal static string Direction(MapSurvey survey, int x, int z)
     {
-        int col = Math.Min(2, Math.Max(0, x * 3 / Math.Max(1, survey.Width)));
-        int row = Math.Min(2, Math.Max(0, z * 3 / Math.Max(1, survey.Height)));
+        int col = Math.Clamp(x * 3 / Math.Max(1, survey.Width), 0, 2);
+        int row = Math.Clamp(z * 3 / Math.Max(1, survey.Height), 0, 2);
         string ns = row switch { 2 => "north", 0 => "south", _ => string.Empty };
         string ew = col switch { 2 => "east", 0 => "west", _ => string.Empty };
         if (ns.Length == 0 && ew.Length == 0) return "centre";

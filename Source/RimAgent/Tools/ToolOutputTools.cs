@@ -42,7 +42,7 @@ internal sealed class ToolOutputTools
 
     private static string Slice(string id, string text, int offset)
     {
-        int start = ToolOutputLimit.AlignToCharBoundary(text, Math.Max(0, Math.Min(offset, text.Length)));
+        int start = ToolOutputLimit.AlignToCharBoundary(text, Math.Clamp(offset, 0, text.Length));
         int end = ToolOutputLimit.AlignToCharBoundary(text, Math.Min(text.Length, start + SliceChars));
         string header = id + " characters " + start.ToString(CultureInfo.InvariantCulture) + "-" +
             end.ToString(CultureInfo.InvariantCulture) + " of " + text.Length.ToString(CultureInfo.InvariantCulture) + ":\n";

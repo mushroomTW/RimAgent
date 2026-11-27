@@ -338,12 +338,7 @@ public partial class Window_Agent
 
     private static bool ContainsAny(string text, params string[] keywords)
     {
-        if (string.IsNullOrEmpty(text)) return false;
-        for (int i = 0; i < keywords.Length; i++)
-        {
-            if (text.Contains(keywords[i], StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        return false;
+        return !string.IsNullOrEmpty(text) && keywords.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase));
     }
 
     private static IEnumerable<(string Text, LineKind Kind)> RenderAssistant(TranscriptEntry entry)

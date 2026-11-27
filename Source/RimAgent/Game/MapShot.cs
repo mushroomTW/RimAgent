@@ -59,7 +59,7 @@ public sealed class MapShotLayout
         int cellsHigh = rect.MaxZ - rect.MinZ + 1;
         int byWidth = (MaxEdge - left - right) / cellsWide;
         int byHeight = (MaxEdge - bottom - top) / cellsHigh;
-        int ppc = Math.Max(1, Math.Min(MaxPixelsPerCell, Math.Min(byWidth, byHeight)));
+        int ppc = Math.Clamp(Math.Min(byWidth, byHeight), 1, MaxPixelsPerCell);
 
         int step = GridSteps.FirstOrDefault(candidate => candidate * ppc >= MinGridSpacingPixels, GridSteps[GridSteps.Length - 1]);
         return new MapShotLayout(rect, ppc, step, left, right, bottom, top);

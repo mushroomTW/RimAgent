@@ -290,7 +290,7 @@ public sealed class ObserveTools
         {
             Kind = parsedKind,
             LabelContains = name ?? string.Empty,
-            Limit = Math.Max(1, Math.Min(200, limit <= 0 ? 20 : limit))
+            Limit = Math.Clamp(limit <= 0 ? 20 : limit, 1, 200)
         };
 
         Result<CellRectSpec?> area = TryResolveSearchArea(x1, z1, x2, z2);

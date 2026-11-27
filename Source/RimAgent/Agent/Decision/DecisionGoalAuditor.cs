@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using static RimAgent.Agent.DecisionCriteriaParser;
 
 namespace RimAgent.Agent;
 
@@ -27,7 +28,6 @@ public sealed class DecisionGoalAuditor
     public const int ReplyHeadChars = 2000;
     /// <summary>回覆結尾保留的字數：完成報告通常在最後。</summary>
     public const int ReplyTailChars = 8000;
-    private static readonly string[] _newlineSplit = ["\r\n", "\r", "\n"];
 
     private readonly IDecisionService? _decisionService;
     private readonly Func<IDecisionService?>? _serviceFactory;
@@ -146,16 +146,6 @@ public sealed class DecisionGoalAuditor
         return state;
     }
 
-    private static string Section(string tag, string value)
-    {
-        return "<" + tag + ">\n" + Escape(value ?? string.Empty) + "\n</" + tag + ">\n";
-    }
-
-    private static string Escape(string? value)
-    {
-        return (value ?? string.Empty).Replace("<", "\\<", StringComparison.Ordinal);
-    }
-
     private DecisionPlan ResolvePlan(string criteria)
     {
         ParsedPlan? current = _parsed;
@@ -183,43 +173,10 @@ public sealed class DecisionGoalAuditor
         string needsUserWhenTrue = "The agent asked the player a question, requested a decision, or paused for player intervention.";
         string needsUserWhenFalse = "The agent is not waiting for player guidance or input to proceed.";
 
-        string[] lines = markdown.Split(_newlineSplit, StringSplitOptions.None);
-        string? currentSection = null;
-        var sectionLines = new List<string>();
-
-        void ProcessSection(string? section, List<string> slines)
-        {
-            if (string.IsNullOrEmpty(section)) return;
-            string key = section.Trim().ToLowerInvariant();
-            if (key == "all_done")
-            {
-                DecisionCriteriaParser.ParseNoulSection(slines, ref allDoneInstructions, ref allDoneWhenTrue, ref allDoneWhenFalse);
-            }
-            else if (key == "remaining")
-            {
-                DecisionCriteriaParser.ParseNoulSection(slines, ref remainingInstructions, ref remainingWhenTrue, ref remainingWhenFalse);
-            }
-            else if (key == "needs_user")
-            {
-                DecisionCriteriaParser.ParseNoulSection(slines, ref needsUserInstructions, ref needsUserWhenTrue, ref needsUserWhenFalse);
-            }
-        }
-
-        foreach (string line in lines)
-        {
-            string trimmed = line.Trim();
-            if (trimmed.StartsWith("## ", StringComparison.Ordinal))
-            {
-                ProcessSection(currentSection, sectionLines);
-                currentSection = trimmed.Substring(3).Trim();
-                sectionLines.Clear();
-            }
-            else if (currentSection != null)
-            {
-                sectionLines.Add(line);
-            }
-        }
-        ProcessSection(currentSection, sectionLines);
+        Dictionary<string, List<string>> sections = DecisionCriteriaParser.SplitSections(markdown);
+        if (sections.TryGetValue("all_done", out List<string>? allDone)) DecisionCriteriaParser.ParseNoulSection(allDone, ref allDoneInstructions, ref allDoneWhenTrue, ref allDoneWhenFalse);
+        if (sections.TryGetValue("remaining", out List<string>? remaining)) DecisionCriteriaParser.ParseNoulSection(remaining, ref remainingInstructions, ref remainingWhenTrue, ref remainingWhenFalse);
+        if (sections.TryGetValue("needs_user", out List<string>? needsUser)) DecisionCriteriaParser.ParseNoulSection(needsUser, ref needsUserInstructions, ref needsUserWhenTrue, ref needsUserWhenFalse);
 
         var qAllDone = DecisionQuestion.Noul("all_done", allDoneInstructions, allDoneWhenTrue, allDoneWhenFalse);
         var qRemaining = DecisionQuestion.Noul("remaining", remainingInstructions, remainingWhenTrue, remainingWhenFalse);

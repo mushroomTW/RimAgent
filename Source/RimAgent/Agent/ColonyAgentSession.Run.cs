@@ -524,7 +524,7 @@ public sealed partial class ColonyAgentSession
         if (_invoking == null) return;
         int configured = MaxSteps;
         _invoking.MaximumIterationsPerRequest = overrideSteps.HasValue
-            ? Math.Max(1, Math.Min(configured, overrideSteps.Value))
+            ? Math.Clamp(overrideSteps.Value, 1, configured)
             : configured;
     }
 

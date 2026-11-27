@@ -377,17 +377,6 @@ public sealed partial class ColonyAgentSession
 
 #pragma warning restore MAAI001
 
-    /// <summary>
-    /// 更新工具迴圈的迭代上限，供有明確單輪預算的呼叫端使用。
-    /// 重設框架屬性不影響 AF session 的歷史。
-    /// </summary>
-    public void UpdateMaxSteps(int maxSteps)
-    {
-        int normalized = NormalizeSteps(maxSteps);
-        if (Interlocked.Exchange(ref _maxSteps, normalized) == normalized) return;
-        _invoking?.MaximumIterationsPerRequest = normalized;
-    }
-
     private static int NormalizeSteps(int maxSteps)
     {
         return Math.Max(1, maxSteps);
