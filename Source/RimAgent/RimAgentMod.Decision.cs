@@ -54,6 +54,39 @@ public partial class RimAgentMod
             OpenFrameworkSettings();
         }
         if (ok) DrawDecisionTest(listing, SubIndent);
+        // 紀錄跟目前供應商狀態無關：換供應商或缺金鑰時也要看得到過去的校準。
+        DrawDecisionCalibration(listing, SubIndent);
+    }
+
+    private static IReadOnlyList<CalibrationRow>? _calibrationRows;
+
+    private static void DrawDecisionCalibration(Listing_Standard listing, float indent)
+    {
+        Rect row = listing.GetRect(28f);
+        var buttonRect = new Rect(row.x + indent, row.y, 130f, 26f);
+        if (Widgets.ButtonText(buttonRect, "RimAgent.Settings.DecisionCalibration".Translate()))
+        {
+            _calibrationRows = RimAgentGameComponent.Ledger.Summarize();
+        }
+        TooltipHandler.TipRegion(buttonRect, "RimAgent.Settings.DecisionCalibrationTip".Translate());
+        if (_calibrationRows == null) return;
+        if (_calibrationRows.Count == 0)
+        {
+            Widgets.Label(new Rect(buttonRect.xMax + 8f, row.y + 3f, row.xMax - buttonRect.xMax - 8f, 24f),
+                "RimAgent.Settings.DecisionCalibrationEmpty".Translate());
+            return;
+        }
+        foreach (CalibrationRow r in _calibrationRows)
+        {
+            string text = r.Brier is double brier
+                ? "RimAgent.Settings.DecisionCalibrationRow".Translate(
+                    r.Site + "/" + r.Question, r.Count, r.Labeled, brier.ToString("0.000", CultureInfo.InvariantCulture),
+                    (r.MeanProbability ?? 0d).ToString("P0", CultureInfo.CurrentCulture),
+                    (r.PositiveRate ?? 0d).ToString("P0", CultureInfo.CurrentCulture)).ToString()
+                : "RimAgent.Settings.DecisionCalibrationUnlabeled".Translate(r.Site + "/" + r.Question, r.Count).ToString();
+            listing.Label(text);
+        }
+        listing.Gap(6f);
     }
 
     private static bool DrawDecisionSettings(Listing_Standard listing)

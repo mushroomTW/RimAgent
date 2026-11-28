@@ -153,6 +153,11 @@
   <RimAgent.Settings.DecisionTestFailed>Failed: {0}</RimAgent.Settings.DecisionTestFailed>
   <RimAgent.Settings.DecisionTestUnavailable>Cannot test: no decision provider is available.</RimAgent.Settings.DecisionTestUnavailable>
   <RimAgent.Settings.DecisionTestNoAnswer>The model returned no answer.</RimAgent.Settings.DecisionTestNoAnswer>
+  <RimAgent.Settings.DecisionCalibration>Calibration</RimAgent.Settings.DecisionCalibration>
+  <RimAgent.Settings.DecisionCalibrationTip>Reads the decision ledger (requires run recording) and scores each decision point against what happened afterwards with the Brier score, to tune confidence thresholds. Lower is better; only labeled decisions count.</RimAgent.Settings.DecisionCalibrationTip>
+  <RimAgent.Settings.DecisionCalibrationEmpty>No decisions recorded yet.</RimAgent.Settings.DecisionCalibrationEmpty>
+  <RimAgent.Settings.DecisionCalibrationRow>{0}: {1} decisions, {2} labeled, Brier {3} (mean probability {4}, actual {5})</RimAgent.Settings.DecisionCalibrationRow>
+  <RimAgent.Settings.DecisionCalibrationUnlabeled>{0}: {1} decisions, none labeled yet</RimAgent.Settings.DecisionCalibrationUnlabeled>
   <RimAgent.Settings.DecisionDefault>Default (follow framework)</RimAgent.Settings.DecisionDefault>
   <RimAgent.Settings.DecisionFallbackReasoning>Fallback reasoning:</RimAgent.Settings.DecisionFallbackReasoning>
   <RimAgent.Settings.DecisionFallbackReasoningTip>Reasoning level used when the decision model is unsure or unavailable. Default leaves it to the model.</RimAgent.Settings.DecisionFallbackReasoningTip>

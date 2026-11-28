@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using HarmonyLib;
 using System.IO;
 using DevTools.Testing;
 using RimAgent.UI;
@@ -89,6 +91,29 @@ internal sealed class AgentUiDriverTests
         Find.WindowStack.TryRemove(typeof(Window_BenchmarkStart), doCloseSound: false);
         BenchmarkComponent.Scores.Remove((null, ReasoningLevel.Medium));
         if (hadScore) BenchmarkComponent.Scores[(null, ReasoningLevel.Medium)] = saved;
+    }
+
+    [Test]
+    public static IEnumerator DecisionCalibrationRendersInSettings()
+    {
+        RimAgentSettings settings = RimAgentMod.Settings;
+        bool recordRuns = settings.recordRuns;
+        settings.recordRuns = true;
+        DecisionLedger ledger = RimAgentGameComponent.Ledger;
+        ledger.Label(ledger.Record("triage", "needs_action", 0.8, 0.3, acted: true), true, "model");
+        ledger.Label(ledger.Record("auto_speed", "speed", 0.7, 0.5, acted: true), false, "player");
+        ledger.Record("goal_audit", "all_done", 0.6, 0.5, acted: true);
+        settings.recordRuns = recordRuns;
+
+        RimAgentMod mod = LoadedModManager.GetMod<RimAgentMod>();
+        Traverse.Create<RimAgentMod>().Field("_calibrationRows").SetValue(ledger.Summarize());
+        Traverse.Create(mod).Field("_tab").SetValue(Enum.Parse(AccessTools.Inner(typeof(RimAgentMod), "SettingsTab"), "Automation"));
+        Traverse.Create(mod).Field("_settingsScrollPosition").SetValue(new Vector2(0f, 100000f));
+        Find.WindowStack.Add(new RimWorld.Dialog_ModSettings(mod));
+        IEnumerator capture = AgentUiDriver.CaptureProof("decision-calibration", frames: 6);
+        while (capture.MoveNext()) yield return capture.Current;
+        Expect.IsTrue(Find.WindowStack.IsOpen<RimWorld.Dialog_ModSettings>(), "設定視窗應已開啟");
+        Find.WindowStack.TryRemove(typeof(RimWorld.Dialog_ModSettings), doCloseSound: false);
     }
 
     [Test]

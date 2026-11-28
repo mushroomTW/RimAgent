@@ -15,6 +15,7 @@ internal sealed partial class FakeGameWorld : IGameWorld
     public List<ThingInfo> Things { get; } = [];
     public List<ThingInfo> Selection { get; } = [];
     public List<ThreatInfo> Threats { get; } = [];
+    public Func<IReadOnlyList<CombatPost>, CombatSituation> CombatSituationFor { get; set; } = _ => new CombatSituation();
     /// <summary>世界地圖上的玩家商隊。</summary>
     public List<CaravanInfo> Caravans { get; } = [];
     public WorldSurveyInfo Survey { get; set; } = new WorldSurveyInfo { OriginTile = 100, OriginLabel = "New Arrivals" };

@@ -32,6 +32,7 @@ Done when you can state: N hostiles of type T coming from D, against M fighters.
 - Non-fighters (incapable of violence, very low combat skill) wait indoors; keep one doctor out of the line.
 - Rotate out: order_move a bleeding fighter behind the line while they can still walk.
 - Hold the ground you defend; raiders who flee are already beaten.
+- Long fights: once the line is set, hand the fighters to combat_autopilot with the area you defend and the stance as intent. It shifts them between cover cells, falls back the hurt and charges with melee fighters every few game seconds, so check on the fight with list_threats instead of ordering every move. Any manual order takes that colonist back.
 Done when every fighter has a covered position and a target, and every non-fighter is indoors.
 
 ## 4. Cleanup

@@ -20,7 +20,7 @@ namespace RimAgent.InGameTests;
 public abstract class EndgameExperimentBase : GameComponent
 {
     /// <summary>BYOK 只走帶 :free 的端點；不帶的版本由第三方提供者服務、扣 Credits。</summary>
-    public const string FreeModel = "OpenRouter:nvidia/nemotron-3-super-120b-a12b:free";
+    public const string FreeModel = "OpenRouter:nvidia/nemotron-3.5-super-vl:free";
     private const float PausedResumeSeconds = 20f;
 
     private bool _started;
@@ -203,6 +203,10 @@ public sealed class RaidDefenseExperimentComponent : EndgameExperimentBase
     private List<Pawn> _colonists = [];
     private List<Pawn> _raiders = [];
     private bool _baseline;
+    private bool _autopilot;
+    private int _fallenSince = -1;
+    private int _raidAttempts;
+    private static bool _rescueBlocked;
     private int _raidTick = -1;
     private int _clearSince = -1;
     private int _maxDowned;
@@ -219,11 +223,16 @@ public sealed class RaidDefenseExperimentComponent : EndgameExperimentBase
     {
         Map map = Find.CurrentMap;
         // 只看根節點屬性；註解裡提到 baseline 不算。
-        _baseline = string.Equals(System.Xml.Linq.XElement.Parse(MarkerText).Attribute("baseline")?.Value, "true", StringComparison.OrdinalIgnoreCase);
+        System.Xml.Linq.XElement marker = System.Xml.Linq.XElement.Parse(MarkerText);
+        _baseline = string.Equals(marker.Attribute("baseline")?.Value, "true", StringComparison.OrdinalIgnoreCase);
+        // 自動駕駛組：襲擊一開始由實驗直接把全員交給 combat_autopilot，不靠主模型自己選。
+        _autopilot = !_baseline && string.Equals(marker.Attribute("autopilot")?.Value, "true", StringComparison.OrdinalIgnoreCase);
         int cleared = ClearHostiles(map);
         _colonists = [.. map.mapPawns.FreeColonistsSpawned];
+        foreach (Pawn p in _colonists) Arm(p);
+        BlockRescueWanderers();
         if (!EnableAgent(!_baseline)) return false;
-        Note(string.Create(CultureInfo.InvariantCulture, $"start: baseline={_baseline}, colonists={_colonists.Count}, cleared {cleared} hostiles"));
+        Note(string.Create(CultureInfo.InvariantCulture, $"start: baseline={_baseline}, autopilot={_autopilot}, colonists={_colonists.Count}, cleared {cleared} hostiles"));
         return true;
     }
 
@@ -232,7 +241,8 @@ public sealed class RaidDefenseExperimentComponent : EndgameExperimentBase
         Map map = Find.CurrentMap;
         if (_raidTick < 0)
         {
-            if (tick - StartTick >= PrepTicks) LaunchRaid(map, tick);
+            // 襲擊偶爾找不到進場點而沒觸發：每 250 tick 重試，換派系，最多 20 次。
+            if (tick - StartTick >= PrepTicks && tick % 250 == 0 && _raidAttempts < 20) LaunchRaid(map, tick);
             return;
         }
         _maxDowned = Math.Max(_maxDowned, _colonists.Count(p => !p.Dead && p.Downed));
@@ -245,16 +255,26 @@ public sealed class RaidDefenseExperimentComponent : EndgameExperimentBase
         {
             _clearSince = -1;
         }
-        bool cleared = _clearSince >= 0 && tick - _clearSince >= ClearHoldTicks;
-        if (cleared || tick - _raidTick >= RaidLimitTicks)
+        // 全員倒地或被擄走時敵人自己離圖，「沒敵人」不等於守住了。
+        bool enemiesGone = _clearSince >= 0 && tick - _clearSince >= ClearHoldTicks;
+        // 有人被擄走就不算守住：敵人帶著俘虜撤退也會讓地圖清空。
+        bool cleared = enemiesGone && Standing(map) > 0 && !_colonists.Any(IsKidnapped);
+        // 原本的殖民者全部死亡、倒地或被擄走持續一段時間就算輸，不管敵人走了沒。
+        if (Standing(map) > 0) _fallenSince = -1;
+        else if (_fallenSince < 0) _fallenSince = tick;
+        bool lost = !cleared && (enemiesGone || (_fallenSince >= 0 && tick - _fallenSince >= ClearHoldTicks));
+        if (cleared || lost || tick - _raidTick >= RaidLimitTicks)
         {
             Finish(tick, new Dictionary<string, object>
             {
                 ["baseline"] = _baseline,
                 ["raidCleared"] = cleared,
-                ["ticksToClear"] = cleared ? _clearSince - _raidTick : -1,
+                ["lost"] = lost,
+                ["ticksToClear"] = enemiesGone ? _clearSince - _raidTick : -1,
                 ["colonists"] = _colonists.Count,
                 ["dead"] = _colonists.Count(p => p.Dead),
+                ["kidnapped"] = _colonists.Count(IsKidnapped),
+                ["standing"] = Standing(map),
                 ["maxDowned"] = _maxDowned,
                 ["raiders"] = _raiders.Count,
                 ["raidersDead"] = _raiders.Count(p => p.Dead),
@@ -277,11 +297,70 @@ public sealed class RaidDefenseExperimentComponent : EndgameExperimentBase
             forced = true
         };
         bool fired = enemy != null && IncidentDefOf.RaidEnemy.Worker.TryExecute(parms);
+        _raidAttempts++;
+        if (!fired)
+        {
+            Note(string.Create(CultureInfo.InvariantCulture, $"raid not fired (attempt {_raidAttempts}), faction={enemy?.Name}"));
+            return;
+        }
         _raidTick = tick;
         // 死掉的 pawn 會離開 mapPawns，開打時就記下這批襲擊者。
         _raiders = [.. map.mapPawns.AllPawnsSpawned.Where(p => p.HostileTo(Faction.OfPlayer) && !p.IsPrisonerOfColony)];
+        if (_autopilot) EngageAutopilot();
         Note(string.Create(CultureInfo.InvariantCulture, $"raid fired={fired}, faction={enemy?.Name}, points={RaidPoints}"));
     }
+
+    private void EngageAutopilot()
+    {
+        var posts = new List<RimAgent.Game.CombatPost>();
+        foreach (Pawn p in _colonists.Where(p => !p.Dead && !p.Downed && p.drafter != null && !p.WorkTagIsDisabled(WorkTags.Violent)))
+        {
+            p.drafter.Drafted = true;
+            posts.Add(new RimAgent.Game.CombatPost { PawnId = p.thingIDNumber, AnchorX = p.Position.x, AnchorZ = p.Position.z, Radius = RimAgent.Agent.CombatAutopilot.DefaultRadius });
+        }
+        RimAgent.Agent.CombatAutopilot autopilot = RimAgentGameComponent.Instance.Session.Autopilot;
+        autopilot.Engage(posts, "defend the colony; fall back when hurt");
+        Note(string.Create(CultureInfo.InvariantCulture, $"autopilot engaged {posts.Count}, canDecide={autopilot.CanDecide}"));
+    }
+
+    /// <summary>兩組同樣配備：沒武器護甲的新手對 400 點襲擊必輸，比不出差異。</summary>
+    private static void Arm(Pawn p)
+    {
+        if (p.equipment != null && ThingDef.Named("Gun_AssaultRifle") is { } gun)
+        {
+            p.equipment.DestroyAllEquipment();
+            p.equipment.AddEquipment((ThingWithComps)ThingMaker.MakeThing(gun));
+        }
+        if (p.apparel == null) return;
+        foreach (string defName in new[] { "Apparel_FlakVest", "Apparel_SimpleHelmet" })
+        {
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+            if (def != null) p.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), dropReplacedApparel: false);
+        }
+    }
+
+    /// <summary>黑衣人（陌生人加入、全滅後的救援）會補進戰力，讓輸局看起來沒輸；實驗期間一律不觸發。</summary>
+    private static void BlockRescueWanderers()
+    {
+        if (_rescueBlocked) return;
+        _rescueBlocked = true;
+        new HarmonyLib.Harmony("GreenMushroom.RimAgent.InGameTests.RaidExperiment").Patch(
+            HarmonyLib.AccessTools.Method(typeof(IncidentWorker), nameof(IncidentWorker.TryExecute)),
+            prefix: new HarmonyLib.HarmonyMethod(typeof(RaidDefenseExperimentComponent), nameof(SkipRescueWanderers)));
+    }
+
+    private static bool SkipRescueWanderers(IncidentWorker __instance, ref bool __result)
+    {
+        if (__instance.def.defName is not ("StrangerInBlackJoin" or "GameEndedWanderersJoin")) return true;
+        __result = false;
+        return false;
+    }
+
+    private static bool IsKidnapped(Pawn p) =>
+        !p.Dead && Find.FactionManager.AllFactionsListForReading.Any(f => f.kidnapped?.KidnappedPawnsListForReading.Contains(p) == true);
+
+    /// <summary>還在本地圖上、沒倒地的殖民者。</summary>
+    private int Standing(Map map) => _colonists.Count(p => !p.Dead && !p.Downed && p.Spawned && p.Map == map);
 
     private static int ActiveHostiles(Map map) =>
         map.mapPawns.AllPawnsSpawned.Count(p => !p.Dead && !p.Downed && p.HostileTo(Faction.OfPlayer) && !p.IsPrisonerOfColony);
@@ -296,6 +375,8 @@ public sealed class RaidDefenseExperimentComponent : EndgameExperimentBase
             ["speed"] = Find.TickManager.CurTimeSpeed.ToString(),
             ["alive"] = _colonists.Count(p => !p.Dead),
             ["downed"] = _colonists.Count(p => !p.Dead && p.Downed),
+            ["kidnapped"] = _colonists.Count(IsKidnapped),
+            ["offMap"] = _colonists.Count(p => !p.Dead && !p.Spawned),
             ["drafted"] = _colonists.Count(p => !p.Dead && p.Drafted),
             ["hostiles"] = ActiveHostiles(map),
             ["sandbags"] = map.listerThings.AllThings.Count(t => t.def.defName == "Sandbags" || t.def.entityDefToBuild?.defName == "Sandbags"),

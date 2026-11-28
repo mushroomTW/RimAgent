@@ -153,6 +153,11 @@
   <RimAgent.Settings.DecisionTestFailed>失敗：{0}</RimAgent.Settings.DecisionTestFailed>
   <RimAgent.Settings.DecisionTestUnavailable>無法測試：沒有可用的決策供應商。</RimAgent.Settings.DecisionTestUnavailable>
   <RimAgent.Settings.DecisionTestNoAnswer>模型沒有回傳答案。</RimAgent.Settings.DecisionTestNoAnswer>
+  <RimAgent.Settings.DecisionCalibration>校準統計</RimAgent.Settings.DecisionCalibration>
+  <RimAgent.Settings.DecisionCalibrationTip>讀取決策紀錄（需開啟執行紀錄），依事後結果計算各決策點的 Brier 分數，用來調整信心門檻。分數越低越準；只計有標籤的判斷。</RimAgent.Settings.DecisionCalibrationTip>
+  <RimAgent.Settings.DecisionCalibrationEmpty>還沒有決策紀錄。</RimAgent.Settings.DecisionCalibrationEmpty>
+  <RimAgent.Settings.DecisionCalibrationRow>{0}：{1} 筆，已標 {2}，Brier {3}（平均機率 {4}，實際 {5}）</RimAgent.Settings.DecisionCalibrationRow>
+  <RimAgent.Settings.DecisionCalibrationUnlabeled>{0}：{1} 筆，尚無標籤</RimAgent.Settings.DecisionCalibrationUnlabeled>
   <RimAgent.Settings.DecisionDefault>預設（沿用框架設定）</RimAgent.Settings.DecisionDefault>
   <RimAgent.Settings.DecisionFallbackReasoning>備援思考強度：</RimAgent.Settings.DecisionFallbackReasoning>
   <RimAgent.Settings.DecisionFallbackReasoningTip>決策模型把握不足或無法使用時的思考強度。「預設」就是不指定，沿用模型本身的設定。</RimAgent.Settings.DecisionFallbackReasoningTip>

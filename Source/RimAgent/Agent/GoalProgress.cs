@@ -82,10 +82,12 @@ public static partial class GoalProgress
             + "[[GOAL:COMPLETE]] only when verified, [[GOAL:BLOCKED:short-key]] when blocked, or [[GOAL:CONTINUE]] otherwise.";
     }
 
+    public const double AuditThreshold = 0.5;
+
     public static GoalAuditVerdict CombineAudit(double allDone, double remaining, double needsUser)
     {
-        if (needsUser >= 0.5) return GoalAuditVerdict.Blocked;
-        if (allDone >= 0.5 && remaining < 0.5) return GoalAuditVerdict.Complete;
+        if (needsUser >= AuditThreshold) return GoalAuditVerdict.Blocked;
+        if (allDone >= AuditThreshold && remaining < AuditThreshold) return GoalAuditVerdict.Complete;
         return GoalAuditVerdict.Continue;
     }
 

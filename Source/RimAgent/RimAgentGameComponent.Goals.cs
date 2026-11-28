@@ -16,6 +16,7 @@ public partial class RimAgentGameComponent
     {
         string trimmed = (goal ?? string.Empty).Trim();
         if (trimmed.Length == 0 || trimmed.Length > MaxGoalChars || _goals.Count >= MaxGoals) return false;
+        ResolveGoalAuditLabel(trimmed);
         _goals.Add(trimmed);
         if (_goals.Count == 1)
         {
@@ -336,6 +337,7 @@ public partial class RimAgentGameComponent
         {
             verdict = GoalAuditVerdict.Continue;
         }
+        RecordGoalAudit(objective, audit, verdict == GoalAuditVerdict.Complete);
 
         switch (verdict)
         {
@@ -350,6 +352,30 @@ public partial class RimAgentGameComponent
             default:
                 ApplyAuditContinue(session, objective, reply, decision, audit);
                 break;
+        }
+    }
+
+    /// <summary>判成完成的目標，玩家一天內又加回同一句就算判錯；過了一天沒加回才算判對（下一次稽核或加目標時結算）。</summary>
+    private void RecordGoalAudit(string objective, GoalAuditResult audit, bool completed)
+    {
+        ResolveGoalAuditLabel(null);
+        string? id = Ledger.Record("goal_audit", "all_done", audit.AllDoneProbability, GoalProgress.AuditThreshold, completed);
+        if (completed && id != null) _goalAuditPending = (objective, id, CurrentTick() ?? 0);
+    }
+
+    private void ResolveGoalAuditLabel(string? addedGoal)
+    {
+        if (_goalAuditPending is not { } pending) return;
+        // 先看時限：過了一天才又加回同一句，是新的工作，不是當初判錯。
+        if ((CurrentTick() ?? pending.Tick) - pending.Tick >= RimWorld.GenDate.TicksPerDay)
+        {
+            Ledger.Label(pending.DecisionId, true, "player");
+            _goalAuditPending = null;
+        }
+        else if (addedGoal != null && string.Equals(addedGoal, pending.Objective, StringComparison.OrdinalIgnoreCase))
+        {
+            Ledger.Label(pending.DecisionId, false, "player");
+            _goalAuditPending = null;
         }
     }
 

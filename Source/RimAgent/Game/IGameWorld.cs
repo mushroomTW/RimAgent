@@ -22,6 +22,7 @@ public interface IGameWorld
     IReadOnlyList<PendingChoiceInfo> GetPendingChoices();
     PowerInfo GetPower();
     IReadOnlyList<ThreatInfo> GetThreats();
+    CombatSituation GetCombatSituation(IReadOnlyList<CombatPost> posts);
     ResearchInfo GetResearch();
     TimeSpeedInfo GetTimeSpeed();
     IReadOnlyList<MapInfo> GetMaps();

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -70,6 +72,72 @@ public class AutoTimeSpeedTests
         Assert.That(auto.Step("Normal", safe: true, T0, () => "state"), Is.EqualTo("Superfast"));
         Assert.That(auto.Desired, Is.EqualTo("Superfast"));
         Assert.That(auto.Step("Superfast", safe: true, T0.AddSeconds(3), () => "state"), Is.Null);
+    }
+
+    [Test]
+    public void PlayerOverrideLabelsTheDecisionWrongAndSurvivingToTheNextAskLabelsItRight()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "rimagent-ledger-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var ledger = new DecisionLedger(() => folder);
+            var auto = new AutoTimeSpeed(() => new FakeService("superfast", 0.8), ledger);
+            Assert.That(auto.Step("Normal", safe: true, T0, () => "state"), Is.EqualTo("Superfast"));
+            // 撐到下一次詢問沒被改：上一筆算接受。
+            Assert.That(auto.Step("Superfast", safe: true, T0.AddSeconds(61), () => "state"), Is.Null);
+            // 玩家改回正常：這一筆算推翻。
+            auto.Step("Normal", safe: true, T0.AddSeconds(64), () => "state");
+
+            CalibrationRow row = ledger.Summarize().Single();
+            Assert.That(row.Site, Is.EqualTo("auto_speed"));
+            Assert.That(row.Count, Is.EqualTo(2));
+            Assert.That(row.Labeled, Is.EqualTo(2));
+            Assert.That(row.PositiveRate, Is.EqualTo(0.5).Within(1e-9));
+            Assert.That(row.Brier, Is.EqualTo((0.04 + 0.64) / 2).Within(1e-9));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void OverrideAfterSafetyRulesTookOverIsNotBlamedOnTheDecisionModel()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "rimagent-ledger-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var ledger = new DecisionLedger(() => folder);
+            var auto = new AutoTimeSpeed(() => new FakeService("superfast", 0.8), ledger);
+            auto.Step("Normal", safe: true, T0, () => "state");
+            Assert.That(auto.Step("Superfast", safe: false, T0.AddSeconds(3), () => "state"), Is.EqualTo("Normal"));
+            auto.Step("Fast", safe: false, T0.AddSeconds(6), () => "state");
+
+            Assert.That(ledger.Summarize().Single().Labeled, Is.Zero);
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void UnknownSpeedValueIsNotRecordedAsAModelChoice()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "rimagent-ledger-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var ledger = new DecisionLedger(() => folder);
+            var auto = new AutoTimeSpeed(() => new FakeService("slow", 0.9), ledger);
+            auto.Step("Normal", safe: true, T0, () => "state");
+            auto.Step("Superfast", safe: true, T0.AddSeconds(3), () => "state");
+
+            Assert.That(ledger.Summarize().Single().Labeled, Is.Zero);
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Test]

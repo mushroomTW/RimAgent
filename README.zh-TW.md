@@ -12,9 +12,9 @@
 
 **以自然語言管理你的 RimWorld 殖民地。**
 
-專為 RimWorld 1.7 設計的遊戲內 AI 助手。透過 82 項工具，以自然語言查詢殖民地、下達命令，並自行選擇操作前的把關方式。
+專為 RimWorld 1.7 設計的遊戲內 AI 助手。透過 83 項工具，以自然語言查詢殖民地、下達命令，並自行選擇操作前的把關方式。
 
-**RimWorld 1.7** &nbsp;·&nbsp; **82 項工具** &nbsp;·&nbsp; **主動照顧** &nbsp;·&nbsp; **支援 MCP 擴充**
+**RimWorld 1.7** &nbsp;·&nbsp; **83 項工具** &nbsp;·&nbsp; **主動照顧** &nbsp;·&nbsp; **支援 MCP 擴充**
 
 [![RimWorld 1.7](https://img.shields.io/badge/RimWorld-1.7-10b981.svg?style=flat)](#先決條件)
 [![RimLLM Framework](https://img.shields.io/badge/RimLLM_Framework-%E2%89%A5_2026.11.24.2-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
@@ -53,7 +53,7 @@
 ## 功能亮點
 - **Agent 互通（A2A）：** 同一台電腦上的其他 AI agent（例如寫程式的助理）可以透過 A2A 協定（JSON-RPC 或 gRPC）下指令給 RimAgent。
 
-- **82 項專屬工具：** 完整涵蓋殖民地狀態查詢、即時調度指令、網頁搜尋，以及存檔專屬與跨存檔的全域記憶。
+- **83 項專屬工具：** 完整涵蓋殖民地狀態查詢、即時調度指令、網頁搜尋，以及存檔專屬與跨存檔的全域記憶。
 - **四種安全執行模式：** 支援逐條命令確認、日常自動／重大操作確認、AI 智慧安全審查（自動模式），或完全放行的自主授權。
 - **自主事件響應與持續目標：** 主動應對襲擊、傷亡、崩潰等突發危機，定時巡檢基地，並支援以 `/goal` 佇列多步驟長期目標。
 - **子代理與模型分工：** 助手可將自足任務交派給具備獨立工具與模型的子代理（唯讀任務支援並行處理）；子代理、自動模式分類器與 `/compact` 摘要皆可獨立配置專用模型與推理強度。

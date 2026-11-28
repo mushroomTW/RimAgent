@@ -142,6 +142,7 @@ internal sealed class AutonomousRunner
         // 停止且沒消耗工具配額就不吃冷卻（其他條件不受影響）。
         if (used > 0 || !stopped) _scheduler.RecordRun(finishTick, used, request.Config);
         _scheduler.RecordRunFinished(request.Trigger, finishTick);
+        if (!stopped) request.Finished?.Invoke(instructionId);
 
         AgentErrorKind? error = transcript.ErrorKindOf(instructionId);
         if (error == AgentErrorKind.RateLimited)
@@ -184,4 +185,7 @@ internal sealed class AutonomousRunRequest
 
     /// <summary>執行紀錄用的起跑脈絡；沒開執行紀錄時為 null。</summary>
     public AutonomousRunInfo? RunInfo { get; init; }
+
+    /// <summary>這輪跑完（玩家沒按停止）時帶入這句的指令編號。</summary>
+    public Action<int>? Finished { get; init; }
 }

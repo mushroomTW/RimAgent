@@ -147,9 +147,12 @@ public partial class RimAgentGameComponent
         {
             try
             {
-                if (signals.HasValue && await TriageSkipsAsync(session, trigger, signals.Value, tick, generation, token)) return;
+                (bool skip, string? triageDecision) = signals.HasValue
+                    ? await TriageSkipsAsync(session, trigger, signals.Value, tick, generation, token)
+                    : (false, null);
+                if (skip) return;
                 if (!_runner.IsCurrent(generation)) return;
-                await RunAutonomousAsync(new AutonomousRunContext(session, trigger, tick, config, signals, detail), generation, token);
+                await RunAutonomousAsync(new AutonomousRunContext(session, trigger, tick, config, signals, detail, triageDecision), generation, token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -177,11 +180,11 @@ public partial class RimAgentGameComponent
         });
     }
 
-    /// <summary>決策模型不可用時回傳 false（照常叫主 LLM）。</summary>
-    private async Task<bool> TriageSkipsAsync(ColonyAgentSession session, AutonomousTrigger trigger, AutonomousSignals signals, int tick, int generation, CancellationToken cancellationToken)
+    /// <summary>決策模型不可用時回傳 false（照常叫主 LLM）。沒跳過時一併回傳校準紀錄的 id，等主模型跑完再補標籤。</summary>
+    private async Task<(bool Skip, string? DecisionId)> TriageSkipsAsync(ColonyAgentSession session, AutonomousTrigger trigger, AutonomousSignals signals, int tick, int generation, CancellationToken cancellationToken)
     {
         RimAgentSettings? settings = RimAgentMod.Settings;
-        if (settings == null || !settings.decisionTriageUpkeep || !DecisionAutonomousTriage.IsTriaged(trigger)) return false;
+        if (settings == null || !settings.decisionTriageUpkeep || !DecisionAutonomousTriage.IsTriaged(trigger)) return (false, null);
         string? lastReply = null;
         float? hoursAgo = null;
         if (_lastAutoReplies.TryGetValue(trigger, out (string Reply, int Tick) last))
@@ -190,13 +193,16 @@ public partial class RimAgentGameComponent
             hoursAgo = Math.Max(0, tick - last.Tick) / 2500f;
         }
         TriageVerdict? verdict = await Triage.EvaluateAsync(trigger, signals, lastReply, hoursAgo, cancellationToken);
-        if (!_runner.IsCurrent(generation) || verdict == null || !verdict.Skip) return false;
+        if (!_runner.IsCurrent(generation) || verdict == null) return (false, null);
+        string? decisionId = Ledger.Record("triage", DecisionAutonomousTriage.QuestionId,
+            verdict.Probability, DecisionAutonomousTriage.SkipBelow, acted: !verdict.Skip);
+        if (!verdict.Skip) return (false, decisionId);
         _scheduler.Defer(trigger, CurrentTick() ?? tick);
         string notice = $"System One judged that {DescribeGiveUp(trigger)} needs no action yet " +
                         $"(need {ToolText.Pct((float)verdict.Probability)}); it will check again in an hour.";
         if (_triageNoticed.Add(trigger)) session.Transcript.Add(new TranscriptEntry { Kind = TranscriptKind.Notice, Text = notice });
         LogSystemOne("triage", notice);
-        return true;
+        return (true, decisionId);
     }
 
     /// <summary>System One 不經主 LLM 的判斷也記進執行紀錄（開啟執行紀錄時），之後才量得出準確率。</summary>
@@ -234,7 +240,9 @@ public partial class RimAgentGameComponent
             Config = run.Config,
             Instruction = instruction,
             MaxToolSteps = run.Session.Mode == AgentMode.Autonomous ? null : AutonomousRunMaxSteps,
-            RunInfo = RimAgentMod.Settings?.recordRuns == true ? BuildRunInfo(run.Trigger, run.Tick, run.Signals) : null
+            RunInfo = RimAgentMod.Settings?.recordRuns == true ? BuildRunInfo(run.Trigger, run.Tick, run.Signals) : null,
+            Finished = run.TriageDecision == null ? null : instructionId => Ledger.Label(run.TriageDecision,
+                DecisionAutonomousTriage.RunChangedColony(run.Session.Transcript.Snapshot(), instructionId), "model")
         }, generation, token);
         if (completed) HandleAutonomousReply(run.Trigger, reply, generation);
     }
@@ -245,7 +253,8 @@ public partial class RimAgentGameComponent
         int Tick,
         AutonomousConfig Config,
         AutonomousSignals? Signals,
-        string? Detail);
+        string? Detail,
+        string? TriageDecision = null);
 
     private string? BuildAutonomousInstruction(AutonomousTrigger trigger)
     {

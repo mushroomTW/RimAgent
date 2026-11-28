@@ -12,9 +12,9 @@
 
 **Run your RimWorld colony in natural language.**
 
-An in-game AI agent for RimWorld 1.7. Inspect your colony and issue orders in natural language through 82 tools, with control over when actions require approval.
+An in-game AI agent for RimWorld 1.7. Inspect your colony and issue orders in natural language through 83 tools, with control over when actions require approval.
 
-**RimWorld 1.7** &nbsp;·&nbsp; **82 Tools** &nbsp;·&nbsp; **Proactive Care** &nbsp;·&nbsp; **MCP Extensible**
+**RimWorld 1.7** &nbsp;·&nbsp; **83 Tools** &nbsp;·&nbsp; **Proactive Care** &nbsp;·&nbsp; **MCP Extensible**
 
 [![RimWorld 1.7](https://img.shields.io/badge/RimWorld-1.7-10b981.svg?style=flat)](#prerequisites)
 [![RimLLM Framework](https://img.shields.io/badge/RimLLM_Framework-%E2%89%A5_2026.11.24.2-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
@@ -53,7 +53,7 @@ The agent uses tools to inspect the current map and execute authorized actions. 
 ## Highlights
 - **Agent-to-Agent (A2A):** Other AI agents on the same computer, such as a coding assistant, can send instructions to RimAgent over the A2A protocol (JSON-RPC or gRPC).
 
-- **82 Tools:** Comprehensive capabilities to inspect colony state, issue real-time orders, search the web, and manage dual-scope memories (global and save-specific).
+- **83 Tools:** Comprehensive capabilities to inspect colony state, issue real-time orders, search the web, and manage dual-scope memories (global and save-specific).
 - **Four execution modes:** Select from strict step-by-step confirmation, routine actions with major action gating, automated AI safety classification (Auto mode), or unrestricted autonomous execution.
 - **Autonomous events and goals:** Proactively handle emergencies, manage routine base upkeep, perform scheduled patrols, or queue multi-step persistent tasks via `/goal`.
 - **Subagents and model roles:** Delegate self-contained missions to subagents with isolated tools and contexts (read-only tasks run in parallel); assign dedicated models and reasoning levels to subagents, the Auto-mode classifier, and `/compact` summaries.

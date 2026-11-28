@@ -153,6 +153,11 @@
   <RimAgent.Settings.DecisionTestFailed>失败：{0}</RimAgent.Settings.DecisionTestFailed>
   <RimAgent.Settings.DecisionTestUnavailable>无法测试：没有可用的决策供应商。</RimAgent.Settings.DecisionTestUnavailable>
   <RimAgent.Settings.DecisionTestNoAnswer>模型没有返回答案。</RimAgent.Settings.DecisionTestNoAnswer>
+  <RimAgent.Settings.DecisionCalibration>校准统计</RimAgent.Settings.DecisionCalibration>
+  <RimAgent.Settings.DecisionCalibrationTip>读取决策记录（需开启运行记录），依事后结果计算各决策点的 Brier 分数，用来调整置信门槛。分数越低越准；只计有标签的判断。</RimAgent.Settings.DecisionCalibrationTip>
+  <RimAgent.Settings.DecisionCalibrationEmpty>还没有决策记录。</RimAgent.Settings.DecisionCalibrationEmpty>
+  <RimAgent.Settings.DecisionCalibrationRow>{0}：{1} 笔，已标 {2}，Brier {3}（平均概率 {4}，实际 {5}）</RimAgent.Settings.DecisionCalibrationRow>
+  <RimAgent.Settings.DecisionCalibrationUnlabeled>{0}：{1} 笔，尚无标签</RimAgent.Settings.DecisionCalibrationUnlabeled>
   <RimAgent.Settings.DecisionDefault>默认（沿用框架设置）</RimAgent.Settings.DecisionDefault>
   <RimAgent.Settings.DecisionFallbackReasoning>备援思考强度：</RimAgent.Settings.DecisionFallbackReasoning>
   <RimAgent.Settings.DecisionFallbackReasoningTip>决策模型把握不足或无法使用时的思考强度。“默认”就是不指定，沿用模型本身的设置。</RimAgent.Settings.DecisionFallbackReasoningTip>

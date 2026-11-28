@@ -1107,7 +1107,7 @@ public class ColonyAgentSessionTests
     public void RegistryExposesAllTools()
     {
         var registry = new AgentToolRegistry(_world, new AgentTranscript());
-        Assert.That(registry.All.Count, Is.EqualTo(81));
+        Assert.That(registry.All.Count, Is.EqualTo(82));
         var observeOnly = new ToolPermissions();
         observeOnly.Set(ToolCategory.Observe, value: true);
         Assert.That(registry.Select(observeOnly).Count, Is.EqualTo(22));

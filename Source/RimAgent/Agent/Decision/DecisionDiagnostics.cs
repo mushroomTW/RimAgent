@@ -14,7 +14,16 @@ internal static class DecisionDiagnostics
 
     internal static void Warn(string component, Exception ex)
     {
-        string message = "RimAgent " + component + ": decision model call failed, using fallback (" + (ex?.Message ?? "unknown") + ")";
+        Emit("RimAgent " + component + ": decision model call failed, using fallback (" + (ex?.Message ?? "unknown") + ")");
+    }
+
+    internal static void WarnLedger(Exception ex)
+    {
+        Emit("RimAgent decision ledger write failed (" + (ex?.Message ?? "unknown") + ")");
+    }
+
+    private static void Emit(string message)
+    {
         if (Seen.Count >= MaxDistinct && !Seen.ContainsKey(message)) return;
         if (!Seen.TryAdd(message, 0)) return;
         try

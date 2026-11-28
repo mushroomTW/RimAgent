@@ -14,11 +14,13 @@ public sealed class CombatTools
 
     private readonly IGameWorld _world;
     private readonly ConfirmationGate? _gate;
+    private readonly CombatAutopilot? _autopilot;
 
-    public CombatTools(IGameWorld world, ConfirmationGate? gate = null)
+    public CombatTools(IGameWorld world, ConfirmationGate? gate = null, CombatAutopilot? autopilot = null)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _gate = gate;
+        _autopilot = autopilot;
     }
 
     [AgentTool("draft", ToolCategory.Combat, ToolRisk.Safe)]
@@ -47,6 +49,7 @@ public sealed class CombatTools
             if (r.Success) done.Add(c);
             else failures.Add($"{c.Name}: {r.Message}");
         }
+        if (!drafted) _autopilot?.Release(done.Select(c => c.Id));
 
         string verb = drafted ? "Drafted" : "Undrafted";
         if (done.Count == 0) return ToolText.Error($"nobody could be {verb.ToLowerInvariant()}. " + string.Join("; ", failures));
@@ -82,6 +85,7 @@ public sealed class CombatTools
             if (r.Success) moved.Add(c);
             else failures.Add($"{c.Name}: {r.Message}");
         }
+        _autopilot?.Release(moved.Select(c => c.Id));
 
         if (moved.Count == 0) return ToolText.Error($"nobody could move to {ToolText.Cell(x, z)}. " + string.Join("; ", failures));
         string summary = $"Ordered {ToolText.Names(moved)} to move to {ToolText.Cell(x, z)}.";
@@ -117,6 +121,7 @@ public sealed class CombatTools
             if (r.Success) attacking.Add(c);
             else failures.Add($"{c.Name}: {r.Message}");
         }
+        _autopilot?.Release(attacking.Select(c => c.Id));
 
         if (attacking.Count == 0) return ToolText.Error(string.Create(CultureInfo.InvariantCulture, $"nobody could attack {targetLabel} [{targetId}]. ") + string.Join("; ", failures));
         string summary = string.Create(CultureInfo.InvariantCulture, $"Ordered {ToolText.Names(attacking)} to attack {targetLabel} [{targetId}].");
@@ -139,9 +144,63 @@ public sealed class CombatTools
         if (blocked != null) return blocked;
 
         CommandResult r = _world.OrderJob(pawn.Value.Id, kind, targetId);
+        if (r.Success) _autopilot?.Release([pawn.Value.Id]);
         if (!r.Success) return ToolText.Error(string.Create(CultureInfo.InvariantCulture, $"{pawn.Value.Name} cannot {kind} [{targetId}]: {r.Message}"));
         return string.Create(CultureInfo.InvariantCulture, $"Ordered {pawn.Value.Name} to {kind} [{targetId}]: {r.Message}.");
     }
+
+    [AgentTool("combat_autopilot", ToolCategory.Combat, ToolRisk.Confirm)]
+    [Description("Hands drafted colonists to a fast tactical reflex for the rest of the fight: every few game seconds the decision model picks, for each colonist, to stay, move to a nearby cover cell, fall back, or (melee only) charge the nearest enemy, from options the game computes (cover, line of sight, range). Drafted colonists fire on their own. You set who, the area to hold and the intent; the reflex never leaves that area. It ends by itself when no hostiles remain; a colonist who is downed, undrafted, or given order_move/order_attack/order_job leaves it. Needs the decision model.")]
+    public string SetCombatAutopilot(
+        [Description("Colonist names or ids separated by commas, or \"all\".")] string colonists,
+        [Description("true to hand them to the reflex, false to take them back.")] bool enabled,
+        [Description("Optional: x of the area to hold; with z. Omit (-1) to hold around each colonist's current cell.")] int x = -1,
+        [Description("Optional: z of the area to hold.")] int z = -1,
+        [Description("How far from the area center the reflex may move them, in cells.")] int radius = CombatAutopilot.DefaultRadius,
+        [Description("Optional: the plan in a sentence, e.g. \"hold the north gate, fall back to the hospital if hurt\". Shown to the decision model every beat.")] string intent = "")
+    {
+        Result<List<ColonistInfo>> pawns = TargetResolver.ResolveColonists(colonists, _world.GetColonists());
+        if (!pawns.Success) return pawns.Error;
+
+        if (!enabled)
+        {
+            string? stopBlocked = ToolText.Blocked(_gate, $"would take {ToolText.Names(pawns.Value)} back from the combat reflex; they keep their current orders.");
+            if (stopBlocked != null) return stopBlocked;
+            _autopilot?.Release(pawns.Value.Select(c => c.Id));
+            return $"Combat autopilot off for {ToolText.Names(pawns.Value)}; they keep their current orders.";
+        }
+
+        bool fixedArea = x >= 0 && z >= 0;
+        if (fixedArea)
+        {
+            string? outOfBounds = TargetResolver.CheckCell(x, z, _world.GetMapBounds());
+            if (outOfBounds != null) return outOfBounds;
+        }
+        if (radius < 1) return ToolText.Error("radius must be at least 1 cell.");
+        // 決策模型在閘門之前查：別讓玩家先按了確認才知道用不了。
+        if (_autopilot?.CanDecide != true) return NeedsDecisionModel;
+
+        string area = fixedArea ? $"within {radius} cells of {ToolText.Cell(x, z)}" : $"within {radius} cells of where each one stands";
+        string? blocked = ToolText.Blocked(_gate, $"would hand {ToolText.Names(pawns.Value)} to the combat reflex {area} (drafted first if needed).");
+        if (blocked != null) return blocked;
+
+        var posts = new List<CombatPost>();
+        var enrolled = new List<ColonistInfo>();
+        var failures = new List<string>();
+        foreach (ColonistInfo c in pawns.Value)
+        {
+            if (!TryPrepareColonistForCombat(c, failures, out _)) continue;
+            posts.Add(new CombatPost { PawnId = c.Id, AnchorX = fixedArea ? x : c.X, AnchorZ = fixedArea ? z : c.Z, Radius = radius });
+            enrolled.Add(c);
+        }
+        if (enrolled.Count == 0) return ToolText.Error("nobody could join the combat reflex. " + string.Join("; ", failures));
+        _autopilot.Engage(posts, intent);
+
+        string summary = $"Combat autopilot on for {ToolText.Names(enrolled)}, {area}. It repositions them every few game seconds and ends when no hostiles remain.";
+        return failures.Count == 0 ? summary : summary + " Skipped: " + string.Join("; ", failures);
+    }
+
+    private static readonly string NeedsDecisionModel = ToolText.Error("combat autopilot needs the decision model, which is not set up. Position colonists with order_move instead.");
 
     private string? ResolveTargetLabel(int targetId)
     {

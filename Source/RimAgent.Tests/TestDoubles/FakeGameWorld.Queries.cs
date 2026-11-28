@@ -100,6 +100,8 @@ internal sealed partial class FakeGameWorld
 
     public IReadOnlyList<ThreatInfo> GetThreats() => Threats;
 
+    public CombatSituation GetCombatSituation(IReadOnlyList<CombatPost> posts) => CombatSituationFor(posts);
+
     public IReadOnlyList<TraderInfo> GetTraders() => Traders;
 
     public ResearchInfo GetResearch() => Research;

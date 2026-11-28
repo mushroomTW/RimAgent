@@ -96,7 +96,7 @@ public sealed partial class ColonyAgentSession
     /// <param name="decisionService">測試用決策模型服務；null 則透過 DecisionServiceFactory 建立。</param>
     /// <param name="router">測試用決策模型分流器；null 則透過 DecisionServiceFactory 建立。</param>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "DI constructor with optional dependencies for testing")]
-    public ColonyAgentSession(IChatClient innerClient, IGameWorld world, Func<ToolPermissions> permissions, int maxSteps, Func<AgentMode>? mode = null, Func<string?>? instructions = null, McpManager? mcp = null, IChatClient? classifierClient = null, Func<string?>? classifierModel = null, Func<string?>? classifierPrompt = null, Func<string, int?>? contextWindowLookup = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<IReadOnlyList<AgentSkill>>? skillsProvider = null, Func<IReadOnlyList<AgentSubagent>>? subagentsProvider = null, ModelRouting? routing = null, Func<string?>? decisionRiskCriteria = null, IDecisionService? decisionService = null, DecisionReasoningRouter? router = null, Func<string, bool?>? visionLookup = null, Func<string, int?>? outputLimitLookup = null)
+    public ColonyAgentSession(IChatClient innerClient, IGameWorld world, Func<ToolPermissions> permissions, int maxSteps, Func<AgentMode>? mode = null, Func<string?>? instructions = null, McpManager? mcp = null, IChatClient? classifierClient = null, Func<string?>? classifierModel = null, Func<string?>? classifierPrompt = null, Func<string, int?>? contextWindowLookup = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<IReadOnlyList<AgentSkill>>? skillsProvider = null, Func<IReadOnlyList<AgentSubagent>>? subagentsProvider = null, ModelRouting? routing = null, Func<string?>? decisionRiskCriteria = null, IDecisionService? decisionService = null, DecisionReasoningRouter? router = null, Func<string, bool?>? visionLookup = null, Func<string, int?>? outputLimitLookup = null, DecisionLedger? decisionLedger = null)
     {
         ArgumentNullException.ThrowIfNull(innerClient);
         ArgumentNullException.ThrowIfNull(world);
@@ -105,6 +105,7 @@ public sealed partial class ColonyAgentSession
 
         Transcript = new AgentTranscript { Observer = RecordTranscriptEntry };
         Undo = new WorkUndoStack();
+        Autopilot = new CombatAutopilot(world, () => decisionService ?? DecisionServiceFactory.Create(), decisionLedger);
         ConfirmGate = new ConfirmationGate(mode);
         _world = world;
         _memory = memory ?? new AgentMemoryStore();
@@ -121,7 +122,7 @@ public sealed partial class ColonyAgentSession
         _loopGuard = new FailureLoopGuard(NotifyStuck);
 
         _registry = new AgentToolRegistry(world, Transcript, Undo, ConfirmGate, mcp, classifier, _memory, useLocalSearch, searxngUrl, skillsProvider, _interjections, Activity,
-            layoutsEnabled: () => RimAgentMod.Settings?.layouts ?? true, loopGuard: _loopGuard);
+            layoutsEnabled: () => RimAgentMod.Settings?.layouts ?? true, loopGuard: _loopGuard, combatAutopilot: Autopilot);
         // 子代理用原始 client：它的用量不該蓋掉標題列顯示的主模型輸入 token。
         _subagents = new SubagentTools(new ThinkingActivityClient(innerClient, Activity, Transcript), _registry, Transcript, subagentsProvider, _permissions,
             routing?.SubagentModel, routing?.SubagentReasoning, () => ConfirmGate.RemainingToolBudget, RecordModelResponse, MaxOutputFor);
@@ -254,6 +255,8 @@ public sealed partial class ColonyAgentSession
     public Func<bool>? ConfirmAutonomousMajor { get; set; }
 
     public WorkUndoStack Undo { get; }
+
+    public CombatAutopilot Autopilot { get; }
 
     public ConfirmationGate ConfirmGate { get; }
 

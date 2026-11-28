@@ -33,6 +33,7 @@ public class CommandGateTests
         ["order_move"] = Args(("colonists", "Ali"), ("x", 12), ("z", 12)),
         ["order_attack"] = Args(("colonists", "Ali"), ("targetId", 900)),
         ["order_job"] = Args(("colonist", "Ali"), ("job", "capture"), ("targetId", 900)),
+        ["combat_autopilot"] = Args(("colonists", "Ali"), ("enabled", true), ("x", 12), ("z", 12), ("radius", 8), ("intent", "hold the gate")),
         ["set_forbidden"] = Args(("forbidden", false), ("x1", -1), ("z1", -1), ("x2", -1), ("z2", -1), ("filter", "")),
         ["choose_option"] = Args(("choiceId", "letter-12"), ("option", 1)),
         ["use_gizmo"] = Args(("thingId", 300), ("gizmo", "Launch ship")),
@@ -73,6 +74,15 @@ public class CommandGateTests
     };
 
     /// <summary>不經 IGameWorld 的命令（放行時不會留下 Calls）。</summary>
+    private sealed class IdleDecisions : IDecisionService
+    {
+        public Task<DecisionResult> EvaluateAsync(string state, DecisionPlan plan, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new DecisionResult());
+    }
+
+    /// <summary>combat_autopilot 要有決策模型才會預覽或執行。</summary>
+    private static CombatAutopilot Autopilot(FakeGameWorld world) => new(world, () => new IdleDecisions());
+
     private static readonly HashSet<string> NotRecordedInWorld =
     [
         "mcp_call_tool", "file_memory_write", "file_memory_delete", "file_memory_replace", "file_memory_replace_lines", "web_search"
@@ -137,7 +147,7 @@ public class CommandGateTests
     [Test]
     public void EveryCommandToolIsRegisteredHere()
     {
-        var registry = new AgentToolRegistry(_world, new AgentTranscript());
+        var registry = new AgentToolRegistry(_world, new AgentTranscript(), undo: null, gate: null, combatAutopilot: Autopilot(_world));
         List<string> commands = [.. registry.All.OfType<AIFunction>().Select(t => t.Name).Where(n => registry.RiskOf(n) != ToolRisk.Query)];
 
         Assert.That(commands, Is.EquivalentTo(ValidArguments.Keys), "每個命令工具都要在 ValidArguments 登記一組有效參數");
@@ -147,7 +157,7 @@ public class CommandGateTests
     public async Task BlockedCommandToolsPreviewWithoutTouchingWorld()
     {
         // 確認模式的閘門擋下所有命令，正好用來驗證每個命令工具都有預覽分支。
-        var registry = new AgentToolRegistry(_world, new AgentTranscript(), undo: null, new ConfirmationGate(() => AgentMode.Confirm));
+        var registry = new AgentToolRegistry(_world, new AgentTranscript(), undo: null, new ConfirmationGate(() => AgentMode.Confirm), combatAutopilot: Autopilot(_world));
 
         foreach (AIFunction tool in registry.All.OfType<AIFunction>())
         {
@@ -169,7 +179,7 @@ public class CommandGateTests
         {
             if (NotRecordedInWorld.Contains(name)) continue;
             FakeGameWorld world = NewWorld();
-            var registry = new AgentToolRegistry(world, new AgentTranscript(), undo: null, new ConfirmationGate(() => AgentMode.Autonomous));
+            var registry = new AgentToolRegistry(world, new AgentTranscript(), undo: null, new ConfirmationGate(() => AgentMode.Autonomous), combatAutopilot: Autopilot(world));
             AIFunction tool = registry.All.OfType<AIFunction>().Single(t => t.Name == name);
 
             string text = (await tool.InvokeAsync(new AIFunctionArguments(ValidArguments[name])))?.ToString();
@@ -185,7 +195,7 @@ public class CommandGateTests
         foreach (string name in ValidArguments.Keys)
         {
             FakeGameWorld world = NewWorld();
-            var registry = new AgentToolRegistry(world, new AgentTranscript(), undo: null, new ConfirmationGate(() => AgentMode.Confirm));
+            var registry = new AgentToolRegistry(world, new AgentTranscript(), undo: null, new ConfirmationGate(() => AgentMode.Confirm), combatAutopilot: Autopilot(world));
             AIFunction tool = registry.All.OfType<AIFunction>().Single(t => t.Name == name);
 
             string text = (await tool.InvokeAsync(new AIFunctionArguments(ValidArguments[name])))?.ToString();
@@ -202,7 +212,7 @@ public class CommandGateTests
         Assert.That(gate.Mode, Is.EqualTo(AgentMode.Confirm));
 
         FakeGameWorld world = NewWorld();
-        var registry = new AgentToolRegistry(world, new AgentTranscript(), undo: null, gate);
+        var registry = new AgentToolRegistry(world, new AgentTranscript(), undo: null, gate, combatAutopilot: Autopilot(world));
         AIFunction tool = registry.All.OfType<AIFunction>().Single(t => t.Name == "set_work_priorities");
 
         string text = (await tool.InvokeAsync(new AIFunctionArguments(ValidArguments["set_work_priorities"])))?.ToString();

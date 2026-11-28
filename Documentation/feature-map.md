@@ -57,12 +57,14 @@
 | 行動預算與冷卻 | 模組設定 | `AutonomousTests` |
 | 自動遊戲速度 | 主動照顧期間 | `AutoTimeSpeedTests` |
 | 決策模型分流與目標審計 | 框架 Decision 分頁設定決策模型；模型選單選「自動」 | `DecisionTests`、`DecisionRoutingTests`、`SystemOneTests`；遊戲內 `SystemOneCheck` |
+| 決策校準紀錄 | 開啟執行紀錄；模組設定「自動化」分頁的「校準統計」 | `DecisionLedgerTests`、`AutoTimeSpeedTests`；遊戲內 `AgentUiDriverTests.DecisionCalibrationRendersInSettings`（截圖 `decision-calibration`） |
 
 ## 工具與擴充
 
 | 功能 | 怎麼操作到 | 證明 |
 | --- | --- | --- |
 | 遊戲工具（觀察、工作、建造、戰鬥、交易、醫療、囚犯、動物、區域、生產、時間、存檔、世界、商隊、任務、飛船） | 模型呼叫；設定可依類別開關 | `Tools/*Tests`；遊戲內 `MapWorldTests.*` |
+| 戰鬥自動駕駛 | 主模型呼叫 `combat_autopilot`（需決策模型） | `CombatAutopilotTests`、`CommandGateTests`；遊戲內 `MapWorldTests.CombatSituationListsLegalCoverOptionsAndAutopilotMovesThere` |
 | 地圖截圖與總覽 | `view_map` 類工具 | `MapShotTests`、`MapOverviewToolsTests`；遊戲內 `MapViewCheck` |
 | 房型藍圖 | `place_blueprint shape=layout` | `BuildToolsTests`；遊戲內 `LayoutCheck`、`ShipLayoutCheck`（截圖） |
 | 腳本工具 `run_script` | 模型呼叫 | `ScriptToolsTests`；遊戲內 `VisionScriptCheck` |

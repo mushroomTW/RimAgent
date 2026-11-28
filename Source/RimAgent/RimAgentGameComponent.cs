@@ -64,7 +64,7 @@ public partial class RimAgentGameComponent : GameComponent
     private const double SpeedCheckSeconds = 3;
     private DateTime _nextSpeedCheckAt;
     private readonly AutoTimeSpeed _autoSpeed = new(
-        () => DecisionServiceFactory.Create());
+        () => DecisionServiceFactory.Create(), Ledger);
     private DateTime _nextDialogRetryAt;
     private const double DialogRetrySeconds = 60;
     private volatile CancellationTokenSource? _goalCts;
@@ -79,6 +79,8 @@ public partial class RimAgentGameComponent : GameComponent
     private GoalPauseReason _goalPauseReason;
     private bool _goalNeedsVerification;
     private string? _goalAuditNote;
+    /// <summary>判成完成、還在等玩家反應的那次稽核；不存檔，讀檔後就不標。</summary>
+    private (string Objective, string DecisionId, int Tick)? _goalAuditPending;
     private DecisionGoalAuditor? _goalAuditor;
     internal DecisionGoalAuditor GoalAuditor
     {
@@ -105,6 +107,9 @@ public partial class RimAgentGameComponent : GameComponent
             ModVersion = LoadedModManager.GetMod<RimAgentMod>()?.Content?.ModMetaData?.ModVersion ?? string.Empty,
             GameTick = CurrentTick
         });
+    private static readonly Lazy<DecisionLedger> SharedLedger =
+        new(() => new DecisionLedger(() => RunLogWriter.DefaultFolder, () => RimAgentMod.Settings?.recordRuns == true));
+    internal static DecisionLedger Ledger => SharedLedger.Value;
     /// <summary>統計跨存檔共用同一個檔案；讀檔重建會話時沿用同一個實例，免得兩份各自覆寫。</summary>
     private static readonly Lazy<ToolUsageStats> SharedToolUsage =
         new(() => new ToolUsageStats(System.IO.Path.Combine(RunLogWriter.DefaultFolder, ToolUsageStats.FileName)),
@@ -435,12 +440,30 @@ public partial class RimAgentGameComponent : GameComponent
         TickAutoTimeSpeed();
     }
 
+    /// <summary>放在 Tick：暫停時不該決策；沒有接手中的殖民者時只是一次判斷。</summary>
+    private void TickCombatAutopilot(int tick)
+    {
+        ColonyAgentSession? session = _session;
+        if (session == null || !session.Autopilot.IsActive) return;
+        try
+        {
+            string? notice = session.Autopilot.Update(tick);
+            if (notice != null) session.Transcript.Add(new TranscriptEntry { Kind = TranscriptKind.Notice, Text = notice });
+        }
+        catch (Exception ex)
+        {
+            session.Autopilot.ReleaseAll();
+            WarnOnce("RimAgent combat autopilot failed and was turned off: " + ex.Message);
+        }
+    }
+
     public override void GameComponentTick()
     {
         base.GameComponentTick();
+        int tick = Find.TickManager.TicksGame;
+        TickCombatAutopilot(tick);
         RimAgentSettings? settings = RimAgentMod.Settings;
         if (settings == null) return;
-        int tick = Find.TickManager.TicksGame;
         if (tick % SignalCheckIntervalTicks != 0) return;
         if (settings.GetAllow(ToolCategory.Save))
         {
@@ -527,7 +550,8 @@ public partial class RimAgentGameComponent : GameComponent
                 CompactReasoning = () => settings.compactReasoning,
                 SubagentModel = _ => settings.ResolveSubagentModel(_session?.CurrentAgentModel),
                 SubagentReasoning = () => settings.subagentReasoning
-            });
+            },
+            decisionLedger: Ledger);
         session.Reasoning = settings.reasoning;
         session.ReasoningRouting = settings.reasoningRouting;
         session.ConfirmAutonomousMajor = () => settings.confirmAutonomousMajor;

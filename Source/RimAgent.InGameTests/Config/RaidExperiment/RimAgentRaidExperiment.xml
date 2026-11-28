@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   08 防禦實驗的啟動標記（EndgameExperiments.cs 的 RaidDefenseExperimentComponent）。
-  根節點帶 baseline="true" 屬性時不開 Agent，當對照組；本檔沒有，跑 Agent 組。
+  根節點帶 baseline="true" 屬性時不開 Agent，當對照組；帶 autopilot="true" 時襲擊一開始就把全員交給 combat_autopilot；本檔都沒有，跑 Agent 組。
   對照組請另存一份根節點加上該屬性的同名檔帶入。
   run_test_cycle 的 seed_config 要同時帶入：
     1. 本檔

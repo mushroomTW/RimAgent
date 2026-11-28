@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using RimAgent.Tools;
 
 namespace RimAgent.Agent;
 
@@ -38,6 +41,16 @@ public sealed class DecisionAutonomousTriage
     public static bool IsTriaged(AutonomousTrigger trigger)
     {
         return trigger == AutonomousTrigger.Alert;
+    }
+
+    /// <summary>校準標籤：篩成「要處理」後主模型這輪真的改了殖民地（成功的非查詢工具），才算判對；記憶、網頁與委派不碰殖民地。</summary>
+    public static bool RunChangedColony(IEnumerable<TranscriptEntry> entries, int instructionId)
+    {
+        return entries.Any(e => e.InstructionId == instructionId && e.Kind == TranscriptKind.Tool
+            && e.ToolRisk != ToolRisk.Query && !e.Failed && !e.Cancelled
+            && e.ToolCategory != ToolCategory.Memory && e.ToolCategory != ToolCategory.Web
+            && e.ToolCategory != ToolCategory.Agents
+            && !(e.Result ?? string.Empty).StartsWith(ToolText.ConfirmationPrefix, StringComparison.Ordinal));
     }
 
     /// <returns>分流裁決結果；不需分流或無服務時回傳 null。</returns>
