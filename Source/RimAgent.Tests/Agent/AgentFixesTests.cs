@@ -212,12 +212,4 @@ public class AgentFixesTests
         Assert.That(restored.DurationMs, Is.EqualTo(1234));
     }
 
-    [Test]
-    public void AgentPackFrontmatterIgnoresDashesInsideValues()
-    {
-        AgentSkill skill = AgentPackLoader.ParseSkill("s", "---\nname: x\ndescription: a --- b\n---\nBody text");
-
-        Assert.That(skill.Description, Is.EqualTo("a --- b"));
-        Assert.That(skill.Body, Is.EqualTo("Body text"));
-    }
 }

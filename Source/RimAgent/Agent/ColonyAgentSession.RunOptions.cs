@@ -75,6 +75,7 @@ public sealed partial class ColonyAgentSession
             ? _subagents.Available(permissions)
             : [];
         if (subagents.Count > 0) tools.Add(_subagents.Function);
+        _background = permissions.Allows(ToolCategory.Agents) ? _subagents.CreateBackgroundProvider(permissions) : null;
         int outputBudget = MaxOutputFor(modelToUse);
         var options = new RimLLMChatOptions
         {

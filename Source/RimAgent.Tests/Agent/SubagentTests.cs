@@ -29,6 +29,16 @@ public class SubagentTests
         Body = "SCOUT BODY"
     };
 
+    /// <summary>delegate_task 只派非唯讀子代理；測委派流程時用同名但非唯讀的版本。</summary>
+    private static readonly AgentSubagent DelegatedScout = new()
+    {
+        Name = "scout",
+        Description = "look around",
+        Categories = [ToolCategory.Observe, ToolCategory.Work],
+        ReadOnly = false,
+        Body = "SCOUT BODY"
+    };
+
     private static readonly AgentSubagent Steward = new()
     {
         Name = "steward",
@@ -132,20 +142,103 @@ public class SubagentTests
         var client = new ScriptedChatClient().Reply("ok");
         var withAgents = ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents);
 
-        RimLLMChatOptions offered = NewSession(client, withAgents, AgentMode.Confirm, [Scout]).CreateRunOptions();
-        RimLLMChatOptions noPermission = NewSession(client, ToolPermissions.For(ToolCategory.Observe), AgentMode.Confirm, [Scout]).CreateRunOptions();
+        RimLLMChatOptions offered = NewSession(client, withAgents, AgentMode.Confirm, [Steward]).CreateRunOptions();
+        RimLLMChatOptions readOnlyOnly = NewSession(client, withAgents, AgentMode.Confirm, [Scout]).CreateRunOptions();
+        RimLLMChatOptions noPermission = NewSession(client, ToolPermissions.For(ToolCategory.Observe), AgentMode.Confirm, [Steward]).CreateRunOptions();
         RimLLMChatOptions noSubagents = NewSession(client, withAgents, AgentMode.Confirm, []).CreateRunOptions();
         var hiding = new ToolPermissions { Hidden = new HashSet<string>(StringComparer.Ordinal) { SubagentTools.ToolName } };
         foreach (ToolCategory category in Enum.GetValues<ToolCategory>()) hiding.Set(category, withAgents.Allows(category));
-        RimLLMChatOptions hidden = NewSession(client, hiding, AgentMode.Confirm, [Scout]).CreateRunOptions();
+        RimLLMChatOptions hidden = NewSession(client, hiding, AgentMode.Confirm, [Steward]).CreateRunOptions();
 
         Assert.That(hidden.Tools.Select(t => t.Name), Does.Not.Contain(SubagentTools.ToolName));
-        Assert.That(hidden.Instructions, Does.Not.Contain("- scout"));
+        Assert.That(hidden.Instructions, Does.Not.Contain("- steward"));
         Assert.That(offered.Tools.Select(t => t.Name), Does.Contain(SubagentTools.ToolName));
-        Assert.That(offered.Instructions, Does.Contain("- scout (read-only; several tasks run in parallel): look around"));
+        Assert.That(offered.Instructions, Does.Contain("- steward: assign work"));
+        Assert.That(readOnlyOnly.Tools.Select(t => t.Name), Does.Not.Contain(SubagentTools.ToolName), "唯讀子代理走背景工具");
         Assert.That(noPermission.Tools.Select(t => t.Name), Does.Not.Contain(SubagentTools.ToolName));
         Assert.That(noPermission.Instructions ?? string.Empty, Does.Not.Contain("Subagents"));
         Assert.That(noSubagents.Tools.Select(t => t.Name), Does.Not.Contain(SubagentTools.ToolName));
+    }
+
+    [Test]
+    public async Task ReadOnlySubagentIsOfferedOnlyThroughBackgroundTools()
+    {
+        var client = new ScriptedChatClient().Reply("ok").Reply("ok").Reply("ok");
+        var withAgents = ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents);
+        var hiding = new ToolPermissions { Hidden = new HashSet<string>(StringComparer.Ordinal) { SubagentTools.BackgroundStartToolName } };
+        foreach (ToolCategory category in Enum.GetValues<ToolCategory>()) hiding.Set(category, withAgents.Allows(category));
+
+        await NewSession(client, withAgents, AgentMode.Confirm, [Scout]).SendAsync("look");
+        await NewSession(client, ToolPermissions.For(ToolCategory.Observe), AgentMode.Confirm, [Scout]).SendAsync("look");
+        await NewSession(client, hiding, AgentMode.Confirm, [Scout]).SendAsync("look");
+
+        Assert.That(client.ReceivedOptions[0].Tools.Select(t => t.Name), Does.Contain(SubagentTools.BackgroundStartToolName).And.Not.Contain(SubagentTools.ToolName));
+        Assert.That(client.ReceivedOptions[0].Instructions, Does.Contain("Background subagents").And.Contain("scout"));
+        Assert.That(client.ReceivedOptions[1].Tools.Select(t => t.Name), Does.Not.Contain(SubagentTools.BackgroundStartToolName));
+        Assert.That(client.ReceivedOptions[2].Tools.Select(t => t.Name), Does.Not.Contain(SubagentTools.BackgroundStartToolName));
+    }
+
+    /// <summary>主 Agent 開了背景任務就先收尾：LoopAgent 要再叫它等任務並取結果，不能讓這句帶著還在跑的任務結束。</summary>
+    [Test]
+    public async Task LoopWaitsForBackgroundTaskBeforeTheInstructionEnds()
+    {
+        var client = new BackgroundProbeClient(finishChildOnMainCall: 3);
+        ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
+            AgentMode.Confirm, [Scout]);
+
+        string reply = await session.SendAsync("who lives here?");
+
+        Assert.That(reply, Is.EqualTo("Alice is alone."));
+        Assert.That(client.MainCalls, Is.EqualTo(5));
+        Assert.That(client.MainInputs[2], Does.Contain("background task(s) running"), "第二輪由 LoopAgent 帶著未完成任務的提醒叫起");
+        Assert.That(client.ChildPrompt, Does.Contain("SCOUT BODY"));
+        Assert.That(client.ChildInput, Is.EqualTo("Who lives here?"));
+        IReadOnlyList<TranscriptEntry> entries = session.Transcript.Snapshot();
+        TranscriptEntry started = entries.Single(e => e.ToolName == SubagentTools.BackgroundStartToolName);
+        Assert.That(started.ToolCategory, Is.EqualTo(ToolCategory.Agents));
+        Assert.That(entries.Single(e => e.ToolName == "background_agents_get_task_results").Result, Does.Contain("Only Alice."));
+    }
+
+    /// <summary>主 Agent 不等就收尾、LoopAgent 次數也用完時，這句結束要取消背景任務，不能讓它在指令之間繼續呼叫模型。</summary>
+    [Test]
+    public async Task BackgroundTasksAreCancelledWhenTheInstructionEnds()
+    {
+        var client = new BackgroundProbeClient(finishChildOnMainCall: int.MaxValue);
+        ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
+            AgentMode.Confirm, [Scout]);
+
+        await session.SendAsync("who lives here?");
+
+        Assert.That(await client.ChildCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(client.MainCalls, Is.EqualTo(5), "首輪加上三次提醒後停止");
+    }
+
+    /// <summary>回傳只留最後一輪：首輪寫的目標狀態不能因 LoopAgent 補跑那輪沒寫而遺失。</summary>
+    [Test]
+    public async Task GoalStatusFromAnEarlierLoopRoundIsKept()
+    {
+        var client = new BackgroundProbeClient(finishChildOnMainCall: int.MaxValue, firstReply: "Done.\n[[GOAL:COMPLETE]]");
+        ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
+            AgentMode.Confirm, [Scout]);
+
+        string reply = await session.SendAsync("finish the goal", goalRun: true);
+
+        Assert.That(client.MainCalls, Is.GreaterThan(2), "背景任務沒完成，LoopAgent 會補跑");
+        Assert.That(GoalProgress.ParseStatus(reply), Is.EqualTo(GoalTurnStatus.Complete));
+    }
+
+    /// <summary>LoopAgent 每輪的 FICC 步數重算；整句步數用完就不再補跑。</summary>
+    [Test]
+    public async Task LoopStopsOnceTheInstructionStepLimitIsUsed()
+    {
+        var client = new BackgroundProbeClient(finishChildOnMainCall: int.MaxValue);
+        var permissions = ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents);
+        var session = new ColonyAgentSession(client, _world, () => permissions, 1, () => AgentMode.Confirm,
+            subagentsProvider: () => [Scout]);
+
+        await session.SendAsync("who lives here?");
+
+        Assert.That(client.MainCalls, Is.EqualTo(2), "一步用完後只剩收尾那次請求，不再帶背景任務提醒重跑");
     }
 
     [Test]
@@ -206,7 +299,7 @@ public class SubagentTests
             .CallTool(ToolOutputTools.ToolName, new { id = "out_1", offset = 0, find = "" })
             .Reply("Main agent cannot read the subagent output.");
         ColonyAgentSession session = NewSession(client,
-            ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents), AgentMode.Confirm, [Scout]);
+            ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents), AgentMode.Confirm, [DelegatedScout]);
 
         await session.SendAsync("survey the steel");
 
@@ -225,7 +318,7 @@ public class SubagentTests
             .ReplyWithToolsStripped("There are ten colonists.")
             .Reply("Could not inspect the colony.");
         ColonyAgentSession session = NewSession(client,
-            ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents), AgentMode.Confirm, [Scout]);
+            ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents), AgentMode.Confirm, [DelegatedScout]);
 
         await session.SendAsync("survey the colony");
 
@@ -248,7 +341,7 @@ public class SubagentTests
             SubagentReasoning = () => ReasoningLevel.Low
         };
         ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
-            AgentMode.Confirm, [Scout], routing);
+            AgentMode.Confirm, [DelegatedScout], routing);
         session.PreferredModel = "p:main";
 
         string reply = await session.SendAsync("who is in the colony?");
@@ -285,7 +378,7 @@ public class SubagentTests
         client.Reply("<tool_call> <function=list_colonists> </function> </tool_call>")
               .Reply("The scout ran out of steps.");
         ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
-            AgentMode.Confirm, [Scout]);
+            AgentMode.Confirm, [DelegatedScout]);
 
         await session.SendAsync("survey the colony");
 
@@ -329,17 +422,20 @@ public class SubagentTests
     }
 
     [Test]
-    public async Task ReadOnlyTasksRunInParallel()
+    public async Task DelegateRejectsReadOnlySubagent()
     {
-        var client = new ParallelProbeClient(expectedChildren: 2);
+        var client = new ScriptedChatClient()
+            .CallTool(SubagentTools.ToolName, new { agent = "scout", tasks = new[] { "look" } })
+            .Reply("ok");
         ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
-            AgentMode.Confirm, [Scout]);
+            AgentMode.Confirm, [Steward, Scout]);
 
-        await session.SendAsync("look twice");
+        await session.SendAsync("go");
 
         TranscriptEntry delegated = session.Transcript.Snapshot().Single(e => e.ToolName == SubagentTools.ToolName);
-        Assert.That(delegated.Result, Does.Contain("[scout task 1] peers-seen").And.Contain("[scout task 2] peers-seen"),
-            "兩個唯讀任務同時在飛，才看得到彼此");
+        Assert.That(delegated.Failed, Is.True);
+        Assert.That(delegated.Result, Does.Contain(SubagentTools.BackgroundStartToolName));
+        Assert.That(client.CallCount, Is.EqualTo(2), "被拒絕的委派不起子代理的模型呼叫");
     }
 
     [Test]
@@ -364,7 +460,7 @@ public class SubagentTests
             .CallTool(SubagentTools.ToolName, new { agent = "scout", tasks = new[] { "1", "2", "3", "4", "5" } })
             .Reply("gave up");
         ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
-            AgentMode.Confirm, [Scout]);
+            AgentMode.Confirm, [DelegatedScout]);
 
         await session.SendAsync("go");
 
@@ -447,7 +543,7 @@ public class SubagentTests
     {
         var builder = new AgentSubagent { Name = "builder", Categories = [ToolCategory.Build], Body = "B" };
         ColonyAgentSession session = NewSession(new ScriptedChatClient().Reply("ok"),
-            ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents), AgentMode.Confirm, [builder, Scout]);
+            ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents), AgentMode.Confirm, [builder, DelegatedScout]);
 
         RimLLMChatOptions options = session.CreateRunOptions();
 
@@ -462,7 +558,7 @@ public class SubagentTests
             .CallTool(SubagentTools.ToolName, new { agent = "scout", tasks = new[] { "a", "b" } })
             .Reply("done");
         ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
-            AgentMode.Autonomous, [Scout]);
+            AgentMode.Autonomous, [DelegatedScout]);
 
         await session.SendAsync("patrol", autonomous: true, maxToolSteps: 0);
 
@@ -517,6 +613,76 @@ public class SubagentTests
     /// 主 Agent 第一次呼叫就委派兩個任務，第二次回文字；子代理的呼叫會等到另一個子代理也在飛（最多一秒），
     /// 回報 peers-seen 或 alone，用來分辨並行與依序。
     /// </summary>
+    /// <summary>
+    /// 主 Agent：第 1 次呼叫開背景任務，之後回覆收尾；子代理卡到主 Agent 第 <c>finishChildOnMainCall</c> 次呼叫才完成。
+    /// 第 3 次就放行時，主 Agent 第 3、4 次去等任務與取結果，第 5 次作答。
+    /// </summary>
+    private sealed class BackgroundProbeClient(int finishChildOnMainCall, string firstReply = "ok") : IChatClient
+    {
+        private readonly TaskCompletionSource<bool> _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _mainCalls;
+
+        public int MainCalls => Volatile.Read(ref _mainCalls);
+        public List<string> MainInputs { get; } = [];
+        public string ChildPrompt { get; private set; }
+        public string ChildInput { get; private set; }
+        public TaskCompletionSource<bool> ChildCancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions options = null, CancellationToken cancellationToken = default)
+        {
+            List<ChatMessage> list = [.. messages];
+            if (options?.Instructions?.StartsWith("You are \"scout\"", StringComparison.Ordinal) == true)
+            {
+                ChildPrompt = options.Instructions;
+                ChildInput = list.Last(m => m.Role == ChatRole.User).Text;
+                try
+                {
+                    await _release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    ChildCancelled.TrySetResult(true);
+                    throw;
+                }
+                return Reply("Only Alice.");
+            }
+            int call = Interlocked.Increment(ref _mainCalls);
+            lock (MainInputs) MainInputs.Add(list.LastOrDefault(m => m.Role == ChatRole.User)?.Text ?? string.Empty);
+            if (call == finishChildOnMainCall) _release.TrySetResult(true);
+            bool waits = finishChildOnMainCall == 3;
+            return call switch
+            {
+                1 => Call("background_agents_start_task", new() { ["agentName"] = "scout", ["input"] = "Who lives here?", ["description"] = "census" }),
+                3 when waits => Call("background_agents_wait_for_first_completion", new() { ["taskIds"] = new[] { TaskId(list) } }),
+                4 when waits => Call("background_agents_get_task_results", new() { ["taskId"] = TaskId(list) }),
+                5 when waits => Reply("Alice is alone."),
+                2 => Reply(firstReply),
+                _ => Reply("ok")
+            };
+        }
+
+        private static int TaskId(List<ChatMessage> messages)
+        {
+            string started = messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().First().Result?.ToString() ?? string.Empty;
+            return int.Parse(System.Text.RegularExpressions.Regex.Match(started, @"\d+").Value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static ChatResponse Call(string name, Dictionary<string, object> args) =>
+            new(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call_" + name, name, args)])) { FinishReason = ChatFinishReason.ToolCalls };
+
+        private static ChatResponse Reply(string text) => new(new ChatMessage(ChatRole.Assistant, text));
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions options = null, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
+
+        public object GetService(Type serviceType, object serviceKey = null) => null;
+
+        public void Dispose() { }
+    }
+
     private sealed class ParallelProbeClient : IChatClient
     {
         private readonly int _expectedChildren;

@@ -6,13 +6,6 @@ using RimAgent.Tools;
 
 namespace RimAgent.Agent;
 
-public sealed class AgentSkill
-{
-    public string Name { get; set; } = string.Empty;
-    public string Description { get; set; } = string.Empty;
-    public string Body { get; set; } = string.Empty;
-}
-
 public sealed class AgentSubagent
 {
     public string Name { get; set; } = string.Empty;
@@ -41,7 +34,7 @@ public sealed class AgentPack
     public string DecisionTriageCriteria { get; set; } = string.Empty;
     /// <summary>缺檔時該輪自主任務跳過。</summary>
     public AutonomousPack Autonomous { get; set; } = new AutonomousPack();
-    public IReadOnlyList<AgentSkill> Skills { get; set; } = [];
+    public AgentSkillCatalog Skills { get; set; } = AgentSkillCatalog.Empty;
     public IReadOnlyList<AgentSubagent> Subagents { get; set; } = [];
 }
 
@@ -55,7 +48,6 @@ public sealed class AutonomousPack
 /// <summary>缺檔、壞檔一律視為空，不丟例外。</summary>
 public static class AgentPackLoader
 {
-    public const int MaxSkillChars = 3000;
     public const int MaxSubagentChars = 4000;
 
     internal const string AutonomousFileName = "Autonomous.en.md";
@@ -77,21 +69,7 @@ public static class AgentPackLoader
             pack.DecisionTriageCriteria = ReadFile(promptsDir, "DecisionTriage.md");
             LoadAutonomous(pack, promptsDir);
             pack.Subagents = LoadSubagents(Path.Combine(rootDir, "Agents"));
-
-            string skillsDir = Path.Combine(rootDir, "Skills");
-            if (!Directory.Exists(skillsDir)) return pack;
-            var skills = new List<AgentSkill>();
-            string[] dirs = Directory.GetDirectories(skillsDir);
-            Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
-            foreach (string dir in dirs)
-            {
-                string skillPath = Path.Combine(dir, "SKILL.md");
-                if (!File.Exists(skillPath)) continue;
-                string text = TryReadText(skillPath);
-                if (text.Length == 0) continue;
-                skills.Add(ParseSkill(Path.GetFileName(dir) ?? dir, text));
-            }
-            pack.Skills = skills;
+            pack.Skills = AgentSkillCatalog.Load(Path.Combine(rootDir, "Skills"));
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
@@ -306,48 +284,6 @@ public static class AgentPackLoader
         string trimmed = (value ?? string.Empty).Trim();
         if (trimmed.Length == 0 || char.IsDigit(trimmed[0]) || trimmed[0] == '-') return false;
         return Enum.TryParse(trimmed, ignoreCase: true, out result) && Enum.IsDefined(typeof(T), result);
-    }
-
-    internal static AgentSkill ParseSkill(string folderName, string text)
-    {
-        string name = folderName;
-        string description = string.Empty;
-        string body = text;
-        if (text.StartsWith("---", StringComparison.Ordinal))
-        {
-            int end = FindFrontmatterEnd(text);
-            if (end > 3)
-            {
-                string front = text.Substring(3, end - 3);
-                body = text.Substring(end + 3).Trim();
-                ParseFrontmatter(front, ref name, ref description);
-            }
-        }
-        if (description.Length == 0)
-        {
-            description = FirstLine(body);
-        }
-        if (body.Length > MaxSkillChars)
-        {
-            body = body[..MaxSkillChars] + "\n[skill truncated]";
-        }
-        return new AgentSkill { Name = name, Description = description, Body = body };
-    }
-
-    private static void ParseFrontmatter(string front, ref string name, ref string description)
-    {
-        foreach (string line in Lines(front))
-        {
-            if (line.StartsWith("name:", StringComparison.OrdinalIgnoreCase))
-            {
-                string value = line.Substring(5).Trim();
-                if (value.Length > 0) name = value;
-            }
-            else if (line.StartsWith("description:", StringComparison.OrdinalIgnoreCase))
-            {
-                description = line.Substring(12).Trim();
-            }
-        }
     }
 
     private static IEnumerable<string> Lines(string? text)

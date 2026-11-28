@@ -172,6 +172,8 @@ public sealed partial class ColonyAgentSession
         _runOptions.BeginRun();
         Interlocked.Exchange(ref _instructionTokens, 0);
         _tokenBudgetReached = false;
+        _loopToolRounds = 0;
+        _loopGoalMarker = null;
         string runOutcome = "finished";
         AddUserTranscriptEntryIfEcho(echo, options.DisplayText, text, instructionId, options.Autonomous, options.GoalRun);
         options.OnAccepted?.Invoke();
@@ -211,6 +213,7 @@ public sealed partial class ColonyAgentSession
         }
         finally
         {
+            _subagents.CancelBackground();
             EndRunLog(runOutcome);
             RecordToolUsage(instructionId);
             ConfirmGate.EndToolBudget();
@@ -224,6 +227,7 @@ public sealed partial class ColonyAgentSession
         string reply = FinalAssistantText(response);
         bool hitStepLimit = HitStepLimit(response.Messages, _invoking?.MaximumIterationsPerRequest ?? 0);
         if (hitStepLimit) reply = StripToolCallMarkup(reply);
+        if (goalRun && _loopGoalMarker != null && GoalProgress.StatusLine(reply) == null) reply = reply.TrimEnd() + "\n" + _loopGoalMarker;
         if (goalRun) runOutcome = "goal_reported_" + GoalProgress.ParseStatus(reply).ToString().ToLowerInvariant();
         Transcript.Add(new TranscriptEntry
         {
@@ -359,12 +363,15 @@ public sealed partial class ColonyAgentSession
         // System One 的操作回報只給主 LLM 看：分流與預載判斷看的是原指令。先偷看、成功才移除，避免請求失敗遺失回報。
         string? reports = DecisionReports.PeekAll(out int reportCount);
         string modelText = DecisionReports.Prepend(reports, text);
+        AgentMode runMode = Mode;
+        if (ModeChangeNotice(runMode) is { } modeNotice) modelText = modeNotice + "\n\n" + modelText;
         try
         {
-            AgentResponse response = await _agent
+            AgentResponse response = await _runner
                 .RunAsync(modelText, _session, new ChatClientAgentRunOptions(options), cancellationToken)
                 .ConfigureAwait(false);
             DecisionReports.RemoveFirst(reportCount);
+            _lastRunMode = runMode;
             return response;
         }
         catch (Exception ex) when (Classify(ex) == AgentErrorKind.ContextTooLong)
@@ -378,6 +385,7 @@ public sealed partial class ColonyAgentSession
                 {
                     AgentResponse retried = await RetryAsync("summarized").ConfigureAwait(false);
                     DecisionReports.RemoveFirst(reportCount);
+                    _lastRunMode = runMode;
                     return retried;
                 }
                 catch (Exception retry) when (Classify(retry) == AgentErrorKind.ContextTooLong && !RanTools(instructionId))
@@ -388,6 +396,7 @@ public sealed partial class ColonyAgentSession
             Volatile.Write(ref _session, await _agent.CreateSessionAsync(cancellationToken).ConfigureAwait(false));
             AgentResponse cleared = await RetryAsync("cleared").ConfigureAwait(false);
             DecisionReports.RemoveFirst(reportCount);
+            _lastRunMode = runMode;
             return cleared;
         }
 
@@ -395,9 +404,32 @@ public sealed partial class ColonyAgentSession
         {
             _runOptions.BeginRun();
             NotifyStuck("Conversation context was too long; older model history was " + action + " and this instruction was retried.");
-            return _agent.RunAsync(modelText, _session, new ChatClientAgentRunOptions(options), cancellationToken);
+            return _runner.RunAsync(modelText, _session, new ChatClientAgentRunOptions(options), cancellationToken);
         }
     }
+
+    private AgentMode? _lastRunMode;
+
+    /// <summary>
+    /// 玩家在對話中途切換模式時，下一句附一次說明：先前的對話是在舊模式下進行的，模型會照舊模式的經驗行事
+    /// （例如以為命令還要等確認）。放在使用者訊息而非系統提示詞，切換才不會讓前綴快取失效。
+    /// 同 DecisionReports：請求成功才把這個模式記成「上一句」，失敗那句模型沒看到通知，下一句再附。
+    /// </summary>
+    private string? ModeChangeNotice(AgentMode mode)
+    {
+        AgentMode? previous = _lastRunMode;
+        if (previous == null || previous == mode) return null;
+        return "[The player changed the mode from " + previous + " to " + mode + " since the last instruction: " + ModeMeaning(mode) + "]";
+    }
+
+    private static string ModeMeaning(AgentMode mode) => mode switch
+    {
+        AgentMode.Confirm => "commands are held until the player presses Confirm; queries still run.",
+        AgentMode.Auto => "a risk classifier approves low-risk commands and rejects the rest with a reason.",
+        AgentMode.Execute => "ordinary commands run directly; major ones wait for the player's confirmation, except in autonomous runs when the player allowed them there.",
+        AgentMode.Autonomous => "every enabled tool runs without confirmation.",
+        _ => "check how commands behave before relying on earlier results."
+    };
 
     /// <summary>工具若已經執行，整句重跑可能造成重複副作用；只允許尚未呼叫工具的請求自動重試。</summary>
     private bool RanTools(int instructionId) =>
@@ -545,6 +577,7 @@ public sealed partial class ColonyAgentSession
             _goalConfirmationReport = null;
             ConfirmGate.DiscardPendingApprovals();
             ConfirmGate.ClearSessionApprovals();
+            _lastRunMode = null;
             ResetInstructionCaches();
             _registry.Outputs.Clear();
             UnloadToolPacks();

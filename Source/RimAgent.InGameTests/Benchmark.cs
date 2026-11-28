@@ -406,7 +406,7 @@ public sealed partial class BenchmarkComponent : GameComponent
 
     internal const string SkillTier = "skill";
 
-    /// <summary>這一輪藏起 read_skill 與技能索引。</summary>
+    /// <summary>這一輪藏起 load_skill 與技能索引。</summary>
     private static bool _skillsHidden;
 
     /// <summary>
@@ -423,7 +423,7 @@ public sealed partial class BenchmarkComponent : GameComponent
             });
         if (scores.Count == 0) return;
         string result = string.Join(" | ", scores.Select(p => string.Create(CultureInfo.InvariantCulture,
-            $"{p.Key} {p.Value.Passed}/{p.Value.Total}, read the expected skill in {p.Value.ExpectedSkillReads}, read_skill {p.Value.SkillReads}x, tools {p.Value.Tools} (failed {p.Value.Failures}), {p.Value.Seconds:0}s, in {p.Value.Input}, out {p.Value.Output}, {PerPass(p.Value)}")))
+            $"{p.Key} {p.Value.Passed}/{p.Value.Total}, read the expected skill in {p.Value.ExpectedSkillReads}, load_skill {p.Value.SkillReads}x, tools {p.Value.Tools} (failed {p.Value.Failures}), {p.Value.Seconds:0}s, in {p.Value.Input}, out {p.Value.Output}, {PerPass(p.Value)}")))
             + " | " + Difference(ArmName(skillsHidden: false), ArmName(skillsHidden: true), outcomes);
         Log.Warning(LogPrefix + "SKILLS DONE: " + result);
         if (!isolated) Messages.Message("RimAgent.Benchmark.SkillsDone".Translate(result), MessageTypeDefOf.NeutralEvent, historical: false);

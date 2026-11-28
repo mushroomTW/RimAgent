@@ -109,9 +109,10 @@ public class CompactionTests
                .CallTool("set_work_priorities", new { assignments = "Ali:doctor=3" }).Reply("done 3")
                .CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("done 4")
                .Reply("hello back");
+        // 視窗夠大、門檻壓到 1%：只觸發折疊，不碰到截斷防線。
         ColonyAgentSession session = new(_client, _world, () => _permissions, 8,
-            contextWindowLookup: _ => 20) { PreferredModel = "Test:model" };
-        session.AutoCompactEnabled = enabled;
+            contextWindowLookup: _ => 2000) { PreferredModel = "Test:model" };
+        session.SyncAutoCompact(enabled, 1);
         await session.SendAsync("set doctor 1");
         await session.SendAsync("set doctor 2");
         await session.SendAsync("set doctor 3");
@@ -133,6 +134,24 @@ public class CompactionTests
             Assert.That(forwarded, Does.Not.Contain("[Tool Calls]"), "關閉時不應折疊");
             Assert.That(resultCount, Is.EqualTo(4), "關閉時歷史應全文保留");
         }
+    }
+
+    /// <summary>折疊只收工具結果；長篇文字回覆把請求撐到視窗上限時，要從最舊的訊息組截掉，否則供應商會拒收。</summary>
+    [Test]
+    public async Task OldestMessagesAreTruncatedWhenFoldingCannotFitTheWindow([Values(true, false)] bool enabled)
+    {
+        string essay = new('x', 400);
+        string[] instructions = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot"];
+        foreach (string _ in instructions) _client.Reply(essay);
+        ColonyAgentSession session = new(_client, _world, () => _permissions, 8,
+            contextWindowLookup: _ => 200) { PreferredModel = "Test:model" };
+        session.AutoCompactEnabled = enabled;
+        foreach (string text in instructions) await session.SendAsync(text);
+
+        string forwarded = string.Join('\n', _client.ReceivedMessages[^1].Select(m => m.Text ?? string.Empty));
+        Assert.That(forwarded, Does.Contain("foxtrot"));
+        if (enabled) Assert.That(forwarded, Does.Not.Contain("alpha"), "最舊的訊息組應被截掉");
+        else Assert.That(forwarded, Does.Contain("alpha"), "關閉自動壓縮時不截");
     }
 #pragma warning restore MAAI001
 

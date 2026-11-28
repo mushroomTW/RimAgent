@@ -81,7 +81,7 @@ public sealed class AgentToolRegistry
     }
 
 #pragma warning disable S107 // Tool registry aggregates all domain tool implementations
-    public AgentToolRegistry(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, Mcp.McpManager? mcp = null, IRiskChecker? classifier = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<IReadOnlyList<AgentSkill>>? skills = null, PlayerInterjections? interjections = null, AgentActivityTracker? activity = null, Func<bool>? layoutsEnabled = null, FailureLoopGuard? loopGuard = null, CombatAutopilot? combatAutopilot = null)
+    public AgentToolRegistry(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, Mcp.McpManager? mcp = null, IRiskChecker? classifier = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skills = null, PlayerInterjections? interjections = null, AgentActivityTracker? activity = null, Func<bool>? layoutsEnabled = null, FailureLoopGuard? loopGuard = null, CombatAutopilot? combatAutopilot = null)
 #pragma warning restore S107
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -117,7 +117,7 @@ public sealed class AgentToolRegistry
         Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
         foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
             Add(function, ToolCategory.Memory, MemoryTools.RiskOf(function.Name), transcript);
-        if (skills != null) Register(new SkillTools(skills), transcript);
+        if (skills != null) Add(new SkillTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript);
         Register(new ToolOutputTools(Outputs), transcript);
         _outputReader = _tools.Single(t => t.Name == ToolOutputTools.ToolName);
     }

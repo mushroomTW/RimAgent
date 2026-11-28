@@ -32,6 +32,16 @@ public sealed partial class ColonyAgentSession
     // 以下各層 chat client 都包著外部傳入、與框架共用的 innerClient，本類別不擁有它，
     // 所以刻意不實作 IDisposable：DelegatingChatClient.Dispose 會連內層一起釋放。
     private readonly ChatClientAgent _agent;
+#pragma warning disable MAAI001 // AF 1.28 將 LoopAgent 與背景代理標記為評估中；已鎖定相依版本並以回歸測試保護。
+    /// <summary>包在 <see cref="_agent"/> 外：這句結束時還有背景任務在跑，就再叫模型去等並取結果。</summary>
+    private readonly LoopAgent _runner;
+    /// <summary>每句依權限重建的背景子代理；沒有可用的唯讀子代理時為 null。</summary>
+    private BackgroundAgentsProvider? _background;
+    private static readonly BackgroundTaskCompletionLoopEvaluator BackgroundTasksDone = new();
+#pragma warning restore MAAI001
+    private const int MaxBackgroundWaitRounds = 3;
+    private int _loopToolRounds;
+    private string? _loopGoalMarker;
     private readonly RunOptionsCapture _runOptions;
     private readonly FunctionInvokingChatClient? _invoking;
     private readonly AIFunction _toolPackLoader;
@@ -96,7 +106,7 @@ public sealed partial class ColonyAgentSession
     /// <param name="decisionService">測試用決策模型服務；null 則透過 DecisionServiceFactory 建立。</param>
     /// <param name="router">測試用決策模型分流器；null 則透過 DecisionServiceFactory 建立。</param>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "DI constructor with optional dependencies for testing")]
-    public ColonyAgentSession(IChatClient innerClient, IGameWorld world, Func<ToolPermissions> permissions, int maxSteps, Func<AgentMode>? mode = null, Func<string?>? instructions = null, McpManager? mcp = null, IChatClient? classifierClient = null, Func<string?>? classifierModel = null, Func<string?>? classifierPrompt = null, Func<string, int?>? contextWindowLookup = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<IReadOnlyList<AgentSkill>>? skillsProvider = null, Func<IReadOnlyList<AgentSubagent>>? subagentsProvider = null, ModelRouting? routing = null, Func<string?>? decisionRiskCriteria = null, IDecisionService? decisionService = null, DecisionReasoningRouter? router = null, Func<string, bool?>? visionLookup = null, Func<string, int?>? outputLimitLookup = null, DecisionLedger? decisionLedger = null)
+    public ColonyAgentSession(IChatClient innerClient, IGameWorld world, Func<ToolPermissions> permissions, int maxSteps, Func<AgentMode>? mode = null, Func<string?>? instructions = null, McpManager? mcp = null, IChatClient? classifierClient = null, Func<string?>? classifierModel = null, Func<string?>? classifierPrompt = null, Func<string, int?>? contextWindowLookup = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skillsProvider = null, Func<IReadOnlyList<AgentSubagent>>? subagentsProvider = null, ModelRouting? routing = null, Func<string?>? decisionRiskCriteria = null, IDecisionService? decisionService = null, DecisionReasoningRouter? router = null, Func<string, bool?>? visionLookup = null, Func<string, int?>? outputLimitLookup = null, DecisionLedger? decisionLedger = null)
     {
         ArgumentNullException.ThrowIfNull(innerClient);
         ArgumentNullException.ThrowIfNull(world);
@@ -148,8 +158,41 @@ public sealed partial class ColonyAgentSession
         _scriptRunner = CreateScriptRunner();
         _summarizer = new ModelSlotChatClient(innerClient, routing?.CompactModel, routing?.CompactReasoning);
         _maxSteps = NormalizeSteps(maxSteps);
-        _agent = CreateAgent(invokingClient);
+#pragma warning disable MAAI001 // 同欄位宣告：LoopAgent 與背景代理評估中。
+        _agent = CreateAgent(invokingClient, new ToolWrappingContextProvider(
+            () => _background, WrapBackgroundTool, [nameof(BackgroundAgentsProvider), nameof(BackgroundAgentsProvider) + "_Runtime"]));
+        _runner = new LoopAgent(_agent, new DelegateLoopEvaluator(WaitForBackgroundTasksAsync), new LoopAgentOptions
+        {
+            MaxIterations = 1 + MaxBackgroundWaitRounds,
+            NonStreamingReturnsLastResponseOnly = true
+        });
+#pragma warning restore MAAI001
     }
+
+    /// <summary>背景工具不扣自主額度：子代理自己的工具呼叫已經照扣。</summary>
+    private LoggingAIFunction WrapBackgroundTool(AIFunction function)
+    {
+        return new LoggingAIFunction(function, Transcript, _world, ToolCategory.Agents, ToolRisk.Query, ConfirmGate, classifier: null,
+            _registry.Outputs, _interjections, consumesBudget: false, activity: Activity);
+    }
+
+#pragma warning disable MAAI001 // 同欄位宣告：LoopAgent 與背景代理評估中。
+    /// <summary>
+    /// 沒有背景子代理時 AF 1.28 的 BackgroundTaskCompletionLoopEvaluator.EvaluateAsync 會拋 InvalidOperationException，先擋掉；
+    /// token 上限或整句步數用完就不再多跑一輪（每輪 FICC 的步數重算）。
+    /// 回傳只留最後一輪，先記下這輪的目標狀態標記，免得補跑那輪沒寫而遺失。
+    /// </summary>
+    private ValueTask<LoopEvaluation> WaitForBackgroundTasksAsync(LoopContext context, CancellationToken cancellationToken)
+    {
+        IList<ChatMessage> messages = context.LastResponse?.Messages ?? [];
+        _loopGoalMarker = GoalProgress.StatusLine(context.LastResponse?.Text) ?? _loopGoalMarker;
+        _loopToolRounds += messages.Count(m => m.Role == ChatRole.Assistant && m.Contents.OfType<FunctionCallContent>().Any());
+        int limit = _invoking?.MaximumIterationsPerRequest ?? 0;
+        if (_tokenBudgetReached || (limit > 0 && _loopToolRounds >= limit) || context.Agent.GetService<BackgroundAgentsProvider>() == null)
+            return new ValueTask<LoopEvaluation>(LoopEvaluation.Stop());
+        return BackgroundTasksDone.EvaluateAsync(context, cancellationToken);
+    }
+#pragma warning restore MAAI001
 
     /// <summary>風險分類器；有判準檔時外包一層決策模型，決策模型不可用時退回分類器。</summary>
     private static IRiskChecker CreateRiskChecker(
@@ -181,13 +224,16 @@ public sealed partial class ColonyAgentSession
     /// <summary>折到門檻以下一段距離才停：AF 預設剛好低於門檻就停，之後每幾步又折一次，每次都改動前綴而失去提示快取。只折疊送出請求裡較舊的工具輸出。掛在工具迴圈內側（ChatClientBuilder 層）才會每一步送出前都折疊；掛在 ChatClientAgentOptions 只在指令邊界執行，工具迴圈內不會觸發（見 AF Agent_Step18 說明）。只改送出的內容，不動 session 內存的歷史；觸發條件讀即時設定，設定頁調整下一句生效。</summary>
     private CompactionProvider CreateCompaction()
     {
-        return new CompactionProvider(new ToolResultCompactionStrategy(
+        var fold = new ToolResultCompactionStrategy(
             ShouldAutoCompact,
             AutoFoldPreservedGroups,
             AutoCompactTargetReached)
         {
             ToolCallFormatter = FoldToolGroup
-        });
+        };
+        // 最後防線：折疊只收工具結果，長篇文字回覆仍可能把請求撐到視窗上限，到那時才從最舊的訊息組截掉（同 AF ContextWindowCompactionStrategy 的第二階段）。
+        var truncate = new TruncationCompactionStrategy(WouldOverflowWindow, AutoFoldPreservedGroups, WindowTargetReached);
+        return new CompactionProvider(new PipelineCompactionStrategy(fold, truncate));
     }
 
     private const int FoldedArgumentChars = 120;
@@ -237,12 +283,13 @@ public sealed partial class ColonyAgentSession
     }
 
     /// <summary>建構時不綁 tools（每輪經 RunOptions 傳，權限變更下一句生效）。提示詞只走 run 層 Instructions：AF 1.28 的 ChatClientAgent 會把 agent 層與 run 層 Instructions 以換行串接而非覆寫，agent 層再放保底前情會讓它每句重複一次。</summary>
-    private static ChatClientAgent CreateAgent(IChatClient invokingClient)
+    private static ChatClientAgent CreateAgent(IChatClient invokingClient, AIContextProvider background)
     {
         return new ChatClientAgent(invokingClient, new ChatClientAgentOptions
         {
             Name = "ColonyAgent",
-            UseProvidedChatClientAsIs = true
+            UseProvidedChatClientAsIs = true,
+            AIContextProviders = [background]
         });
     }
 

@@ -252,9 +252,9 @@ public partial class Window_Agent
 
     private List<string> SkillMatches()
     {
-        IReadOnlyList<AgentSkill>? skills = RimAgentGameComponent.Instance?.Skills;
+        IReadOnlyList<Microsoft.Agents.AI.AgentSkill>? skills = RimAgentGameComponent.Instance?.Skills.Items;
         if (skills == null || skills.Count == 0) return [];
-        return SlashCommands.MatchSkills(_input, skills.Where(s => s != null).Select(s => s.Name));
+        return SlashCommands.MatchSkills(_input, skills.Select(s => s.Frontmatter.Name));
     }
 
     private bool HandleSkillKeys()
@@ -301,7 +301,7 @@ public partial class Window_Agent
         var popup = new Rect(bottom.x, bottom.y - height - 4f, Mathf.Min(SlashPopupWidth, bottom.width), height);
         DrawRoundedBox(popup, BgColor, BorderColor, WindowRadius);
 
-        IReadOnlyList<AgentSkill> skills = RimAgentGameComponent.Instance?.Skills ?? [];
+        AgentSkillCatalog skills = RimAgentGameComponent.Instance?.Skills ?? AgentSkillCatalog.Empty;
         Text.Anchor = TextAnchor.MiddleLeft;
         Text.WordWrap = false;
         int first = Mathf.Clamp(_skillIndex - maxRows + 1, 0, matches.Count - shown);
@@ -313,7 +313,7 @@ public partial class Window_Agent
             if (first + i == _skillIndex) Widgets.DrawHighlightSelected(row);
 
             // 選單已經在 $ 底下，名稱前不再重複 $；有翻譯就顯示在地化的名稱與說明，玩家自訂的技能沿用 SKILL.md。
-            AgentSkill? skill = skills.FirstOrDefault(s => s != null && string.Equals((s.Name ?? string.Empty).Trim(), name, StringComparison.OrdinalIgnoreCase));
+            Microsoft.Agents.AI.AgentSkill? skill = skills.Find(name);
             string label = SkillLabel(name);
             float nameWidth = Text.CalcSize(label).x;
             GUI.color = ToolActionColor;
@@ -321,7 +321,7 @@ public partial class Window_Agent
 
             var descRect = new Rect(row.x + 6f + nameWidth + 10f, row.y, row.width - nameWidth - 22f, row.height);
             GUI.color = ToolTextColor;
-            Widgets.Label(descRect, SkillDescription(name, skill?.Description).Truncate(descRect.width));
+            Widgets.Label(descRect, SkillDescription(name, skill?.Frontmatter.Description).Truncate(descRect.width));
             GUI.color = Color.white;
 
             if (Widgets.ButtonInvisible(row)) AcceptSkill(name);

@@ -15,7 +15,7 @@ public class InterjectionTests
     private FakeGameWorld _world;
     private static readonly ToolCategory[] _observeCategory = [ToolCategory.Observe];
     private static readonly string[] _taskLook = ["look"];
-    private static readonly AgentSubagent _scoutSubagent = new() { Name = "scout", Description = "looks around", Categories = _observeCategory, ReadOnly = true, Body = "Look." };
+    private static readonly AgentSubagent _scoutSubagent = new() { Name = "scout", Description = "looks around", Categories = _observeCategory, ReadOnly = false, Body = "Look." };
 
     [SetUp]
     public void SetUp()

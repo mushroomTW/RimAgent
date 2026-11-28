@@ -14,12 +14,14 @@ public sealed class ConfirmationGate
     private sealed class PendingApproval
     {
         public required string ToolName;
+        public required string CallKey;
         public required Func<CancellationToken, Task<object?>> ExecuteAsync;
     }
 
     private sealed class InvocationState
     {
         public string? ToolName;
+        public string? CallKey;
         public ToolRisk Risk;
         // 自動模式兩段式：false＝強制預覽（不記入 blocked）、true＝強制執行、null＝照模式判斷。
         public bool? Forced;
@@ -31,6 +33,8 @@ public sealed class ConfirmationGate
     private readonly List<PendingApproval> _pending = [];
     // 玩家按下「不再問」的工具；只活在這場遊戲的記憶體裡，不進存檔。
     private readonly HashSet<string> _sessionApproved = new(StringComparer.Ordinal);
+    // 只記名稱太寬的 MCP 呼叫，改記「工具＋完全相同引數」；同樣不進存檔。
+    private readonly HashSet<string> _sessionApprovedCalls = new(StringComparer.Ordinal);
     // 不在工具呼叫期間（例如直接建構工具的測試）時只有完整權限模式放行命令（見 AllowCommands）。
     private readonly AsyncLocal<InvocationState?> _invocation = new();
     private int _lastApprovalExecutedCount;
@@ -72,12 +76,12 @@ public sealed class ConfirmationGate
         if (invocation?.Forced.HasValue == true) return invocation.Forced.Value;
         return _mode() switch
         {
-            AgentMode.Confirm => invocation?.Risk == ToolRisk.Query || IsApprovedForSession(invocation?.ToolName),
+            AgentMode.Confirm => invocation?.Risk == ToolRisk.Query || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
             // 命令只能由分類器核可（Forced = true）放行；沒有分類結果就失敗即關閉。
             AgentMode.Auto => invocation?.Risk == ToolRisk.Query,
             AgentMode.Execute => invocation != null && (invocation.Risk != ToolRisk.Confirm
                                 || (_autonomousRun && !_confirmAutonomousMajor)
-                                || IsApprovedForSession(invocation.ToolName)),
+                                || IsApprovedForSession(invocation.ToolName, invocation.CallKey)),
             AgentMode.Autonomous => true,
             _ => false,
         };
@@ -93,16 +97,16 @@ public sealed class ConfirmationGate
         }
     }
 
-    internal void RegisterPendingApproval(string toolName, Func<CancellationToken, Task<object?>>? executeAsync)
+    internal void RegisterPendingApproval(string toolName, string callKey, Func<CancellationToken, Task<object?>>? executeAsync)
     {
         if (executeAsync == null) return;
         lock (_gate)
         {
-            _pending.Add(new PendingApproval { ToolName = toolName, ExecuteAsync = executeAsync });
+            _pending.Add(new PendingApproval { ToolName = toolName, CallKey = callKey ?? string.Empty, ExecuteAsync = executeAsync });
         }
     }
 
-    /// <param name="rememberForSession">把這批工具記成「本局不再問」；MCP 工具不記（見 <see cref="CanRememberForSession"/>）。</param>
+    /// <param name="rememberForSession">把這批工具記成「本局不再問」；MCP 只記完全相同的呼叫、通用按鈕不記（見 <see cref="CanRemember"/>）。</param>
     /// <remarks>
     /// 中途失敗或取消時：已移出待確認的項目（已執行的與出事的那一個）不會重試，
     /// 它們對應的預覽也從 blocked 前段移除（假設預覽與待確認同序登記）；
@@ -144,9 +148,13 @@ public sealed class ConfirmationGate
             }
             lock (_gate) _lastApprovalExecutedCount++;
             // 執行成功才記：中途失敗或取消時，沒真的跑過的工具不該被永久放行。
-            if (rememberForSession && CanRememberForSession(approval.ToolName))
+            if (rememberForSession && CanRemember(approval.ToolName))
             {
-                lock (_gate) _sessionApproved.Add(approval.ToolName);
+                lock (_gate)
+                {
+                    if (IsMcpCall(approval.ToolName)) _sessionApprovedCalls.Add(ExactCall(approval.ToolName, approval.CallKey));
+                    else _sessionApproved.Add(approval.ToolName);
+                }
             }
         }
     }
@@ -155,31 +163,40 @@ public sealed class ConfirmationGate
     {
         get
         {
-            lock (_gate) return _pending.Exists(p => CanRememberForSession(p.ToolName));
+            lock (_gate) return _pending.Exists(p => CanRemember(p.ToolName));
         }
     }
 
     /// <summary>
-    /// MCP 以使用者權限執行本機程式，每次的 server／tool／args 都可能不同，
-    /// 記住「工具名稱」等於對之後所有外部呼叫放行，因此永遠不記。
-    /// 通用按鈕通道每次按的東西都不同，也不記。
+    /// MCP 以使用者權限執行本機程式，每次的 server／tool／args 都可能不同，記住「工具名稱」等於對之後所有外部呼叫放行，所以只記完全相同的呼叫。
+    /// 通用按鈕通道用清單編號指按鈕，清單一變同樣引數就是別的動作，連相同呼叫也不記。
     /// </summary>
-    private static bool CanRememberForSession(string? toolName)
+    private static bool CanRemember(string? toolName)
     {
-        return !string.IsNullOrEmpty(toolName)
-            && !string.Equals(toolName, "mcp_call_tool", StringComparison.Ordinal)
-            && !AgentToolRegistry.IsGenericActionTool(toolName);
+        return !string.IsNullOrEmpty(toolName) && !AgentToolRegistry.IsGenericActionTool(toolName);
     }
 
-    internal bool IsApprovedForSession(string? toolName)
+    private static bool IsMcpCall(string toolName) => string.Equals(toolName, "mcp_call_tool", StringComparison.Ordinal);
+
+    private static string ExactCall(string toolName, string? callKey) => toolName + "\n" + (callKey ?? string.Empty);
+
+    internal bool IsApprovedForSession(string? toolName, string? callKey = null)
     {
         if (string.IsNullOrEmpty(toolName)) return false;
-        lock (_gate) return _sessionApproved.Contains(toolName);
+        lock (_gate)
+        {
+            return _sessionApproved.Contains(toolName)
+                || (callKey != null && _sessionApprovedCalls.Contains(ExactCall(toolName, callKey)));
+        }
     }
 
     public void ClearSessionApprovals()
     {
-        lock (_gate) _sessionApproved.Clear();
+        lock (_gate)
+        {
+            _sessionApproved.Clear();
+            _sessionApprovedCalls.Clear();
+        }
     }
 
     internal void DiscardPendingApprovals()
@@ -297,10 +314,11 @@ public sealed class ConfirmationGate
         return (toolName ?? string.Empty) + "\n" + (arguments ?? string.Empty);
     }
 
-    internal bool RequiresExplicitConfirmation(string? toolName)
+    internal bool RequiresExplicitConfirmation(string? toolName, string? callKey = null)
     {
         return string.Equals(toolName, "mcp_call_tool", StringComparison.Ordinal)
-            && _mode() is AgentMode.Confirm or AgentMode.Execute;
+            && _mode() is AgentMode.Confirm or AgentMode.Execute
+            && !IsApprovedForSession(toolName, callKey);
     }
 
     internal bool RequiresGlobalMemoryConfirmation()
@@ -316,9 +334,9 @@ public sealed class ConfirmationGate
             && risk != ToolRisk.Query;
     }
 
-    internal void BeginInvocation(string? toolName, ToolRisk risk)
+    internal void BeginInvocation(string? toolName, ToolRisk risk, string? callKey = null)
     {
-        _invocation.Value = new InvocationState { ToolName = toolName, Risk = risk };
+        _invocation.Value = new InvocationState { ToolName = toolName, Risk = risk, CallKey = callKey };
     }
 
     internal void EndInvocation()

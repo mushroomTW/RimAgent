@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using NUnit.Framework;
 using RimAgent.Agent;
@@ -237,37 +238,32 @@ public class ModelCallOptimizationTests
     [Test]
     public void SkillIndexListsNamesWithoutBodies()
     {
-        var skills = new[]
-        {
-            new AgentSkill { Name = "raid-defense", Description = "fight", Body = "Draft everyone and hold the line." }
-        };
+        var skills = new AgentSkillCatalog([new AgentInlineSkill("raid-defense", "fight", "Draft everyone and hold the line.")]);
 
-        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skills);
+        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skills.Index);
 
-        Assert.That(text, Does.Contain("raid-defense").And.Contain("fight").And.Contain("read_skill"));
+        Assert.That(text, Does.Contain("raid-defense").And.Contain("fight").And.Contain("load_skill"));
         Assert.That(text, Does.Not.Contain("Draft everyone"));
     }
 
     [Test]
-    public void RegistryOffersReadSkillOnlyWhenSkillsProvided()
+    public void RegistryOffersLoadSkillOnlyWhenSkillsProvided()
     {
         var withSkills = new AgentToolRegistry(new FakeGameWorld(), new AgentTranscript(), undo: null, gate: null,
-            skills: () => [new AgentSkill { Name = "s", Description = "d", Body = "b" }]);
+            skills: () => new AgentSkillCatalog([new AgentInlineSkill("s", "d", "b")]));
         var withoutSkills = new AgentToolRegistry(new FakeGameWorld(), new AgentTranscript());
 
-        Assert.That(withSkills.Descriptors.Any(d => d.Name == "read_skill"), Is.True);
-        Assert.That(withoutSkills.Descriptors.Any(d => d.Name == "read_skill"), Is.False);
+        Assert.That(withSkills.Descriptors.Any(d => d.Name == "load_skill"), Is.True);
+        Assert.That(withoutSkills.Descriptors.Any(d => d.Name == "load_skill"), Is.False);
     }
 
+    /// <summary>AF 的 load_skill 名稱比對分大小寫、找不到也不列可用名稱；轉接層要補上這兩件事。</summary>
     [Test]
-    public async Task ReadSkillReturnsBodyAndRejectsUnknown()
+    public async Task LoadSkillReturnsBodyIgnoringCaseAndRejectsUnknown()
     {
-        var skills = new List<AgentSkill>
-        {
-            new() { Name = "Raid-Defense", Description = "fight", Body = "Draft everyone." }
-        };
-        _client.CallTool("read_skill", new { skill = "raid-defense" })
-               .CallTool("read_skill", new { skill = "nope" })
+        var skills = new AgentSkillCatalog([new AgentInlineSkill("raid-defense", "fight", "Draft everyone.")]);
+        _client.CallTool("load_skill", new { skillName = "Raid-Defense" })
+               .CallTool("load_skill", new { skillName = "nope" })
                .Reply("noted.");
         var session = new ColonyAgentSession(_client, _world, () => _permissions, 8,
             skillsProvider: () => skills);
@@ -279,16 +275,67 @@ public class ModelCallOptimizationTests
         Assert.That(tools[0].Result, Does.Contain("Draft everyone."));
         Assert.That(tools[0].Failed, Is.False);
         Assert.That(tools[1].Failed, Is.True);
-        Assert.That(tools[1].Result, Does.Contain("Raid-Defense"));
+        Assert.That(tools[1].Result, Does.Contain("raid-defense"));
+    }
+
+    /// <summary>對話中途切模式，模型會照舊模式的經驗行事；下一句要說一次，之後不再重複，也不動系統提示詞。</summary>
+    [Test]
+    public async Task ModeChangeIsAnnouncedOnceOnTheNextInstruction()
+    {
+        AgentMode mode = AgentMode.Confirm;
+        _client.Reply("a").Reply("b").Reply("c");
+        var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => mode);
+
+        await session.SendAsync("one");
+        mode = AgentMode.Auto;
+        await session.SendAsync("two");
+        await session.SendAsync("three");
+
+        string LastUser(int call) => _client.ReceivedMessages[call].Last(m => m.Role == ChatRole.User).Text;
+        Assert.That(LastUser(0), Does.Not.Contain("changed the mode"));
+        Assert.That(LastUser(1), Does.Contain("from Confirm to Auto").And.EndWith("two"));
+        Assert.That(LastUser(2), Does.Not.Contain("changed the mode"));
+        Assert.That(_client.ReceivedOptions[1].Instructions, Does.Not.Contain("changed the mode"));
     }
 
     [Test]
-    public void EmptySkillListStillOffersReadSkill()
+    public async Task ModeChangeNoticeSurvivesAFailedRequest()
+    {
+        AgentMode mode = AgentMode.Confirm;
+        _client.Reply("a").Throw(new InvalidOperationException("boom")).Reply("c");
+        var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => mode);
+
+        await session.SendAsync("one");
+        mode = AgentMode.Auto;
+        await session.SendAsync("two");
+        await session.SendAsync("three");
+
+        string LastUser(int call) => _client.ReceivedMessages[call].Last(m => m.Role == ChatRole.User).Text;
+        Assert.That(LastUser(2), Does.Contain("from Confirm to Auto").And.EndWith("three"), "失敗那句模型沒看到通知，下一句要再附");
+    }
+
+    [Test]
+    public async Task ClearedConversationIsNotToldAboutAnEarlierMode()
+    {
+        AgentMode mode = AgentMode.Confirm;
+        _client.Reply("a").Reply("b");
+        var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => mode);
+
+        await session.SendAsync("one");
+        session.Clear();
+        mode = AgentMode.Auto;
+        await session.SendAsync("two");
+
+        Assert.That(_client.ReceivedMessages[1].Last(m => m.Role == ChatRole.User).Text, Does.Not.Contain("changed the mode"));
+    }
+
+    [Test]
+    public void EmptySkillListStillOffersLoadSkill()
     {
         var registry = new AgentToolRegistry(new FakeGameWorld(), new AgentTranscript(), undo: null, gate: null,
-            skills: () => []);
+            skills: () => AgentSkillCatalog.Empty);
 
-        Assert.That(registry.Descriptors.Any(d => d.Name == "read_skill"), Is.True,
+        Assert.That(registry.Descriptors.Any(d => d.Name == "load_skill"), Is.True,
             "正式環境永遠帶技能提供者，工具數恆為 60（含零技能時）");
     }
 

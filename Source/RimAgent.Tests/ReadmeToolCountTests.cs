@@ -14,9 +14,9 @@ public class ReadmeToolCountTests
     [TestCase("About/About.xml", "specialized tools")]
     public void ToolCountMatchesRegistry(string fileName, string unit)
     {
-        // 正式環境一定帶技能提供者（無技能時 read_skill 回「未安裝」），文件數量以此為準。
+        // 正式環境一定帶技能提供者（無技能時 load_skill 回「未安裝」），文件數量以此為準。
         int count = new AgentToolRegistry(new FakeGameWorld(), new AgentTranscript(), undo: null, gate: null,
-            skills: () => [new AgentSkill { Name = "dummy", Description = "dummy", Body = "dummy" }]).Descriptors.Count;
+            skills: () => AgentSkillCatalog.Empty).Descriptors.Count;
         string readme = File.ReadAllText(Path.Combine(FindRepositoryRoot(), fileName));
 
         Assert.That(readme, Does.Contain(count.ToString(CultureInfo.InvariantCulture) + " " + unit), fileName + " 的工具數應為 " + count.ToString(CultureInfo.InvariantCulture));

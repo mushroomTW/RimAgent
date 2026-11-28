@@ -102,6 +102,18 @@ public sealed partial class ColonyAgentSession
         if (string.IsNullOrWhiteSpace(core)) core = AgentPromptComposer.FallbackPreamble;
         string? packIndex = selected.Packs.Count > 0 ? ToolPackTools.Index(selected.Packs) : null;
         string? subagentText = subagents.Count > 0 ? SubagentTools.Instructions(subagents) : null;
+        int subagentCount = subagents.Count;
+        // 唯讀子代理經 AF 背景提供者送出工具與說明，另建一份來估算，不動進行中那句的提供者。
+#pragma warning disable MAAI001 // 同 ColonyAgentSession 欄位宣告：背景代理評估中。
+        BackgroundAgentsProvider? background = permissions.Allows(ToolCategory.Agents) ? _subagents.CreateBackgroundProvider(permissions) : null;
+        if (background != null)
+        {
+            AIContext provided = ProviderToolHost.Provide(background);
+            tools.AddRange(provided.Tools ?? []);
+            subagentText = string.Join("\n\n", new[] { subagentText, provided.Instructions }.Where(t => !string.IsNullOrWhiteSpace(t)));
+            subagentCount += _subagents.Subagents.Count(s => s != null && s.ReadOnly);
+        }
+#pragma warning restore MAAI001
         string? memory = null;
         if (permissions.Allows(ToolCategory.Memory)) memory = MemoryTools.Instructions + "\n\n" + _memory.Index;
 
@@ -126,7 +138,7 @@ public sealed partial class ColonyAgentSession
             new ContextPart("SystemPrompt", EstimateTokens(core)),
             new ContextPart("Tools", toolTokens, tools.Count),
             new ContextPart("ToolPacks", EstimateTokens(packIndex), selected.Packs.Count),
-            new ContextPart("Subagents", EstimateTokens(subagentText), subagents.Count),
+            new ContextPart("Subagents", EstimateTokens(subagentText), subagentCount),
             new ContextPart("Memory", EstimateTokens(memory)),
             user.ToPart("UserMessages", userCount),
             assistant.ToPart("AssistantMessages", 0),
@@ -290,6 +302,23 @@ public sealed partial class ColonyAgentSession
         long? budget = CompactionBudget(GetContextWindow(), AutoCompactThreshold);
         return !budget.HasValue || MeasureIncluded(index) <= budget.Value * AutoCompactTargetPercent / 100;
     }
+
+    /// <summary>扣掉輸出預留後的整個輸入預算（門檻設 100%）都用完才算；只在自動壓縮開啟時截。</summary>
+    internal bool WouldOverflowWindow(CompactionMessageIndex index)
+    {
+        if (index == null || !AutoCompactEnabled) return false;
+        long? budget = CompactionBudget(GetContextWindow(), 100);
+        return budget.HasValue && MeasureIncluded(index) >= budget.Value;
+    }
+
+    /// <summary>截斷只求放得下：截到整個輸入預算的九成就停，留一點餘裕免得下一步又截，不像折疊那樣退到門檻的七成。</summary>
+    internal bool WindowTargetReached(CompactionMessageIndex index)
+    {
+        long? budget = CompactionBudget(GetContextWindow(), 100);
+        return !budget.HasValue || MeasureIncluded(index) <= budget.Value * WindowTargetPercent / 100;
+    }
+
+    private const int WindowTargetPercent = 90;
 
     private const int AutoCompactTargetPercent = 70;
 

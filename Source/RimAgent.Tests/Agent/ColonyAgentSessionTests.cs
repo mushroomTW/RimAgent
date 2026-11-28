@@ -757,9 +757,9 @@ public class ColonyAgentSessionTests
         var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => AgentMode.Confirm);
         await session.SendAsync("set doctor to 1");
         session.ConfirmGate.DiscardPendingApprovals();
-        session.ConfirmGate.RegisterPendingApproval("first", _ => Task.FromResult<object>("Error: target disappeared"));
+        session.ConfirmGate.RegisterPendingApproval("first", "", _ => Task.FromResult<object>("Error: target disappeared"));
         int laterCalls = 0;
-        session.ConfirmGate.RegisterPendingApproval("later", _ => { laterCalls++; return Task.FromResult<object>("ok"); });
+        session.ConfirmGate.RegisterPendingApproval("later", "", _ => { laterCalls++; return Task.FromResult<object>("ok"); });
 
         Assert.That(await session.ConfirmAsync(rememberForSession: true), Is.Null);
         Assert.That(session.HasPendingConfirmation, Is.True);
@@ -857,22 +857,17 @@ public class ColonyAgentSessionTests
     }
 
     [Test]
-    public async Task McpExecutionIsNeverRememberedForTheSession()
+    public async Task McpCallOffersRememberingTheExactCall()
     {
         _permissions = ToolPermissions.For(ToolCategory.Mcp);
         _client.CallTool("mcp_call_tool", new { server = "fetch", tool = "fetch", args = "{}" })
-               .Reply("Waiting for confirmation.")
-               .CallTool("mcp_call_tool", new { server = "fetch", tool = "fetch", args = "{}" })
-               .Reply("Waiting for confirmation again.");
+               .Reply("Waiting for confirmation.");
         var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => AgentMode.Confirm);
 
         await session.SendAsync("call the MCP tool");
-        Assert.That(session.ConfirmGate.CanRememberPending, Is.False, "MCP 不提供「不再問」");
-        await session.ConfirmAsync(rememberForSession: true);
-
-        await session.SendAsync("call the MCP tool again");
 
         Assert.That(session.HasPendingConfirmation, Is.True);
+        Assert.That(session.ConfirmGate.CanRememberPending, Is.True, "MCP 可記住完全相同的呼叫（見 CommandGateTests）");
     }
 
     [Test]

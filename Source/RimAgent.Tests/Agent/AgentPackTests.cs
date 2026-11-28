@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Agents.AI;
 using NUnit.Framework;
 using RimAgent.Agent;
 using RimAgent.Tools;
@@ -42,11 +44,11 @@ public class AgentPackTests
         AgentPack pack = AgentPackLoader.Load(Path.Combine(_root, "nope"));
 
         Assert.That(pack.Conduct, Is.EqualTo(string.Empty));
-        Assert.That(pack.Skills, Is.Empty);
+        Assert.That(pack.Skills.Items, Is.Empty);
     }
 
     [Test]
-    public void LoadsConductAndSkills()
+    public async Task LoadsConductAndSkills()
     {
         File.WriteAllText(Path.Combine(_prompts, "Briefing.md"), "  You are RimAgent.  ");
         File.WriteAllText(Path.Combine(_root, "AGENTS.md"), "  Play tall, not wide.  ");
@@ -56,7 +58,7 @@ public class AgentPackTests
         string dir = Path.Combine(_root, "Skills", "raid-defense");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "SKILL.md"),
-            "---\nname: raid-defense\ndescription: fight raids\n---\n# Drill\nDraft all.");
+            "---\nname: raid-defense\ndescription: fight raids --- fast\n---\n# Drill\nDraft all.");
 
         AgentPack pack = AgentPackLoader.Load(_root);
 
@@ -65,10 +67,10 @@ public class AgentPackTests
         Assert.That(pack.Conduct, Is.EqualTo("Be brief."));
         Assert.That(pack.ClassifierPrompt, Is.EqualTo("Judge risk."));
         Assert.That(pack.DecisionRiskCriteria, Is.EqualTo("Judge decision risk."));
-        AgentSkill skill = pack.Skills.Single();
-        Assert.That(skill.Name, Is.EqualTo("raid-defense"));
-        Assert.That(skill.Description, Is.EqualTo("fight raids"));
-        Assert.That(skill.Body, Does.Contain("Draft all."));
+        AgentSkill skill = pack.Skills.Items.Single();
+        Assert.That(skill.Frontmatter.Name, Is.EqualTo("raid-defense"));
+        Assert.That(skill.Frontmatter.Description, Is.EqualTo("fight raids --- fast"), "值裡的 --- 不是 frontmatter 結尾");
+        Assert.That(await skill.GetContentAsync(), Does.Contain("Draft all."));
     }
 
     [Test]
@@ -194,24 +196,29 @@ public class AgentPackTests
             Does.StartWith(pack.Autonomous.Preamble.Trim()), "共用通則要真的接在任務前面");
     }
 
-    /// <summary>出貨技能超過上限會被靜靜截斷或擠出索引，模型讀到的就不是寫的那份。</summary>
+    /// <summary>AF 的檔案技能來源會略過不合規格的 SKILL.md（例如描述含引號、名稱與資料夾不同），出貨技能一個都不能少。</summary>
     [Test]
-    public void ShippedSkillsFitLimits()
+    public void ShippedSkillsAllLoadThroughAgentFramework()
     {
-        AgentPack pack = AgentPackLoader.Load(FindAgentPack());
+        string root = FindAgentPack();
+        List<string> folders = [.. Directory.GetDirectories(Path.Combine(root, "Skills"))
+            .Where(d => File.Exists(Path.Combine(d, "SKILL.md")))
+            .Select(d => Path.GetFileName(d))
+            .Order(StringComparer.Ordinal)];
 
-        Assert.That(pack.Skills, Is.Not.Empty);
-        foreach (AgentSkill skill in pack.Skills)
+        AgentPack pack = AgentPackLoader.Load(root);
+
+        Assert.That(pack.Skills.Items.Select(s => s.Frontmatter.Name), Is.EqualTo(folders));
+        foreach (AgentSkill skill in pack.Skills.Items)
         {
-            Assert.That(skill.Description, Is.Not.Empty, skill.Name + " 缺描述");
-            Assert.That(skill.Body, Does.Not.Contain("[skill truncated]"), skill.Name + " 超過單一技能上限");
+            Assert.That(skill.Frontmatter.Description, Is.Not.Empty, skill.Frontmatter.Name + " 缺描述");
+            Assert.That(pack.Skills.Index, Does.Contain(skill.Frontmatter.Name));
         }
-        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, pack.Skills);
-        Assert.That(text, Does.Not.Contain("omitted: over budget"), "技能索引超過總量上限");
     }
 
+    /// <summary>行為變更：AF 要求 frontmatter，沒有的技能直接略過，不再以資料夾名稱補上。</summary>
     [Test]
-    public void SkillWithoutFrontmatterFallsBackToFolderName()
+    public void SkillWithoutFrontmatterIsSkipped()
     {
         string dir = Path.Combine(_root, "Skills", "winter-prep");
         Directory.CreateDirectory(dir);
@@ -219,32 +226,15 @@ public class AgentPackTests
 
         AgentPack pack = AgentPackLoader.Load(_root);
 
-        AgentSkill skill = pack.Skills.Single();
-        Assert.That(skill.Name, Is.EqualTo("winter-prep"));
-        Assert.That(skill.Description, Does.Contain("Stockpile food"));
-    }
-
-    [Test]
-    public void LongSkillBodyIsTruncated()
-    {
-        string dir = Path.Combine(_root, "Skills", "big");
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "SKILL.md"), new string('x', AgentPackLoader.MaxSkillChars + 10));
-
-        AgentPack pack = AgentPackLoader.Load(_root);
-
-        Assert.That(pack.Skills.Single().Body, Does.Contain("[skill truncated]"));
+        Assert.That(pack.Skills.Items, Is.Empty);
     }
 
     [Test]
     public void ComposeWithSkillIndexOrdersLayersAndSkipsEmpties()
     {
-        var skills = new[]
-        {
-            new AgentSkill { Name = "raid-defense", Description = "fight", Body = "Draft all." }
-        };
+        var skills = new AgentSkillCatalog([new AgentInlineSkill("raid-defense", "fight", "Draft all.")]);
 
-        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall, not wide.", "Be brief.", skills);
+        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall, not wide.", "Be brief.", skills.Index);
 
         Assert.That(text, Does.StartWith("CORE"));
         Assert.That(text.IndexOf("Tall, not wide.", StringComparison.Ordinal), Is.LessThan(text.IndexOf("Be brief.", StringComparison.Ordinal)));
@@ -257,7 +247,7 @@ public class AgentPackTests
     [Test]
     public void ComposeWithSkillIndexPutsExpansionsRightAfterPreamble()
     {
-        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall, not wide.", conduct: null, skills: null, "Game expansions active: Biotech.");
+        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall, not wide.", conduct: null, skillIndex: null, "Game expansions active: Biotech.");
 
         Assert.That(text, Does.StartWith("CORE\n\nGame expansions active: Biotech."));
         Assert.That(text.IndexOf("Biotech", StringComparison.Ordinal), Is.LessThan(text.IndexOf("Tall, not wide.", StringComparison.Ordinal)));
@@ -267,8 +257,8 @@ public class AgentPackTests
     [Test]
     public void ComposeWithSkillIndexAddsLayoutsHintOnlyWhenEnabled()
     {
-        string on = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skills: null, "Game expansions active: none.", layouts: true);
-        string off = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skills: null, "Game expansions active: none.", layouts: false);
+        string on = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: true);
+        string off = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: false);
 
         Assert.That(on, Does.Contain(AgentPromptComposer.LayoutsHint));
         Assert.That(on, Does.Contain("shape=layout"));
@@ -328,7 +318,7 @@ public class AgentPackTests
     [Test]
     public void ComposeWithSkillIndexWithAllEmptyLayersReturnsCoreOnly()
     {
-        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "  ", conduct: null, skills: null);
+        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "  ", conduct: null, skillIndex: null);
 
         Assert.That(text, Is.EqualTo("CORE"));
     }

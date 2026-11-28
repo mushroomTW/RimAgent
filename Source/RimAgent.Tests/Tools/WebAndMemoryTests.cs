@@ -222,7 +222,7 @@ public class WebAndMemoryTests
         Assert.That(desc?.ToString(), Does.StartWith(ToolText.ErrorPrefix));
 
         // 即使 file_memory_write 曾被記成「本局不再問」，global_* 寫入仍須確認。
-        gate.RegisterPendingApproval("file_memory_write", _ => Task.FromResult<object>("ok"));
+        gate.RegisterPendingApproval("file_memory_write", "", _ => Task.FromResult<object>("ok"));
         await gate.ApprovePendingAsync(CancellationToken.None, rememberForSession: true);
         Assert.That(gate.IsApprovedForSession("file_memory_write"), Is.True);
 

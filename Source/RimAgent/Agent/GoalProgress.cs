@@ -203,6 +203,13 @@ public static partial class GoalProgress
         return null;
     }
 
+    public static string? StatusLine(string? reply)
+    {
+        if (string.IsNullOrEmpty(reply)) return null;
+        Match match = StatusMarker.Match(reply.TrimEnd(' ', '\t', '\r', '\n'));
+        return match.Success ? match.Value.Trim() : null;
+    }
+
     private static int DetermineBlocks(int previousBlocks, string? previousBlockerKey, string? blockerKey)
     {
         if (blockerKey == null) return 0;

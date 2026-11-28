@@ -205,7 +205,7 @@ public partial class Window_Agent
     private void DrawConfirmBar(Rect rect, ColonyAgentSession session)
     {
         const float WideButtonWidth = 100f;
-        // 「不再問」只在這批確實記得住時出現（MCP 工具永遠要問），免得按了沒作用。
+        // 「不再問」只在這批確實記得住時出現（通用按鈕永遠要問；MCP 只記完全相同的呼叫），免得按了沒作用。
         bool canRemember = session.ConfirmGate.CanRememberPending;
         var confirmRect = new Rect(rect.x, rect.y, WideButtonWidth, rect.height);
         var alwaysRect = new Rect(confirmRect.xMax + 6f, rect.y, canRemember ? WideButtonWidth : 0f, rect.height);

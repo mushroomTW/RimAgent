@@ -46,7 +46,7 @@ public partial class RimAgentGameComponent : GameComponent
     private List<AgentMemoryEntry> _pendingGlobalMigration = [];
     private ScopedMemoryStore? _scopedMemory;
     private AgentPack? _pack;
-    public IReadOnlyList<AgentSkill> Skills => (_pack ??= AgentPackLoader.Load(PackRoot))?.Skills ?? [];
+    public AgentSkillCatalog Skills => (_pack ??= AgentPackLoader.Load(PackRoot))?.Skills ?? AgentSkillCatalog.Empty;
     /// <summary>DLC 啟用狀況；模組清單要重開遊戲才會變，建立會話時在主線程算一次。</summary>
     private string? _expansions;
     private McpManager? _mcp;
@@ -539,7 +539,7 @@ public partial class RimAgentGameComponent : GameComponent
             memory: Memory,
             useLocalSearch: () => settings.useLocalSearch,
             searxngUrl: () => settings.searxngUrl,
-            skillsProvider: () => _pack?.Skills ?? [],
+            skillsProvider: () => _pack?.Skills ?? AgentSkillCatalog.Empty,
             subagentsProvider: () => _pack?.Subagents ?? [],
             routing: new ModelRouting
             {
@@ -584,7 +584,7 @@ public partial class RimAgentGameComponent : GameComponent
             pack != null ? pack.PlayerNotes : string.Empty,
             !fullAccess && pack != null ? pack.Conduct : string.Empty,
             // 讀不了技能全文時，索引只會讓模型去叫不存在的工具。
-            permissions == null || permissions.Allows(ToolCategory.Observe, SkillTools.ToolName) ? pack?.Skills : null,
+            permissions == null || permissions.Allows(ToolCategory.Observe, SkillTools.ToolName) ? pack?.Skills.Index : null,
             _expansions,
             AgentPromptComposer.LayoutsHintApplies(RimAgentMod.Settings?.layouts ?? true, permissions));
     }

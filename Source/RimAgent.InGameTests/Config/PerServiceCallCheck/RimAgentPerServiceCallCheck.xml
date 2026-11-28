@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  逐次保存中斷求證的啟動標記（PerServiceCallPersistenceCheck.cs）。
+  seed_config 另需玩家 Config 的 Mod_RimLLM Framework_RimLLMFrameworkMod.xml 與 RimLLM_EncryptionKey.dat（真供應商）。
+  結果是 "[RimAgent.InGameTests] PerServiceCallCheck" 警告，每種設定一行，最後一行 DONE。
+-->
+<PerServiceCallCheck />

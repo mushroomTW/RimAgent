@@ -232,6 +232,33 @@ public class CommandGateTests
         Assert.That(gate.RequiresExplicitConfirmation(toolName), Is.EqualTo(expected));
     }
 
+    /// <summary>只記名稱太寬的工具（MCP、通用按鈕）按「不再問」後只放行完全相同的呼叫；一般工具照舊記名稱。</summary>
+    [Test]
+    public async Task RememberingMcpCoversOnlyTheExactCallAndGenericToolsAreNeverRemembered()
+    {
+        var gate = new ConfirmationGate(() => AgentMode.Confirm);
+        const string generic = "use_gizmo";
+        Assert.That(AgentToolRegistry.IsGenericActionTool(generic), Is.True);
+        gate.RegisterPendingApproval("mcp_call_tool", "args={}, server=fetch, tool=fetch", _ => Task.FromResult<object>("ok"));
+        gate.RegisterPendingApproval(generic, "target=1", _ => Task.FromResult<object>("ok"));
+        gate.RegisterPendingApproval("set_schedule", "pawn=Ali", _ => Task.FromResult<object>("ok"));
+
+        Assert.That(gate.CanRememberPending, Is.True);
+        await gate.ApprovePendingAsync(CancellationToken.None, rememberForSession: true);
+
+        Assert.That(gate.RequiresExplicitConfirmation("mcp_call_tool", "args={}, server=fetch, tool=fetch"), Is.False);
+        Assert.That(gate.RequiresExplicitConfirmation("mcp_call_tool", "args={}, server=fetch, tool=other"), Is.True);
+        Assert.That(gate.IsApprovedForSession("mcp_call_tool"), Is.False, "不能變成整個 MCP 工具放行");
+        Assert.That(gate.IsApprovedForSession(generic, "target=1"), Is.False, "按鈕編號會隨清單變動，同樣引數可能是別的動作");
+        Assert.That(gate.IsApprovedForSession("set_schedule", "pawn=Bob"), Is.True, "一般工具照舊記名稱");
+
+        gate.ClearSessionApprovals();
+        Assert.That(gate.RequiresExplicitConfirmation("mcp_call_tool", "args={}, server=fetch, tool=fetch"), Is.True);
+
+        gate.RegisterPendingApproval(generic, "target=1", _ => Task.FromResult<object>("ok"));
+        Assert.That(gate.CanRememberPending, Is.False, "只有通用按鈕時不顯示「不再問」");
+    }
+
     [Test]
     public void UnknownModeFailsClosed()
     {
@@ -244,9 +271,9 @@ public class CommandGateTests
     {
         var gate = new ConfirmationGate(() => AgentMode.Confirm);
         int laterCalls = 0;
-        gate.RegisterPendingApproval("first", _ => Task.FromResult<object>(null));
-        gate.RegisterPendingApproval("failed", _ => throw new InvalidOperationException("failed"));
-        gate.RegisterPendingApproval("later", _ => { laterCalls++; return Task.FromResult<object>(null); });
+        gate.RegisterPendingApproval("first", "", _ => Task.FromResult<object>(null));
+        gate.RegisterPendingApproval("failed", "", _ => throw new InvalidOperationException("failed"));
+        gate.RegisterPendingApproval("later", "", _ => { laterCalls++; return Task.FromResult<object>(null); });
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await gate.ApprovePendingAsync(CancellationToken.None));
         Assert.That(gate.HasPendingApprovals, Is.True);
@@ -258,8 +285,8 @@ public class CommandGateTests
     public async Task ErrorResultDoesNotRememberApprovalOrConsumeLaterCommands()
     {
         var gate = new ConfirmationGate(() => AgentMode.Confirm);
-        gate.RegisterPendingApproval("set_schedule", _ => Task.FromResult<object>("Error: target disappeared"));
-        gate.RegisterPendingApproval("set_work_priorities", _ => Task.FromResult<object>("ok"));
+        gate.RegisterPendingApproval("set_schedule", "", _ => Task.FromResult<object>("Error: target disappeared"));
+        gate.RegisterPendingApproval("set_work_priorities", "", _ => Task.FromResult<object>("ok"));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await gate.ApprovePendingAsync(CancellationToken.None, rememberForSession: true));

@@ -49,14 +49,10 @@ internal static class MemoryTools
 
     public static List<AIFunction> Create(AgentMemoryStore store, ConfirmationGate? gate)
     {
-#pragma warning disable MAAI001, VSTHRD002 // VSTHRD002：同步等待的前提見下方註解
+#pragma warning disable MAAI001
         var provider = new FileMemoryProvider(store ?? throw new ArgumentNullException(nameof(store)));
-        // InvokingContext 必須有 agent；這個 agent 只用來取工具，不會送出任何請求。
-        var dummyClient = new ChatClientAgent(new NoOpChatClient());
-        var context = new AIContextProvider.InvokingContext(dummyClient, session: null, new AIContext());
-        // 同步等待：前提是 provider 只回傳工具清單、不 await 需要回到主執行緒的工作；升級 SDK 時要重新確認。
-        AIContext provided = provider.InvokingAsync(context).AsTask().GetAwaiter().GetResult();
-#pragma warning restore MAAI001, VSTHRD002
+#pragma warning restore MAAI001
+        AIContext provided = ProviderToolHost.Provide(provider);
         return [.. (provided.Tools ?? []).OfType<AIFunction>()
             .Where(tool => Risks.ContainsKey(tool.Name))
             .Select(tool => tool.Name == "file_memory_replace_lines" ? new SlimSchemaFunction(tool, ReplaceLinesDescription, ReplaceLinesSchema) : tool)
@@ -93,20 +89,6 @@ internal static class MemoryTools
 
         public override string Description => _description;
         public override JsonElement JsonSchema => _schema;
-    }
-
-    /// <summary>極小 stub：只為 FileMemoryProvider 建立 InvokingContext；任何實際呼叫都代表誤用。</summary>
-    private sealed class NoOpChatClient : IChatClient
-    {
-        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException("This client only hosts FileMemoryProvider tool creation.");
-
-        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException("This client only hosts FileMemoryProvider tool creation.");
-
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
-        public void Dispose() { }
     }
 
     private sealed class GatedMemoryFunction : DelegatingAIFunction

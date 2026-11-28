@@ -23,10 +23,8 @@ public static class AgentPromptComposer
         return layoutsOn && (permissions == null || permissions.Allows(RimAgent.Tools.ToolCategory.Build));
     }
 
-    public const int MaxSkillsChars = 8000;
-
     /// <summary>易變的記憶索引由呼叫端接在尾端，保住前綴快取。</summary>
-    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, IReadOnlyList<AgentSkill>? skills, string? expansions = null, bool layouts = false)
+    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, string? skillIndex, string? expansions = null, bool layouts = false)
     {
         var sb = new StringBuilder(preamble ?? string.Empty);
         if (!string.IsNullOrWhiteSpace(expansions))
@@ -45,7 +43,10 @@ public static class AgentPromptComposer
         {
             sb.Append("\n\nStanding conduct:\n").Append(conduct.Trim());
         }
-        AppendSkillIndex(sb, skills);
+        if (!string.IsNullOrWhiteSpace(skillIndex))
+        {
+            sb.Append("\n\n").Append(skillIndex.Trim());
+        }
         return sb.ToString();
     }
 
@@ -83,39 +84,5 @@ public static class AgentPromptComposer
         return "Mods active: " + list + ". Mods can change vanilla rules, mechanics, costs and needs, so your RimWorld knowledge may not apply. " +
                "When tool results, menus, alerts or lookup_def disagree with what you expect, trust the game and adapt. " +
                "lookup_def with kind=mod shows what a mod adds and which game code it patches.";
-    }
-
-    private static void AppendSkillIndex(StringBuilder sb, IReadOnlyList<AgentSkill>? skills)
-    {
-        if (skills == null || skills.Count == 0) return;
-        var section = new StringBuilder();
-        int omitted = 0;
-        foreach (AgentSkill skill in skills)
-        {
-            if (skill == null || string.IsNullOrWhiteSpace(skill.Name)) continue;
-            string entry = "## " + skill.Name.Trim();
-            if (!string.IsNullOrWhiteSpace(skill.Description))
-            {
-                entry += " - " + skill.Description.Trim();
-            }
-            entry += "\n";
-            if (!TryAppendSkillEntry(section, entry)) omitted++;
-        }
-        if (section.Length == 0) return;
-        sb.Append("\n\nAvailable skills (names and descriptions only; use read_skill to load the full text when relevant; they are written for vanilla RimWorld, so mods can make parts of them wrong):\n")
-            .Append(TrimTrailingWhitespace(section.ToString()));
-        if (omitted > 0) sb.Append("\n[").Append(omitted).Append(" further skill(s) omitted: over budget]");
-    }
-
-    private static bool TryAppendSkillEntry(StringBuilder section, string entry)
-    {
-        if (section.Length + entry.Length > MaxSkillsChars) return false;
-        section.Append(entry);
-        return true;
-    }
-
-    private static string TrimTrailingWhitespace(string? value)
-    {
-        return (value ?? string.Empty).TrimEnd('\r', '\n', ' ', '\t');
     }
 }

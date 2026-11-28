@@ -56,7 +56,7 @@ The agent uses tools to inspect the current map and execute authorized actions. 
 - **83 Tools:** Comprehensive capabilities to inspect colony state, issue real-time orders, search the web, and manage dual-scope memories (global and save-specific).
 - **Four execution modes:** Select from strict step-by-step confirmation, routine actions with major action gating, automated AI safety classification (Auto mode), or unrestricted autonomous execution.
 - **Autonomous events and goals:** Proactively handle emergencies, manage routine base upkeep, perform scheduled patrols, or queue multi-step persistent tasks via `/goal`.
-- **Subagents and model roles:** Delegate self-contained missions to subagents with isolated tools and contexts (read-only tasks run in parallel); assign dedicated models and reasoning levels to subagents, the Auto-mode classifier, and `/compact` summaries.
+- **Subagents and model roles:** Delegate self-contained missions to subagents with isolated tools and contexts (read-only subagents run in the background while the agent keeps working); assign dedicated models and reasoning levels to subagents, the Auto-mode classifier, and `/compact` summaries.
 - **Customizable and MCP-extensible:** Edit prompts in `AgentPack/Prompts/`, add custom skills or subagents, or connect local external tools via the official Model Context Protocol (MCP).
 - **Persistent progress:** Full conversation transcripts, model history, scheduler state, persistent goals, colony memories, and Undo history persist with your save; global memories are shared across all saves in the mod data directory.
 
@@ -197,7 +197,7 @@ All 16 tool categories except MCP are enabled by default (Recommended preset) an
 | **MCP** | Dynamic discovery and execution of external tools from connected local MCP servers (disabled by default) |
 | **Web** | `web_search` queries online RimWorld documentation and guides via anonymous Parallel Search MCP by default; optional self-hosted SearXNG integration |
 | **Memory** | `file_memory_*` suite reads, lists, searches, writes, edits, and deletes memory notes; files prefixed with `global_` are shared across all saves, while others belong strictly to the active save (up to 30 files per scope) |
-| **Subagents** | `delegate_task` delegates self-contained sub-tasks to specialized subagents defined in `AgentPack/Agents/` |
+| **Subagents** | `delegate_task` delegates self-contained sub-tasks to state-altering subagents defined in `AgentPack/Agents/`; read-only subagents run through the Agent Framework `background_agents_*` tools |
 | **Save** | Automatic checkpoint creation and death-triggered save recovery using checkpoints or autosaves |
 
 ### Core Subsystems
@@ -221,7 +221,7 @@ Memory management utilizes Agent Framework's `FileMemoryProvider` across two sco
 #### Subagent Collaboration
 
 Subagents follow the hermes-agent `delegate_task` paradigm. Subagents are defined in `AgentPack/Agents/<name>/AGENT.md` using YAML frontmatter to declare permitted tool categories, `read_only` status, and optional `reasoning` levels.
-The primary agent can delegate up to four distinct task briefs per invocation. Each brief executes in an isolated context with its own prompt, tool pack, and assigned model, returning only its final summary report to the primary agent's history. Read-only subagents execute concurrently in parallel; state-altering subagents run sequentially. Subagents inherit only tool categories enabled in global mod settings, and all actions remain bound by the current execution mode, confirmation gates, proactive budget limits, undo stacks, and run logs. The default `scout` subagent provides comprehensive read-only reconnaissance across all categories.
+The primary agent can delegate up to four distinct task briefs per invocation. Each brief executes in an isolated context with its own prompt, tool pack, and assigned model, returning only its final summary report to the primary agent's history. State-altering subagents run sequentially through `delegate_task`; read-only subagents run in the background through Agent Framework's `BackgroundAgentsProvider`, so the primary agent keeps working, and the instruction does not end while their tasks are still running (tasks left running when it ends are cancelled). Subagents inherit only tool categories enabled in global mod settings, and all actions remain bound by the current execution mode, confirmation gates, proactive budget limits, undo stacks, and run logs. The default `scout` subagent provides comprehensive read-only reconnaissance across all categories.
 
 ---
 

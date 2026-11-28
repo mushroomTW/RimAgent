@@ -32,13 +32,13 @@ Every model instruction turn layers prompts in the following sequence:
 1. **`Prompts/Briefing.md` (Preamble):** Establishes the agent's identity, RimWorld operational role, the observe-act-report loop, and the tool invocation protocol.
 2. **`AGENTS.md` (Player Instructions):** Empty by default. Add your personal colony guidelines, roleplay rules, aesthetic preferences, or banned actions here. Loaded immediately after the preamble.
 3. **`Prompts/Conduct.md` (Conduct Rules):** Non-negotiable behavioral boundaries, emphasizing minimal necessary disruption, clear explanation of irreversible actions, clarifying ambiguity, and prioritizing colonist survival.
-4. **Tool & Skill Index:** Injects the active tool descriptors, dual-scope memory index, and the concise skill catalog (names and descriptions only). Full skill bodies are loaded on demand via `read_skill`.
+4. **Tool & Skill Index:** Injects the active tool descriptors, dual-scope memory index, and the concise skill catalog (names and descriptions only). Full skill bodies are loaded on demand via `load_skill`.
 
 ---
 
 ## Authoring Skills (`Skills/<skill>/SKILL.md`)
 
-Skills provide specialized domain knowledge and strategic heuristics. To conserve model context, turn instructions only contain a skill index; the agent retrieves the complete skill guide on demand using `read_skill`.
+Skills provide specialized domain knowledge and strategic heuristics. To conserve model context, turn instructions only contain a skill index; the agent retrieves the complete skill guide on demand using `load_skill`.
 
 Each skill must be placed in its own folder containing a `SKILL.md` file:
 

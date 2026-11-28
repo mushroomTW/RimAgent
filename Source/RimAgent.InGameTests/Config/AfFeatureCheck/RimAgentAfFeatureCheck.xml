@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AF 技能與背景子代理的真模型檢查標記（AgentFrameworkFeatureCheck.cs）。
+  seed_config 另需玩家 Config 的 Mod_RimLLM Framework_RimLLMFrameworkMod.xml、RimLLM_EncryptionKey.dat 與 Mod_RimAgent_RimAgentMod.xml。
+  結果是 "[RimAgent.InGameTests] AfFeatureCheck" 警告，最後一行 DONE。
+-->
+<AfFeatureCheck />

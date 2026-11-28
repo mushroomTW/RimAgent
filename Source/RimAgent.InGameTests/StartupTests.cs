@@ -162,7 +162,7 @@ internal sealed partial class StartupTests
         AgentPack pack = AgentPackLoader.Load(root);
 
         List<string> skillDirs = SubfoldersWith(Path.Combine(root, "Skills"), "SKILL.md");
-        List<string> skills = [.. pack.Skills.Select(s => s.Name)];
+        List<string> skills = [.. pack.Skills.Items.Select(s => s.Frontmatter.Name)];
         foreach (string missing in skillDirs.Except(skills, StringComparer.OrdinalIgnoreCase))
             failures.Add($"skill folder {missing} was not loaded");
 

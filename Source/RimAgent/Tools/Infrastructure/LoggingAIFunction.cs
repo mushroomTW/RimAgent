@@ -39,9 +39,6 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
 
     private ToolOutputStore? Outputs => ToolOutputStore.Current ?? _outputs;
 
-    private bool RequiresExplicitConfirmation =>
-        _gate != null && _gate.RequiresExplicitConfirmation(Name);
-
 #pragma warning disable S107 // 建構子參數皆為相依元件，無需重構
     public LoggingAIFunction(AIFunction inner, AgentTranscript transcript, IGameWorld world, ToolCategory category, ToolRisk risk, ConfirmationGate? gate, IRiskChecker? classifier = null, ToolOutputStore? outputs = null, PlayerInterjections? interjections = null, bool consumesBudget = true, AgentActivityTracker? activity = null, FailureLoopGuard? loopGuard = null)
         : base(inner)
@@ -115,11 +112,11 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
             return earlyResult;
         }
 
-        _gate?.BeginInvocation(Name, _risk);
+        _gate?.BeginInvocation(Name, _risk, callKey);
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            object? result = await InvokeThroughGateAsync(arguments, entry, cancellationToken);
+            object? result = await InvokeThroughGateAsync(arguments, entry, callKey, cancellationToken);
             return RecordResult(result, arguments, entry, callKey);
         }
         catch (Exception ex)
@@ -158,10 +155,10 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         return missing.Length == 0 ? null : ToolText.Error($"missing argument(s): {string.Join(", ", missing)}. {Name} always needs: {string.Join(", ", names)} (pass \"\" for text that may be empty).");
     }
 
-    private ValueTask<object?> InvokeThroughGateAsync(AIFunctionArguments arguments, TranscriptEntry entry, CancellationToken cancellationToken)
+    private ValueTask<object?> InvokeThroughGateAsync(AIFunctionArguments arguments, TranscriptEntry entry, string callKey, CancellationToken cancellationToken)
     {
         if (MissingArguments(arguments) is { } missing) return new ValueTask<object?>(missing);
-        if (_gate != null && RequiresExplicitConfirmation)
+        if (_gate != null && _gate.RequiresExplicitConfirmation(Name, callKey))
         {
             return new ValueTask<object?>(InvokeExplicitConfirmationAsync(_gate, arguments, cancellationToken));
         }
@@ -183,7 +180,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         if (isPreview)
         {
             // 此閉包保留本次工具呼叫的引數，確認時不會再讓模型選工具或改參數。
-            _gate?.RegisterPendingApproval(Name, token => ExecuteApprovedAsync(arguments, entry, token));
+            _gate?.RegisterPendingApproval(Name, callKey, token => ExecuteApprovedAsync(arguments, entry, token));
         }
         return text;
     }
