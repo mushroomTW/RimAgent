@@ -61,6 +61,19 @@ internal sealed partial class RimWorldGameWorld
             : CommandResult.Fail($"{pawn.LabelShort} refused the attack order");
     }
 
+    public CommandResult OrderHold(int pawnId)
+    {
+        Pawn? pawn = FindColonist(pawnId);
+        if (pawn == null) return CommandResult.Fail(ColonistNotFound);
+        if (!pawn.Drafted) return CommandResult.Fail($"{pawn.LabelShort} is not drafted");
+        Job? job = pawn.CurJob;
+        if (job is { playerForced: true } && (job.def == JobDefOf.Goto || job.def == JobDefOf.AttackMelee || job.def == JobDefOf.AttackStatic))
+        {
+            pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: true, canReturnToPool: true);
+        }
+        return CommandResult.Ok();
+    }
+
     public CommandResult OrderJob(int pawnId, string job, int targetId)
     {
         Pawn? pawn = FindColonist(pawnId);

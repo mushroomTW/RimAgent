@@ -9,7 +9,7 @@ using TypeSafeAI;
 namespace RimAgent.Agent;
 
 /// <summary>TypeSafeAI 的型別只出現在方法內（不進任何欄位）：RimWorld 啟動時會掃描組件的欄位型別並要求全部能解析，欄位直接引用 SDK 型別會讓載入順序變成硬性相依。</summary>
-public sealed class JevDecisionService : IDecisionService
+public sealed class TypeSafeDecisionService : IDecisionService
 {
     private readonly RimLLMDecisionClient? _client;
     private readonly Func<string?>? _providerId;
@@ -18,7 +18,7 @@ public sealed class JevDecisionService : IDecisionService
     /// <param name="client">框架的決策服務；null 代表不可用。</param>
     /// <param name="providerId">要用的決策供應商 id；null 或空字串代表沿用框架啟用的那一個。</param>
     /// <param name="model">要用的模型名稱；null 或空字串代表沿用該供應商設定的模型。</param>
-    public JevDecisionService(RimLLMDecisionClient? client, Func<string?>? providerId = null, Func<string?>? model = null)
+    public TypeSafeDecisionService(RimLLMDecisionClient? client, Func<string?>? providerId = null, Func<string?>? model = null)
     {
         _client = client;
         _providerId = providerId;

@@ -57,7 +57,7 @@ public static class DecisionServiceFactory
         try
         {
             RimLLMDecisionClient client = RimLLMProvider.CreateDecisionService(ColonyAgentSession.ModId);
-            return new JevDecisionService(
+            return new TypeSafeDecisionService(
                 client,
                 () => RimAgentMod.Settings?.decisionProvider,
                 () => RimAgentMod.Settings?.decisionModel);

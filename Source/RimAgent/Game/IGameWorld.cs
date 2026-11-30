@@ -91,6 +91,8 @@ public interface IGameWorld
     CommandResult SetDrafted(int pawnId, bool drafted);
     CommandResult OrderMoveTo(int pawnId, int x, int z);
     CommandResult OrderAttack(int pawnId, int targetId);
+    /// <summary>結束進行中的強制移動或攻擊，徵召中的人就地待命；沒有這類命令時不做事。</summary>
+    CommandResult OrderHold(int pawnId);
     CommandResult ChooseOption(string choiceId, int option, string? input = null);
     string? GetInspectText(int thingId);
     IReadOnlyList<QuestInfo> GetQuests();

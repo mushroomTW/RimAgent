@@ -27,8 +27,8 @@ public class CombatAutopilotTests
         }
     }
 
-    private FakeGameWorld _world = null!;
-    private Combatant _alice = null!;
+    private FakeGameWorld _world;
+    private Combatant _alice;
     private string _folder = string.Empty;
 
     [SetUp]
@@ -70,7 +70,7 @@ public class CombatAutopilotTests
     private static Dictionary<string, DecisionAnswer> Pick(string value, double confidence) =>
         new() { [CombatAutopilot.QuestionId(101)] = new DecisionAnswer { Value = value, Confidence = confidence } };
 
-    private CombatAutopilot Engage(IDecisionService? service, DecisionLedger? ledger = null, string? intent = null)
+    private CombatAutopilot Engage(IDecisionService service, DecisionLedger ledger = null, string intent = null)
     {
         var autopilot = new CombatAutopilot(_world, () => service, ledger);
         autopilot.Engage([new CombatPost { PawnId = 101, AnchorX = 10, AnchorZ = 10, Radius = 12 }], intent);
@@ -90,7 +90,7 @@ public class CombatAutopilotTests
 
         DecisionQuestion question = service.Plans.Single().Questions.Single();
         Assert.That(question.Type, Is.EqualTo(DecisionQuestionType.Choice));
-        Assert.That(question.Options.Keys, Is.EquivalentTo(new[] { "hold", "move_a" }));
+        Assert.That(question.Options.Keys, Is.EquivalentTo(["hold", "move_a"]));
         Assert.That(question.Options["move_a"], Does.Contain("cover 75%"));
         Assert.That(service.States.Single(), Does.Contain("hold the gate"));
         Assert.That(_world.Calls, Does.Contain("OrderMoveTo(101,13,10)"));
@@ -205,12 +205,128 @@ public class CombatAutopilotTests
         var autopilot = new CombatAutopilot(_world, () => new ScriptedService(_ => []));
         var tools = new CombatTools(_world, autopilot: autopilot);
         Assert.That(tools.SetCombatAutopilot("Ali, Bob", enabled: true, intent: "hold"), Does.StartWith("Combat autopilot on for Ali, Bob"));
-        Assert.That(autopilot.Enrolled, Is.EquivalentTo(new[] { 101, 102 }));
+        Assert.That(autopilot.Enrolled, Is.EquivalentTo([101, 102]));
         Assert.That(_world.Colonists[0].Drafted, Is.True);
 
         tools.OrderMove("Bob", 5, 5);
-        Assert.That(autopilot.Enrolled, Is.EquivalentTo(new[] { 101 }));
+        Assert.That(autopilot.Enrolled, Is.EquivalentTo([101]));
         tools.Draft("Ali", drafted: false);
         Assert.That(autopilot.IsActive, Is.False);
+    }
+
+    /// <summary>上一拍的移動還沒走完時選「原地」，要讓人停在目前位置，不能繼續走向舊目的地。</summary>
+    [Test]
+    public void HoldStopsAMoveTheAutopilotOrderedEarlier()
+    {
+        int asked = 0;
+        CombatAutopilot autopilot = Engage(new ScriptedService(_ => Pick(asked++ == 0 ? "move_a" : "hold", 0.9)));
+        autopilot.Update(0);
+        autopilot.Update(1);
+        Assert.That(_world.Calls, Does.Contain("OrderMoveTo(101,13,10)"));
+
+        _alice.ForcedX = 13;
+        _alice.ForcedZ = 10;
+        autopilot.Update(CombatAutopilot.DecideEveryTicks);
+        autopilot.Update(CombatAutopilot.DecideEveryTicks + 1);
+
+        Assert.That(_world.Calls, Does.Contain("OrderHold(101)"));
+        Assert.That(_world.Calls, Does.Not.Contain("OrderMoveTo(101,10,10)"), "答案可能晚到，不能把人拉回快照位置");
+        Assert.That(autopilot.IsActive, Is.True);
+    }
+
+    [Test]
+    public void HoldStopsAChargeTheAutopilotOrderedEarlier()
+    {
+        _world.Threats.Add(new ThreatInfo { Id = 900, Label = "raider", Kind = "HostilePawn", X = 30, Z = 10 });
+        _alice.Options = [.. _alice.Options, new CombatOption { Key = "charge", Kind = CombatOptionKind.Engage, TargetId = 900, TargetLabel = "raider", X = 30, Z = 10 }];
+        int asked = 0;
+        CombatAutopilot autopilot = Engage(new ScriptedService(_ => Pick(asked++ == 0 ? "charge" : "hold", 0.9)));
+        autopilot.Update(0);
+        autopilot.Update(1);
+        Assert.That(_world.Calls, Does.Contain("OrderAttack(101,900)"));
+
+        autopilot.Update(CombatAutopilot.DecideEveryTicks);
+        autopilot.Update(CombatAutopilot.DecideEveryTicks + 1);
+
+        Assert.That(_world.Calls, Does.Contain("OrderHold(101)"));
+    }
+
+    [Test]
+    public void OrderTheGameRefusedIsNotRecordedAsActedOrLabeled()
+    {
+        _world.UnwalkableCells.Add((13, 10));
+        using var ledger = new DecisionLedger(() => _folder);
+        CombatAutopilot autopilot = Engage(new ScriptedService(_ => Pick("move_a", 0.8)), ledger);
+        autopilot.Update(0);
+        autopilot.Update(1);
+        autopilot.Update(CombatAutopilot.DecideEveryTicks);
+
+        CalibrationRow row = ledger.Summarize().Single();
+        Assert.That(row.Count, Is.EqualTo(1));
+        Assert.That(row.Labeled, Is.Zero, "遊戲拒絕的命令沒有結果可標");
+        using var stream = new FileStream(Path.Combine(_folder, DecisionLedger.FileName), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream);
+        Assert.That(reader.ReadToEnd(), Does.Contain("\"acted\":false"));
+    }
+
+    /// <summary>答案晚過下一拍才回來：不能在套用的同一次更新裡就標結果。</summary>
+    [Test]
+    public async Task LateAnswerIsLabeledOnlyABeatAfterItIsApplied()
+    {
+        var answer = new TaskCompletionSource<DecisionResult>();
+        var service = new DeferredService(answer.Task);
+        using var ledger = new DecisionLedger(() => _folder);
+        CombatAutopilot autopilot = Engage(service, ledger);
+        autopilot.Update(0);
+        answer.SetResult(new DecisionResult(Pick("move_a", 0.8)));
+
+        int late = CombatAutopilot.DecideEveryTicks * 3;
+        // 決策的續行在背景跑：等它把答案交回來再套用。
+        for (int i = 0; i < 200 && !_world.Calls.Contains("OrderMoveTo(101,13,10)"); i++)
+        {
+            autopilot.Update(late);
+            await Task.Delay(10);
+        }
+        Assert.That(_world.Calls, Does.Contain("OrderMoveTo(101,13,10)"));
+        Assert.That(ledger.Summarize().Single().Labeled, Is.Zero);
+        Assert.That(service.Calls, Is.EqualTo(1), "套用後隔一拍才再問");
+
+        autopilot.Update(late + CombatAutopilot.DecideEveryTicks);
+        Assert.That(ledger.Summarize().Single().Labeled, Is.EqualTo(1));
+    }
+
+    private sealed class DeferredService(Task<DecisionResult> answer) : IDecisionService
+    {
+        public int Calls { get; private set; }
+
+        public Task<DecisionResult> EvaluateAsync(string state, DecisionPlan plan, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Calls == 1 ? answer : Task.FromResult(new DecisionResult(new Dictionary<string, DecisionAnswer>()));
+        }
+    }
+
+    /// <summary>答案回來前人已被解除：命令不會套用，也不能在校準紀錄留下永遠補不到結果的「已執行」判斷。</summary>
+    [Test]
+    public void DiscardedOrdersAreNotRecordedInTheLedger()
+    {
+        using var ledger = new DecisionLedger(() => _folder);
+        CombatAutopilot autopilot = Engage(new ScriptedService(_ => Pick("move_a", 0.8)), ledger);
+        autopilot.Update(0);
+        autopilot.Release([101]);
+        autopilot.Update(1);
+
+        Assert.That(_world.Calls.Any(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal)), Is.False);
+        Assert.That(ledger.Summarize(), Is.Empty);
+    }
+
+    [Test]
+    public void HoldWithoutAnEarlierMoveOrdersNothing()
+    {
+        CombatAutopilot autopilot = Engage(new ScriptedService(_ => Pick("hold", 0.9)));
+        autopilot.Update(0);
+        autopilot.Update(1);
+
+        Assert.That(_world.Calls.Any(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal) || c.StartsWith("OrderHold", StringComparison.Ordinal)), Is.False);
     }
 }

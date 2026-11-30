@@ -118,7 +118,7 @@ public sealed class SubagentTools
         Interlocked.Exchange(ref _backgroundStop, new CancellationTokenSource()).Cancel();
     }
 
-    private BackgroundSubagent CreateBackgroundAgent(AgentSubagent subagent, IList<AITool> tools)
+    internal AIAgent CreateBackgroundAgent(AgentSubagent subagent, IList<AITool> tools)
     {
         string? model = _model?.Invoke(subagent.Name);
         ReasoningLevel reasoning = subagent.Reasoning ?? _reasoning?.Invoke() ?? ReasoningLevel.Auto;
@@ -132,7 +132,10 @@ public sealed class SubagentTools
             ChatOptions = options,
             UseProvidedChatClientAsIs = true
         });
-        return new BackgroundSubagent(agent, subagent.Name, _transcript, () => Volatile.Read(ref _backgroundStop).Token);
+        // 建立時就取這句的權杖：AF 以 Task.Run 開跑（Microsoft.Agents.AI 1.28 BackgroundAgentsProvider.StartTrackedRun），
+        // 開跑前指令可能已結束並換上下一句的權杖。provider 每句在 BuildRunOptionsAsync 重建，所以拿到的一定是當句的。
+        CancellationToken stop = Volatile.Read(ref _backgroundStop).Token;
+        return new BackgroundSubagent(agent, subagent.Name, _transcript, stop);
     }
 
     private RimLLMChatOptions CreateOptions(AgentSubagent subagent, IList<AITool> tools, string? model, ReasoningLevel reasoning)
@@ -351,7 +354,7 @@ public sealed class SubagentTools
     }
 
     /// <summary>把玩家停止接進背景任務（AF 只在 ReleaseSessionAsync 時取消），並在它的非同步流程上標記名稱，思考紀錄才分得出是誰的。</summary>
-    private sealed class BackgroundSubagent(AIAgent inner, string name, AgentTranscript transcript, Func<CancellationToken> stop)
+    private sealed class BackgroundSubagent(AIAgent inner, string name, AgentTranscript transcript, CancellationToken stop)
         : DelegatingAIAgent(inner)
     {
         public override string? Name => name;
@@ -359,7 +362,7 @@ public sealed class SubagentTools
         protected override async Task<AgentResponse> RunCoreAsync(
             IEnumerable<ChatMessage> messages, AgentSession? session = null, AgentRunOptions? options = null, CancellationToken cancellationToken = default)
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop());
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop);
             string? previous = transcript.SwapCurrentAgent(name);
             try
             {

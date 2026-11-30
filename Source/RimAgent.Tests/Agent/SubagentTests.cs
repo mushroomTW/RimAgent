@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using NUnit.Framework;
 using RimAgent.Agent;
@@ -211,6 +212,38 @@ public class SubagentTests
 
         Assert.That(await client.ChildCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
         Assert.That(client.MainCalls, Is.EqualTo(5), "首輪加上三次提醒後停止");
+    }
+
+    /// <summary>AF 以 Task.Run 啟動背景任務：指令可能在子代理真正開跑前就結束，這時仍要取消，不能拿到下一句的停止權杖。</summary>
+    [Test]
+    public async Task BackgroundTaskThatStartsAfterTheInstructionEndedIsStillCancelled()
+    {
+        var client = new BackgroundProbeClient(finishChildOnMainCall: int.MaxValue);
+        var transcript = new AgentTranscript();
+        var registry = new AgentToolRegistry(_world, transcript);
+        var permissions = ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents);
+        var subagents = new SubagentTools(client, registry, transcript, () => [Scout], () => permissions);
+        AIAgent agent = subagents.CreateBackgroundAgent(Scout, registry.SelectForSubagent(permissions, Scout.Categories, readOnly: true));
+
+        subagents.CancelBackground();
+        Task run = agent.RunAsync("Who lives here?");
+
+        Assert.That(await client.ChildCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+        await Assert.CatchAsync<OperationCanceledException>(async () => await run);
+    }
+
+    /// <summary>停止權杖在建 provider 時取得：上一句結束時取消的權杖不能沿用到下一句的背景任務。</summary>
+    [Test]
+    public async Task BackgroundTaskInALaterInstructionIsNotCancelledByTheEarlierOne()
+    {
+        var client = new SecondInstructionBackgroundClient();
+        ColonyAgentSession session = NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Agents),
+            AgentMode.Confirm, [Scout]);
+
+        await session.SendAsync("hello");
+        await session.SendAsync("who lives here?");
+
+        Assert.That(await client.ChildFinished.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True, "背景任務一開跑就被上一句的取消擋下");
     }
 
     /// <summary>回傳只留最後一輪：首輪寫的目標狀態不能因 LoopAgent 補跑那輪沒寫而遺失。</summary>
@@ -671,6 +704,43 @@ public class SubagentTests
             new(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call_" + name, name, args)])) { FinishReason = ChatFinishReason.ToolCalls };
 
         private static ChatResponse Reply(string text) => new(new ChatMessage(ChatRole.Assistant, text));
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions options = null, CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
+
+        public object GetService(Type serviceType, object serviceKey = null) => null;
+
+        public void Dispose() { }
+    }
+
+    /// <summary>第一句只回話；第二句開一個背景任務，並等它跑完才收尾。</summary>
+    private sealed class SecondInstructionBackgroundClient : IChatClient
+    {
+        private int _mainCalls;
+
+        public TaskCompletionSource<bool> ChildFinished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions options = null, CancellationToken cancellationToken = default)
+        {
+            if (options?.Instructions?.StartsWith("You are \"scout\"", StringComparison.Ordinal) == true)
+            {
+                ChildFinished.TrySetResult(!cancellationToken.IsCancellationRequested);
+                cancellationToken.ThrowIfCancellationRequested();
+                return new ChatResponse(new ChatMessage(ChatRole.Assistant, "Only Alice."));
+            }
+            int call = Interlocked.Increment(ref _mainCalls);
+            if (call == 2)
+            {
+                var start = new FunctionCallContent("call_start", "background_agents_start_task",
+                    new Dictionary<string, object> { ["agentName"] = "scout", ["input"] = "Who lives here?", ["description"] = "census" });
+                return new ChatResponse(new ChatMessage(ChatRole.Assistant, [start])) { FinishReason = ChatFinishReason.ToolCalls };
+            }
+            if (call > 2) await Task.WhenAny(ChildFinished.Task, Task.Delay(TimeSpan.FromSeconds(5), cancellationToken)).ConfigureAwait(false);
+            return new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"));
+        }
 
         public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
             IEnumerable<ChatMessage> messages, ChatOptions options = null, CancellationToken cancellationToken = default)

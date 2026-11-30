@@ -25,6 +25,12 @@ internal sealed partial class FakeGameWorld
         return Colonists.Exists(c => c.Id == pawnId) ? CommandResult.Ok() : CommandResult.Fail("pawn not found");
     }
 
+    public CommandResult OrderHold(int pawnId)
+    {
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"OrderHold({pawnId})"));
+        return Colonists.Exists(c => c.Id == pawnId) ? CommandResult.Ok() : CommandResult.Fail("pawn not found");
+    }
+
     public Dictionary<int, string> InspectTexts { get; } = new Dictionary<int, string>();
 
     public string GetInspectText(int thingId) => InspectTexts.TryGetValue(thingId, out string text) ? text : string.Empty;

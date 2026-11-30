@@ -12,8 +12,9 @@ namespace RimAgent.Agent;
 public sealed class CombatOrder
 {
     public int PawnId { get; init; }
-    public CombatOption Option { get; init; } = new();
-    public string? DecisionId { get; init; }
+    /// <summary>null：沒把握或答了不存在的選項，只記進校準紀錄、不下命令。</summary>
+    public CombatOption? Option { get; init; }
+    public double Confidence { get; init; }
 }
 
 /// <summary>
@@ -35,6 +36,8 @@ public sealed class CombatAutopilot
     private readonly Dictionary<int, CombatPost> _posts = new();
     private readonly Dictionary<int, (int X, int Z)> _lastMove = new();
     private readonly Dictionary<int, string> _pendingLabels = new();
+    /// <summary>自動駕駛下過、可能還在執行的移動或衝鋒；選「原地」時只停這些，不動玩家自己下的命令。</summary>
+    private readonly HashSet<int> _ordered = new();
     private string? _intent;
     private int _nextDecisionTick;
     private int _generation;
@@ -64,6 +67,7 @@ public sealed class CombatAutopilot
         {
             _posts[post.PawnId] = post;
             _lastMove.Remove(post.PawnId);
+            _ordered.Remove(post.PawnId);
         }
         _intent = string.IsNullOrWhiteSpace(intent) ? null : intent.Trim();
         _nextDecisionTick = 0;
@@ -75,6 +79,7 @@ public sealed class CombatAutopilot
         {
             _posts.Remove(id);
             _lastMove.Remove(id);
+            _ordered.Remove(id);
             _pendingLabels.Remove(id);
         }
         if (_posts.Count == 0) Reset();
@@ -84,6 +89,7 @@ public sealed class CombatAutopilot
     {
         _posts.Clear();
         _lastMove.Clear();
+        _ordered.Clear();
         _pendingLabels.Clear();
         Reset();
     }
@@ -99,7 +105,7 @@ public sealed class CombatAutopilot
     public string? Update(int tick)
     {
         if (!IsActive) return null;
-        ApplyReadyOrders();
+        ApplyReadyOrders(tick);
         if (_asking || tick < _nextDecisionTick) return null;
         _nextDecisionTick = tick + DecideEveryTicks;
 
@@ -149,25 +155,41 @@ public sealed class CombatAutopilot
         return "Combat autopilot released " + string.Join(", ", released) + " (downed, undrafted or ordered by hand).";
     }
 
-    private void ApplyReadyOrders()
+    private void ApplyReadyOrders(int tick)
     {
         ReadyOrders? ready = Interlocked.Exchange(ref _ready, null);
         if (ready == null || ready.Generation != Volatile.Read(ref _generation)) return;
+        // 答案晚過下一拍時，下一拍（也是標結果的時間）改從現在起算，免得剛套用就在同一次更新裡標結果。
+        if (tick >= _nextDecisionTick) _nextDecisionTick = tick + DecideEveryTicks;
         foreach (CombatOrder order in ready.Orders)
         {
+            // 套用時才記：等答案期間被解除的人，判斷沒有實際作用，也補不到結果標籤。
             if (!_posts.ContainsKey(order.PawnId)) continue;
-            if (order.DecisionId != null) _pendingLabels[order.PawnId] = order.DecisionId;
-            CombatOption o = order.Option;
-            switch (o.Kind)
-            {
-                case CombatOptionKind.Move:
-                case CombatOptionKind.FallBack:
-                    if (_world.OrderMoveTo(order.PawnId, o.X, o.Z).Success) _lastMove[order.PawnId] = (o.X, o.Z);
-                    break;
-                case CombatOptionKind.Engage:
-                    _world.OrderAttack(order.PawnId, o.TargetId);
-                    break;
-            }
+            bool acted = order.Option is { } o && Apply(order.PawnId, o);
+            string? id = _ledger?.Record("combat", "action", order.Confidence, MinConfidence, acted);
+            if (acted && id != null) _pendingLabels[order.PawnId] = id;
+        }
+    }
+
+    private bool Apply(int pawnId, CombatOption o)
+    {
+        switch (o.Kind)
+        {
+            case CombatOptionKind.Hold:
+                // 只停自己下過的命令：答案可能晚到，用快照位置會把已走遠的人拉回去，所以就地停下。
+                return !_ordered.Remove(pawnId) || _world.OrderHold(pawnId).Success;
+            case CombatOptionKind.Move:
+            case CombatOptionKind.FallBack:
+                if (!_world.OrderMoveTo(pawnId, o.X, o.Z).Success) return false;
+                _lastMove[pawnId] = (o.X, o.Z);
+                _ordered.Add(pawnId);
+                return true;
+            case CombatOptionKind.Engage:
+                if (!_world.OrderAttack(pawnId, o.TargetId).Success) return false;
+                _ordered.Add(pawnId);
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -177,7 +199,7 @@ public sealed class CombatAutopilot
         {
             using var timeout = new CancellationTokenSource(AskTimeout);
             DecisionResult result = await service.EvaluateAsync(DescribeState(situation, _intent), plan, timeout.Token).ConfigureAwait(false);
-            IReadOnlyList<CombatOrder> orders = ParseOrders(result, situation, _ledger);
+            IReadOnlyList<CombatOrder> orders = ParseOrders(result, situation);
             if (generation == Volatile.Read(ref _generation)) _ready = new ReadyOrders(generation, orders);
         }
         catch (Exception ex)
@@ -206,7 +228,7 @@ public sealed class CombatAutopilot
         return DecisionPlan.Of([.. questions]);
     }
 
-    internal static IReadOnlyList<CombatOrder> ParseOrders(DecisionResult? result, CombatSituation situation, DecisionLedger? ledger = null)
+    internal static IReadOnlyList<CombatOrder> ParseOrders(DecisionResult? result, CombatSituation situation)
     {
         var orders = new List<CombatOrder>();
         if (result == null) return orders;
@@ -215,10 +237,7 @@ public sealed class CombatAutopilot
             if (!result.TryGet(QuestionId(c.PawnId), out DecisionAnswer? answer)) continue;
             double confidence = answer.Confidence ?? answer.Probability ?? 0d;
             CombatOption? option = c.Options.FirstOrDefault(o => string.Equals(o.Key, answer.Value?.Trim(), StringComparison.Ordinal));
-            bool acted = option != null && confidence >= MinConfidence;
-            string? id = ledger?.Record("combat", "action", confidence, MinConfidence, acted);
-            if (!acted) continue;
-            orders.Add(new CombatOrder { PawnId = c.PawnId, Option = option!, DecisionId = id });
+            orders.Add(new CombatOrder { PawnId = c.PawnId, Option = confidence >= MinConfidence ? option : null, Confidence = confidence });
         }
         return orders;
     }

@@ -28,8 +28,8 @@ public class DecisionLedgerTests
     public void BrierUsesTheLastLabelAndSkipsUnlabeledDecisions()
     {
         using var ledger = new DecisionLedger(() => _folder);
-        string? a = ledger.Record("triage", "needs_action", 0.9, 0.3, acted: true);
-        string? b = ledger.Record("triage", "needs_action", 0.6, 0.3, acted: true);
+        string a = ledger.Record("triage", "needs_action", 0.9, 0.3, acted: true);
+        string b = ledger.Record("triage", "needs_action", 0.6, 0.3, acted: true);
         ledger.Record("triage", "needs_action", 0.1, 0.3, acted: false);
         ledger.Label(a, false, "model");
         ledger.Label(a, true, "player");
@@ -47,7 +47,7 @@ public class DecisionLedgerTests
     public void TruncatedLinesFromACrashAreIgnored()
     {
         using var ledger = new DecisionLedger(() => _folder);
-        string? id = ledger.Record("goal_audit", "all_done", 0.7, 0.5, acted: true);
+        string id = ledger.Record("goal_audit", "all_done", 0.7, 0.5, acted: true);
         ledger.Label(id, true, "player");
         ledger.Dispose();
         File.AppendAllText(Path.Combine(_folder, DecisionLedger.FileName), "{\"t\":\"decision\",\"id\":\"x\",\"si");
@@ -73,13 +73,13 @@ public class DecisionLedgerTests
         ledger.Record("triage", "needs_action", 0.5, 0.3, acted: true);
         ledger.Record("auto_speed", "speed", 0.8, 0.5, acted: true);
 
-        Assert.That(ledger.Summarize().Select(r => r.Site), Is.EqualTo(new[] { "auto_speed", "triage" }));
+        Assert.That(ledger.Summarize().Select(r => r.Site), Is.EqualTo(["auto_speed", "triage"]));
     }
 
     [Test]
     public void TriageCountsOnlySuccessfulColonyChangesAsAction()
     {
-        TranscriptEntry Tool(ToolRisk risk, ToolCategory category = ToolCategory.Work, bool failed = false, string result = "ok") => new()
+        static TranscriptEntry Tool(ToolRisk risk, ToolCategory category = ToolCategory.Work, bool failed = false, string result = "ok") => new()
         {
             Kind = TranscriptKind.Tool,
             InstructionId = 7,
