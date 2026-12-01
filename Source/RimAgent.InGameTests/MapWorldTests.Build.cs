@@ -428,7 +428,7 @@ internal sealed partial class MapWorldTests
         }
         CheckReactorInfo(info, reactor, failures);
 
-        string text = new RimAgent.Tools.BuildTools(_world).LookupDef("Ship_Reactor");
+        string text = new RimAgent.Tools.DefLookupTools(_world).LookupDef("Ship_Reactor");
         failures.AddRange(_reactorExpectedText
             .Where(want => !text.Contains(want, StringComparison.Ordinal))
             .Select(want => $"tool text lacks '{want}': {text}"));

@@ -14,6 +14,7 @@ public class BuildToolsTests
 {
     private FakeGameWorld _world;
     private BuildTools _tools;
+    private DefLookupTools _lookup;
     private static readonly string[] _madeByComponent = ["Made by \"make component\" (at fabrication bench) -> 1."];
 
     [SetUp]
@@ -29,6 +30,7 @@ public class BuildToolsTests
         _world.Things.Add(FakeGameWorld.MakeThing(7, "Wall", "wall", ThingKind.Building, 5, 6, playerOwned: true));
         _world.Things.Add(FakeGameWorld.MakeThing(8, "AncientWall", "ancient wall", ThingKind.Building, 6, 6, playerOwned: false));
         _tools = new BuildTools(_world);
+        _lookup = new DefLookupTools(_world);
     }
 
     [Test]
@@ -618,9 +620,9 @@ public class BuildToolsTests
     {
         _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Thing, DefName = "RawCorn", Label = "corn" });
         _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Thing, DefName = "Plant_Corn", Label = "corn" });
-        Assert.That(_tools.LookupDef("corn"), Does.StartWith("\"corn\" matches 2").And.Contain("corn (RawCorn)").And.Contain("corn (Plant_Corn)"));
+        Assert.That(_lookup.LookupDef("corn"), Does.StartWith("\"corn\" matches 2").And.Contain("corn (RawCorn)").And.Contain("corn (Plant_Corn)"));
         foreach (string more in new[] { "Meal_Corn", "Corn_B", "Corn_C" }) _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Thing, DefName = more, Label = "corn" });
-        Assert.That(_tools.LookupDef("corn"), Does.StartWith("Error:").And.Contain("Use the exact defName"));
+        Assert.That(_lookup.LookupDef("corn"), Does.StartWith("Error:").And.Contain("Use the exact defName"));
     }
 
     [Test]
@@ -628,9 +630,9 @@ public class BuildToolsTests
     {
         _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Thing, DefName = "Steel", Label = "steel" });
 
-        Assert.That(_tools.LookupDef("teleporter"), Does.StartWith("Error:").And.Contain("def"));
-        Assert.That(_tools.LookupDef("steel", "spell"), Does.StartWith("Error: unknown kind \"spell\""));
-        Assert.That(_tools.LookupDef("steel", "research"), Does.StartWith("Error:").And.Contain("research"));
+        Assert.That(_lookup.LookupDef("teleporter"), Does.StartWith("Error:").And.Contain("def"));
+        Assert.That(_lookup.LookupDef("steel", "spell"), Does.StartWith("Error: unknown kind \"spell\""));
+        Assert.That(_lookup.LookupDef("steel", "research"), Does.StartWith("Error:").And.Contain("research"));
     }
 
     [Test]
@@ -652,7 +654,7 @@ public class BuildToolsTests
             Facts = _madeByComponent,
         });
 
-        string text = _tools.LookupDef("component");
+        string text = _lookup.LookupDef("component");
 
         Assert.That(text, Does.StartWith("component (ComponentIndustrial), thing"));
         Assert.That(text, Does.Contain("Basic mechanical parts."));
@@ -662,11 +664,11 @@ public class BuildToolsTests
         Assert.That(text, Does.Contain("- Made by \"make component\" (at fabrication bench) -> 1."));
         Assert.That(text, Does.Not.Contain("Building:"));
 
-        string detail = _tools.LookupDef("component", "", "stuff stat factors");
+        string detail = _lookup.LookupDef("component", "", "stuff stat factors");
         Assert.That(detail, Does.Contain("Factor 39").And.Not.Contain("Market value"));
         Assert.That(detail, Does.Contain("More stat groups (pass detail=<name> or \"all\"): Basics (2)."));
-        Assert.That(_tools.LookupDef("component", "", "all"), Does.Contain("Factor 39").And.Contain("Market value").And.Not.Contain("More stat groups"));
-        Assert.That(_tools.LookupDef("component", "", "Weapon"), Does.Contain("No stat group \"Weapon\"."));
+        Assert.That(_lookup.LookupDef("component", "", "all"), Does.Contain("Factor 39").And.Contain("Market value").And.Not.Contain("More stat groups"));
+        Assert.That(_lookup.LookupDef("component", "", "Weapon"), Does.Contain("No stat group \"Weapon\"."));
     }
 
     [Test]
@@ -675,8 +677,8 @@ public class BuildToolsTests
         _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Hediff, DefName = "Plague", Label = "plague" });
         _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Research, DefName = "PlagueStudies", Label = "plague studies" });
 
-        Assert.That(_tools.LookupDef("plague"), Does.StartWith("plague (Plague), hediff"));
-        Assert.That(_tools.LookupDef("plague", "research"), Does.StartWith("plague studies (PlagueStudies), research"));
+        Assert.That(_lookup.LookupDef("plague"), Does.StartWith("plague (Plague), hediff"));
+        Assert.That(_lookup.LookupDef("plague", "research"), Does.StartWith("plague studies (PlagueStudies), research"));
     }
 
     [Test]
@@ -700,7 +702,7 @@ public class BuildToolsTests
                 _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Thing, DefName = b.DefName, Label = b.Label });
             }
         }
-        return _tools.LookupDef(name);
+        return _lookup.LookupDef(name);
     }
 
     [Test]

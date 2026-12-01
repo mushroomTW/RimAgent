@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -48,6 +49,7 @@ public static class A2AServerHost
         builder.Services.AddHostFiltering(o => o.AllowedHosts = ["localhost", "127.0.0.1", "[::1]"]);
         builder.Services.AddSingleton(runner);
         builder.Services.AddA2AAgent<ColonyAgentHandler>(card);
+        builder.Services.AddSingleton<ITaskStore>(new BoundedTaskStore());
         builder.Services.AddGrpc(o => o.MaxReceiveMessageSize = MaxGrpcMessageBytes);
 
         WebApplication app = builder.Build();
@@ -143,10 +145,96 @@ public static class A2AServerHost
 
     private sealed class RunningServer(WebApplication app) : IAsyncDisposable
     {
+        private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
+
         public async ValueTask DisposeAsync()
         {
-            await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                using var cts = new CancellationTokenSource(ShutdownTimeout);
+                await app.StopAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // 超時不再阻塞遊戲關閉，直接釋放主機。
+            }
             await app.DisposeAsync().ConfigureAwait(false);
         }
+    }
+
+    /// <summary>有上限的記憶體任務保存庫，避免長時間掛機下 A2A 任務累積造成記憶體持續成長。</summary>
+    internal sealed class BoundedTaskStore(int maxEntries = 256) : ITaskStore
+    {
+        private readonly InMemoryTaskStore _inner = new();
+        private readonly Lock _gate = new();
+        private readonly LinkedList<string> _order = [];
+        private readonly Dictionary<string, LinkedListNode<string>> _nodes = new(StringComparer.Ordinal);
+        private readonly int _maxEntries = Math.Max(1, maxEntries);
+
+        public async Task<AgentTask?> GetTaskAsync(string taskId, CancellationToken cancellationToken = default)
+        {
+            AgentTask? task = await _inner.GetTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
+            if (task != null)
+            {
+                lock (_gate)
+                {
+                    if (_nodes.TryGetValue(taskId, out LinkedListNode<string>? existing))
+                    {
+                        _order.Remove(existing);
+                        _order.AddLast(existing);
+                    }
+                }
+            }
+            return task;
+        }
+
+        public async Task SaveTaskAsync(string taskId, AgentTask task, CancellationToken cancellationToken = default)
+        {
+            await _inner.SaveTaskAsync(taskId, task, cancellationToken).ConfigureAwait(false);
+            List<string>? evict = null;
+            lock (_gate)
+            {
+                if (_nodes.TryGetValue(taskId, out LinkedListNode<string>? existing))
+                {
+                    _order.Remove(existing);
+                    _order.AddLast(existing);
+                }
+                else
+                {
+                    _nodes[taskId] = _order.AddLast(taskId);
+                }
+                while (_order.Count > _maxEntries && _order.First != null)
+                {
+                    string oldest = _order.First.Value;
+                    if (string.Equals(oldest, taskId, StringComparison.Ordinal)) break;
+                    _order.RemoveFirst();
+                    _nodes.Remove(oldest);
+                    evict ??= [];
+                    evict.Add(oldest);
+                }
+            }
+            if (evict != null)
+            {
+                foreach (string id in evict)
+                {
+                    await _inner.DeleteTaskAsync(id, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+        }
+
+        public Task DeleteTaskAsync(string taskId, CancellationToken cancellationToken = default)
+        {
+            lock (_gate)
+            {
+                if (_nodes.Remove(taskId, out LinkedListNode<string>? node))
+                {
+                    _order.Remove(node);
+                }
+            }
+            return _inner.DeleteTaskAsync(taskId, cancellationToken);
+        }
+
+        public Task<ListTasksResponse> ListTasksAsync(ListTasksRequest request, CancellationToken cancellationToken = default) =>
+            _inner.ListTasksAsync(request, cancellationToken);
     }
 }

@@ -68,13 +68,13 @@
 
   <ItemGroup>
     <!-- Microsoft Agent Framework：只用 ChatClientAgent 置換工具迴圈，不碰 Workflows。 -->
-    <PackageReference Include="Microsoft.Agents.AI" Version="1.28.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Agents.AI" Version="$(AgentsAiVersion)" ExcludeAssets="runtime" />
     <!-- MEAI 版本跟框架出貨的 DLL 一致；Agent Framework 只間接要求較舊的版本，編譯時會與框架衝突（CS1705）。 -->
-    <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Extensions.AI" Version="$(ExtensionsAiVersion)" ExcludeAssets="runtime" />
     <!-- RimWorld 參考組件（Krafs.Rimworld.Ref）：提供 Assembly-CSharp/UnityStubs/Waylith/ObjectPool 等編譯參考，執行期由遊戲提供。 -->
-    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4982-unstable" ExcludeAssets="runtime" />
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="$(RimWorldRefVersion)" ExcludeAssets="runtime" />
     <!-- 官方 MCP SDK（stdio client）：遊戲內 agent 呼叫本機 MCP 伺服器。執行期 DLL 見下方出貨白名單。 -->
-    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.0" ExcludeAssets="runtime" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="$(McpCoreVersion)" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!-- A2A 伺服端另成組件，出貨到 Mod 根目錄的 A2A/（理由見該專案）；這裡只要編譯期參考，不複製進 Assemblies/。 -->
@@ -129,18 +129,19 @@
 
   <Target Name="CopyAgentFrameworkAssemblies" AfterTargets="Build">
     <ItemGroup>
-      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.agents.ai\1.28.0\lib\net10.0\Microsoft.Agents.AI.dll" />
-      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.agents.ai.abstractions\1.28.0\lib\net10.0\Microsoft.Agents.AI.Abstractions.dll" />
+      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.agents.ai\$(AgentsAiVersion)\lib\net10.0\Microsoft.Agents.AI.dll" />
+      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.agents.ai.abstractions\$(AgentsAiVersion)\lib\net10.0\Microsoft.Agents.AI.Abstractions.dll" />
       <!-- .NET 10 版 Agent Framework 的公開型別繼承 EvaluationResult，遊戲掃描型別時就需要此組件。 -->
-      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.ai.evaluation\10.11.0\lib\net10.0\Microsoft.Extensions.AI.Evaluation.dll" />
+      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.ai.evaluation\$(ExtensionsAiVersion)\lib\net10.0\Microsoft.Extensions.AI.Evaluation.dll" />
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.compliance.abstractions\10.10.0\lib\net10.0\Microsoft.Extensions.Compliance.Abstractions.dll" />
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.vectordata.abstractions\10.10.0\lib\net10.0\Microsoft.Extensions.VectorData.Abstractions.dll" />
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.filesystemglobbing\10.0.12\lib\net10.0\Microsoft.Extensions.FileSystemGlobbing.dll" />
-      <BundledAssemblies Include="$(NuGetPackageRoot)modelcontextprotocol.core\2.4.0\lib\net10.0\ModelContextProtocol.Core.dll" />
+      <BundledAssemblies Include="$(NuGetPackageRoot)modelcontextprotocol.core\$(McpCoreVersion)\lib\net10.0\ModelContextProtocol.Core.dll" />
       <!-- SmashTools bundled DLLs -->
       <BundledAssemblies Include="$(SmashToolsDir)SmashTools.dll" />
       <BundledAssemblies Include="$(SmashToolsDir)CoreLib.dll" />
     </ItemGroup>
+    <Error Condition="!Exists('%(BundledAssemblies.Identity)')" Text="Bundled assembly not found: %(BundledAssemblies.Identity)" />
     <Copy SourceFiles="@(BundledAssemblies)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
   </Target>
 

@@ -107,7 +107,7 @@ public partial class RimAgentMod
         {
             tooltip = new TipSignal("RimAgent.Model.DefaultTip".Translate())
         });
-        foreach (string entry in Window_Agent.ConfiguredModels())
+        foreach (string entry in ModelSlots.ConfiguredModels())
         {
             string captured = entry;
             options.Add(new FloatMenuOption(captured, () => set(captured)));

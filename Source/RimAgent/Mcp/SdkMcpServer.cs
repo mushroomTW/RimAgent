@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using RimAgent.Tools;
@@ -14,6 +15,7 @@ namespace RimAgent.Mcp;
 public sealed class SdkMcpServer : IMcpServer
 {
     private const int MaxOutputChars = 64 * 1024;
+    private const int MaxSchemaChars = 500;
     private readonly McpServerEntry _entry;
     private readonly int _timeoutMs;
     private readonly Lock _gate = new();
@@ -38,7 +40,7 @@ public sealed class SdkMcpServer : IMcpServer
             var result = new List<McpServerTool>(tools.Count);
             foreach (McpClientTool tool in tools)
             {
-                result.Add(new McpServerTool(tool.Name, tool.Description));
+                result.Add(new McpServerTool(tool.Name, tool.Description, FormatSchema(tool.JsonSchema)));
             }
             return result;
         }
@@ -50,14 +52,33 @@ public sealed class SdkMcpServer : IMcpServer
 
     public async Task<string> CallAsync(string tool, string argsJson, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(tool)) throw new ArgumentException("tool name is empty.", nameof(tool));
+        if (string.IsNullOrWhiteSpace(tool))
+        {
+            return ToolText.Error("MCP tool name is empty.");
+        }
+
+        Dictionary<string, object?> args;
+        try
+        {
+            args = ParseArgs(argsJson);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            // 參數 JSON 解析失敗是模型呼叫失誤，子程序本身健康，直接回報錯誤而不中斷連線。
+            return ToolText.Error("invalid arguments JSON for MCP tool \"" + tool + "\": " + ex.Message);
+        }
+
         using CancellationTokenSource timeout = LinkedTimeout(cancellationToken);
         try
         {
             McpClient client = await EnsureConnectedAsync(timeout.Token).ConfigureAwait(false);
-            Dictionary<string, object?> args = ParseArgs(argsJson);
             CallToolResult result = await client.CallToolAsync(tool, args, cancellationToken: timeout.Token).ConfigureAwait(false);
             return FormatResult(tool, result);
+        }
+        catch (McpProtocolException ex)
+        {
+            // MCP JSON-RPC 協議錯誤（例如未知工具或參數不符 schema）代表伺服器正常回覆，不應殺掉健康子程序。
+            return ToolText.Error("MCP tool error (untrusted external content): " + ex.Message);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -180,8 +201,25 @@ public sealed class SdkMcpServer : IMcpServer
         if (sb.Length > MaxOutputChars) sb.Length = MaxOutputChars;
         string output = sb.ToString().Trim();
         if (output.Length == 0) output = "(empty result)";
-        if (result.IsError == true) return ToolText.Error(output);
+        if (result.IsError == true)
+        {
+            return ToolText.Error("MCP tool error (untrusted external content): " + output);
+        }
         return output;
+    }
+
+    internal static string FormatSchema(JsonElement schema)
+    {
+        if (schema.ValueKind != JsonValueKind.Object) return string.Empty;
+        if (!schema.TryGetProperty("properties", out JsonElement props)
+            || props.ValueKind != JsonValueKind.Object
+            || !props.EnumerateObject().MoveNext())
+        {
+            return string.Empty;
+        }
+        string raw = schema.GetRawText();
+        if (raw.Length <= MaxSchemaChars) return raw;
+        return raw[..(MaxSchemaChars - 3)] + "...";
     }
 
     private static void AppendContentBlock(StringBuilder sb, ContentBlock? block)

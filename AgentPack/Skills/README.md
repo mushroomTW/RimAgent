@@ -55,8 +55,8 @@ Keep guidance concise and actionable.
 ```
 
 ### Constraints & Default Skills
-- **Length Limit:** Individual skill texts are truncated after 3,000 characters; combined active skills across a session are capped at 8,000 characters.
-- **Folder Names:** If frontmatter is omitted, the containing folder name is used as the skill name. Folders without a `SKILL.md` are ignored.
+- **Skill Loading (`AgentSkillsProvider`):** Loaded on demand via `load_skill` from `Skills/<skill>/SKILL.md` with no hard per-skill truncation; keep guides concise so they fit cleanly in model context.
+- **Folder & Frontmatter Names:** Folder names and YAML frontmatter `name` must match and follow the Agent Skills naming spec (lowercase ASCII letters, digits, and hyphens). Folders without a `SKILL.md` are ignored.
 - **14 Built-in Skills:**
   - **8 Heuristic Gameplay Skills:** `raid-defense`, `defense-building`, `food-security`, `mood-management`, `work-assignment`, `medical-triage`, `seasonal-prep`, `colony-progression`.
   - **6 Endgame Questlines:** `endgame-ship`, `endgame-journey`, `endgame-archonexus`, `endgame-royal`, `endgame-void`, `endgame-mechhive`.

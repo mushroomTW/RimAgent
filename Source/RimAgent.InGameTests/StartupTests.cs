@@ -189,7 +189,7 @@ internal sealed partial class StartupTests
         if (content == null) return;
 
         List<string> keys = [.. LiteralTranslationKeys(typeof(RimAgentMod).Assembly, failures)
-            .Concat(DynamicTranslationKeys())
+            .Concat(DynamicTranslationKeys(content.RootDir))
             .Distinct()
             .Order(StringComparer.Ordinal)];
         if (keys.Count == 0) failures.Add("no translation key literal found in RimAgent.dll");
@@ -311,8 +311,8 @@ internal sealed partial class StartupTests
         return [.. Directory.GetDirectories(dir).Where(d => File.Exists(Path.Combine(d, file))).Select(Path.GetFileName)];
     }
 
-    /// <summary>以列舉組出的鍵，用 RimAgentMod 同一組鍵產生器，規則改了這裡跟著變。</summary>
-    private static IEnumerable<string> DynamicTranslationKeys()
+    /// <summary>以列舉、面板部位與技能目錄組出的動態鍵，確保所有語系皆不遺漏。</summary>
+    private static IEnumerable<string> DynamicTranslationKeys(string modRoot)
     {
         foreach (ReasoningLevel level in Enum.GetValues<ReasoningLevel>())
             yield return RimAgentMod.ReasoningKey(level);
@@ -327,6 +327,15 @@ internal sealed partial class StartupTests
         {
             yield return RimAgentMod.PresetKey(preset);
             yield return RimAgentMod.PresetKey(preset) + "Desc";
+        }
+        foreach (RimAgentMod.SettingsTab tab in Enum.GetValues<RimAgentMod.SettingsTab>())
+            yield return "RimAgent.Settings.Tab." + tab;
+        foreach (string partKey in Window_Agent.ContextPanel.PartKeys)
+            yield return "RimAgent.ContextPanel.Part." + partKey;
+        foreach (string skill in SubfoldersWith(Path.Combine(modRoot, "AgentPack", "Skills"), "SKILL.md"))
+        {
+            yield return $"RimAgent.Skill.{skill}.Label";
+            yield return $"RimAgent.Skill.{skill}.Desc";
         }
     }
 

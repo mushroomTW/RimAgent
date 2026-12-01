@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -23,6 +24,7 @@ public static class A2AServerController
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static readonly Lock ActiveInstructionGate = new();
+    private static readonly HashSet<CancellationTokenSource> ActiveInstructions = [];
     private static IAsyncDisposable? _server;
     private static int _runningPort;
     private static string? _runningToken;
@@ -30,7 +32,6 @@ public static class A2AServerController
     private static int _workerRunning;
     private static string? _folder;
     private static volatile string? _lastError;
-    private static CancellationTokenSource? _activeInstructionCts;
 
     public static int RunningPort => Volatile.Read(ref _runningPort);
 
@@ -54,9 +55,49 @@ public static class A2AServerController
 
     internal static void CancelActiveInstruction()
     {
+        CancellationTokenSource[] active;
         lock (ActiveInstructionGate)
         {
-            _activeInstructionCts?.Cancel();
+            if (ActiveInstructions.Count == 0) return;
+            active = [.. ActiveInstructions];
+        }
+        foreach (CancellationTokenSource cts in active)
+        {
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // 併發收尾已釋放。
+            }
+        }
+    }
+
+    internal static void Shutdown()
+    {
+        CancelActiveInstruction();
+        Interlocked.Exchange(ref _desired, new DesiredConfig(0, BearerToken: null));
+        if (!Gate.Wait(TimeSpan.FromSeconds(3))) return;
+        try
+        {
+            if (_server != null)
+            {
+#pragma warning disable VSTHRD002 // ProcessExit 同步關機點必須在時限內等 Kestrel 停機釋放連接埠
+                _ = _server.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+#pragma warning restore VSTHRD002
+                _server = null;
+            }
+            Volatile.Write(ref _runningPort, 0);
+            _runningToken = null;
+        }
+        catch
+        {
+            // 結束程序期間不再拋出。
+        }
+        finally
+        {
+            Gate.Release();
         }
     }
 
@@ -158,7 +199,9 @@ public static class A2AServerController
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Task<IAsyncDisposable> StartHostAsync(string folder, int port, string? bearerToken)
     {
-        string version = typeof(A2AServerController).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+        string version = !string.IsNullOrWhiteSpace(RimAgentGameComponent.ModVersion)
+            ? RimAgentGameComponent.ModVersion
+            : typeof(A2AServerController).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         // 明確 new：方法群組轉換會被編譯器快取成靜態欄位，RimWorld 啟動掃描欄位型別時就會載入 RimAgent.A2A（見 A2AShippingTests）。
         return RimAgent.A2A.A2AServerHost.StartAsync(folder, port, port + 1, version, new ColonyInstructionRunner(RunRemoteInstructionAsync), bearerToken ?? string.Empty);
     }
@@ -170,7 +213,7 @@ public static class A2AServerController
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         lock (ActiveInstructionGate)
         {
-            _activeInstructionCts = linked;
+            ActiveInstructions.Add(linked);
         }
         try
         {
@@ -189,8 +232,7 @@ public static class A2AServerController
         {
             lock (ActiveInstructionGate)
             {
-                if (ReferenceEquals(_activeInstructionCts, linked))
-                    _activeInstructionCts = null;
+                ActiveInstructions.Remove(linked);
             }
         }
         linked.Token.ThrowIfCancellationRequested();

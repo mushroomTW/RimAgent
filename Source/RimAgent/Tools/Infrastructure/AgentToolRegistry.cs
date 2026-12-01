@@ -36,6 +36,9 @@ public sealed class ToolPermissions
     /// <summary>類別允許也不給的個別工具。</summary>
     public IReadOnlySet<string> Hidden { get; init; } = FrozenSet<string>.Empty;
 
+    /// <summary>為 true 時，非記憶／網路的遊戲工具只允許 ToolRisk.Query（唯讀），不開放任何修改遊戲狀態的命令（例如 LookOnly 預設）。</summary>
+    public bool ReadOnlyColony { get; init; }
+
     public bool Allows(ToolCategory category)
     {
         return _flags[(int)category];
@@ -94,6 +97,7 @@ public sealed class AgentToolRegistry
         _activity = activity;
 
         Register(new ObserveTools(world, gate), transcript);
+        Register(new DefLookupTools(world), transcript);
         Register(new MapOverviewTools(world), transcript);
         Register(new ChoiceTools(world, gate), transcript);
         Register(new QuestTools(world, gate), transcript);
@@ -184,14 +188,18 @@ public sealed class AgentToolRegistry
     private IEnumerable<Entry> Allowed(ToolPermissions permissions)
     {
         ArgumentNullException.ThrowIfNull(permissions);
-        return _tools.Where(t => permissions.Allows(t.Category) && !permissions.Hidden.Contains(t.Name));
+        return _tools.Where(t => permissions.Allows(t.Category)
+            && !permissions.Hidden.Contains(t.Name)
+            && (!permissions.ReadOnlyColony
+                || t.Category is ToolCategory.Memory or ToolCategory.Web
+                || t.Risk == ToolRisk.Query));
     }
 
     /// <summary>子代理專用版本；輸出儲存由 <see cref="SubagentTools"/> 在每次任務的呼叫流程上指定。</summary>
     public IList<AITool> SelectForSubagent(ToolPermissions permissions, IReadOnlyList<ToolCategory>? categories, bool readOnly)
     {
         ArgumentNullException.ThrowIfNull(permissions);
-        var scoped = new ToolPermissions { Hidden = permissions.Hidden };
+        var scoped = new ToolPermissions { Hidden = permissions.Hidden, ReadOnlyColony = permissions.ReadOnlyColony };
         foreach (ToolCategory category in categories ?? [])
         {
             scoped.Set(category, permissions.Allows(category));

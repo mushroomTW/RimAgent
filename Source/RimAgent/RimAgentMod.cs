@@ -70,7 +70,7 @@ public partial class RimAgentMod : Mod
     private static bool _showPermissionList;
     private SettingsTab _tab;
 
-    private enum SettingsTab { General, Automation, Connections, Advanced }
+    internal enum SettingsTab { General, Automation, Connections, Advanced }
 
     private const float NavWidth = 150f;
     private const float NavRowHeight = 34f;
@@ -337,7 +337,7 @@ public partial class RimAgentMod : Mod
     private static void DrawReadyCard(Listing_Standard listing)
     {
         // 框架沒有公開「主供應商有沒有金鑰」的 API，只能以備援鏈裡有沒有模型判斷。
-        List<string> models = Window_Agent.ConfiguredModels();
+        List<string> models = ModelSlots.ConfiguredModels();
         bool ready = models.Count > 0;
         Color accent = ready ? Green : Yellow;
 

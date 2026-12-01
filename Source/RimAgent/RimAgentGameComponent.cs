@@ -100,11 +100,14 @@ public partial class RimAgentGameComponent : GameComponent
     private readonly Dictionary<AutonomousTrigger, (string Reply, int Tick)> _lastAutoReplies = new();
     private readonly HashSet<AutonomousTrigger> _triageNoticed = new();
     private int _goalGeneration;
+    internal static string ModVersion =>
+        LoadedModManager.GetMod<RimAgentMod>()?.Content?.ModMetaData?.ModVersion ?? string.Empty;
+
     // 每次讀檔都換新的元件，索引筆數與檔案鎖要整個程序共用一份。
     private static readonly Lazy<RunLogWriter> SharedRunLogs =
         new(() => new RunLogWriter(RunLogWriter.DefaultFolder)
         {
-            ModVersion = LoadedModManager.GetMod<RimAgentMod>()?.Content?.ModMetaData?.ModVersion ?? string.Empty,
+            ModVersion = ModVersion,
             GameTick = CurrentTick
         });
     private static readonly Lazy<DecisionLedger> SharedLedger =
@@ -138,6 +141,7 @@ public partial class RimAgentGameComponent : GameComponent
     /// <summary>目前活著的元件；新局／讀檔會建立新的元件，舊的得由這裡找到並收掉。</summary>
     private static RimAgentGameComponent? _live;
     private static int _menuPatched;
+    private static int _processExitHooked;
 
     public static event Action? GameTornDown;
 
@@ -147,6 +151,24 @@ public partial class RimAgentGameComponent : GameComponent
         RimAgentGameComponent? old = Interlocked.Exchange(ref _live, next);
         old?.Teardown();
         EnsureMenuPatched();
+        EnsureProcessExitHooked();
+    }
+
+    private static void EnsureProcessExitHooked()
+    {
+        if (Interlocked.Exchange(ref _processExitHooked, 1) != 0) return;
+        AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+    }
+
+    private static void OnProcessExit(object? sender, EventArgs e)
+    {
+        RimAgentGameComponent? live = Interlocked.Exchange(ref _live, null);
+        live?.Teardown();
+        A2A.A2AServerController.Shutdown();
+        if (SharedLedger.IsValueCreated)
+        {
+            SharedLedger.Value.Dispose();
+        }
     }
 
     /// <summary>
@@ -169,6 +191,8 @@ public partial class RimAgentGameComponent : GameComponent
     /// <summary>讀檔時新元件在背景執行緒建構（Root_Play 的非同步 LongEvent），所以碰 UI 的部分排回主線程。</summary>
     private void Teardown()
     {
+        A2A.A2AServerController.CancelActiveInstruction();
+        _session?.Autopilot.ReleaseAll();
         PrepareForReload();
         _mcp?.Shutdown();
         if (UnityData.IsInMainThread) NotifyTornDown();
@@ -528,34 +552,36 @@ public partial class RimAgentGameComponent : GameComponent
             client,
             new RimWorldGameWorld(Current.Game),
             () => settings.ToPermissions(),
-            int.MaxValue,
-            () => settings.mode,
-            ComposeInstructions,
-            _mcp,
-            classifierClient: null,
-            classifierModel: () => settings.ResolveClassifierModel(_session?.CurrentAgentModel),
-            classifierPrompt: () => _pack != null ? _pack.ClassifierPrompt : string.Empty,
-            decisionRiskCriteria: () => _pack != null ? _pack.DecisionRiskCriteria : string.Empty,
-            memory: Memory,
-            useLocalSearch: () => settings.useLocalSearch,
-            searxngUrl: () => settings.searxngUrl,
-            skillsProvider: () => _pack?.Skills ?? AgentSkillCatalog.Empty,
-            subagentsProvider: () => _pack?.Subagents ?? [],
-            routing: new ModelRouting
+            new ColonyAgentSessionOptions
             {
-                // 沒有另外指定時分類器只是跟著主模型走，失敗時仍要有備援，否則自動模式整個停擺。
-                ClassifierPinned = () => !RimAgentSettings.IsModelSentinel(settings.classifierModel.Trim()),
-                ClassifierReasoning = () => settings.classifierReasoning,
-                CompactModel = () => settings.ResolveModelSlot(settings.compactModel, _session?.CurrentAgentModel),
-                CompactReasoning = () => settings.compactReasoning,
-                SubagentModel = _ => settings.ResolveSubagentModel(_session?.CurrentAgentModel),
-                SubagentReasoning = () => settings.subagentReasoning
-            },
-            decisionLedger: Ledger);
+                MaxSteps = int.MaxValue,
+                Mode = () => settings.mode,
+                Instructions = ComposeInstructions,
+                Mcp = _mcp,
+                ClassifierModel = () => settings.ResolveClassifierModel(_session?.CurrentAgentModel),
+                ClassifierPrompt = () => _pack != null ? _pack.ClassifierPrompt : string.Empty,
+                DecisionRiskCriteria = () => _pack != null ? _pack.DecisionRiskCriteria : string.Empty,
+                Memory = Memory,
+                UseLocalSearch = () => settings.useLocalSearch,
+                SearxngUrl = () => settings.searxngUrl,
+                SkillsProvider = () => _pack?.Skills ?? AgentSkillCatalog.Empty,
+                SubagentsProvider = () => _pack?.Subagents ?? [],
+                Routing = new ModelRouting
+                {
+                    // 沒有另外指定時分類器只是跟著主模型走，失敗時仍要有備援，否則自動模式整個停擺。
+                    ClassifierPinned = () => !RimAgentSettings.IsModelSentinel(settings.classifierModel.Trim()),
+                    ClassifierReasoning = () => settings.classifierReasoning,
+                    CompactModel = () => settings.ResolveModelSlot(settings.compactModel, _session?.CurrentAgentModel),
+                    CompactReasoning = () => settings.compactReasoning,
+                    SubagentModel = _ => settings.ResolveSubagentModel(_session?.CurrentAgentModel),
+                    SubagentReasoning = () => settings.subagentReasoning
+                },
+                DecisionLedger = Ledger
+            });
         session.Reasoning = settings.reasoning;
         session.ReasoningRouting = settings.reasoningRouting;
         session.ConfirmAutonomousMajor = () => settings.confirmAutonomousMajor;
-        if (settings.ClearMissingModels(UI.Window_Agent.ConfiguredModels()))
+        if (settings.ClearMissingModels(ModelSlots.ConfiguredModels()))
         {
             try { settings.Write(); }
             catch (Exception ex) { Log.Warning("RimAgent could not write settings: " + ex.Message); }

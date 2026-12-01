@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace RimAgent.Game;
 
 /// <summary>工具與遊戲之間唯一的接縫，只用純資料型別；假設呼叫者已在 Unity 主線程，命令一律回傳 <see cref="CommandResult"/> 而不丟例外（例外只代表 bug）。</summary>
-public interface IGameWorld
+public interface IGameWorld : IDefLookupWorld
 {
     ColonyOverview GetOverview();
     int GetHostileCount();
@@ -53,8 +53,6 @@ public interface IGameWorld
     IReadOnlyList<string> TakeNewGameErrors();
 
     IReadOnlyList<DefInfo> WorkTypes { get; }
-    IReadOnlyList<DefInfo> Buildables { get; }
-    IReadOnlyList<DefInfo> Stuffs { get; }
     IReadOnlyList<DefInfo> TimeAssignments { get; }
     IReadOnlyList<DefInfo> TradeGoods { get; }
     IReadOnlyList<DefInfo> MedicalCareLevels { get; }
@@ -74,18 +72,6 @@ public interface IGameWorld
     void SetUseWorkPriorities(bool value);
     CommandResult SetWorkPriority(int pawnId, string workTypeDefName, int priority);
     CommandResult SetTimeAssignment(int pawnId, int hour, string assignmentDefName);
-    CommandResult AddDesignationOnCell(int x, int z, string designationDefName);
-    IReadOnlyCollection<int> WithoutStorage(IReadOnlyCollection<int> thingIds);
-    CommandResult AddDesignationOnThing(int thingId, string designationDefName);
-    CommandResult RemoveDesignationOnCell(int x, int z, string designationDefName);
-    CommandResult RemoveDesignationOnThing(int thingId, string designationDefName);
-    BuildingInfo? GetBuildingInfo(string buildableDefName);
-    IReadOnlyList<DefInfo> GetLookupCatalog(string kind);
-    DefLookupInfo? LookupDef(string kind, string defName);
-    CommandResult TryPlaceBlueprint(string buildableDefName, int x, int z, int rotation, string stuffDefName, bool checkOnly = false);
-    IReadOnlyList<LayoutInfo> Layouts { get; }
-    LayoutPlan? GetLayoutPlan(string layoutDefName, int x, int z, int rotation);
-    IReadOnlyList<string> RemoveBlueprints(CellRectSpec rect);
     IReadOnlyList<ShipPartInfo> GetShipParts();
     IReadOnlyList<ShipPartRequirement> GetRequiredShipParts();
     CommandResult SetDrafted(int pawnId, bool drafted);
@@ -119,38 +105,7 @@ public interface IGameWorld
     /// </summary>
     CommandResult UseFloatMenuOption(int colonistId, MapTarget target, int optionNumber, string label);
     CommandResult OrderJob(int pawnId, string job, int targetId);
-    CommandResult SetForbidden(CellRectSpec? area, string labelContains, bool forbidden);
     CommandResult ExecuteTrade(TradeRequest request);
-    IReadOnlyList<CaravanCargoInfo> GetCaravanCargo();
-    CaravanPlanInfo PlanCaravan(CaravanRequest request);
-    /// <summary>
-    /// 組織商隊：等同在組隊視窗按「送出」（CaravanFormingUtility.StartFormingCaravan）——成員先到集合點收齊貨物，
-    /// 再一起走出地圖邊緣；要花遊戲時間。原版會拒絕的情況（超重、沒選目的地、找不到出口…）不組並回報原因，
-    /// 成功時 Message 為集結明細。
-    /// </summary>
-    CommandResult FormCaravan(CaravanRequest request);
-    IReadOnlyList<FormingCaravanInfo> GetFormingCaravans();
-    CommandResult CancelFormingCaravan(int formingId);
-    IReadOnlyList<CaravanInfo> GetCaravans();
-    /// <summary>
-    /// 世界上值得注意的物件（定居點、據點、營地、其他派系商隊…，不含玩家商隊本身），距離從起點量。
-    /// originCaravanId 為商隊編號，-1 代表從當前地圖所在的格子量。清單不分頁，篩選與排序由呼叫端做。
-    /// </summary>
-    WorldSurveyInfo GetWorldSurvey(int originCaravanId);
-    /// <summary>
-    /// 從起點到各格的行程估算，用遊戲自己的路徑與到達時間估算；起點同 <see cref="GetWorldSurvey"/>。
-    /// 每格各跑一次尋路，呼叫端只該問要顯示的幾格。
-    /// </summary>
-    IReadOnlyList<TravelEstimateInfo> GetTravelEstimates(int originCaravanId, IReadOnlyList<int> tiles);
-    WorldTileInfo GetWorldTile(int tile, int originCaravanId);
-    CaravanOptionsInfo GetCaravanOptions(int caravanId, int tile);
-    CommandResult SendCaravan(int caravanId, int tile, int optionNumber, string label);
-    CommandResult SetCaravanMovement(int caravanId, string action);
-    /// <summary>
-    /// 商隊就地建立新殖民地或搭營地（<see cref="CaravanSettleAction"/>），照原版商隊按鈕：同樣的可否判斷與確認框。
-    /// 地圖在背景生成，回傳時還沒完成；原版會跳出的確認框留著給 ChooseOption 回應。
-    /// </summary>
-    CommandResult SettleCaravan(int caravanId, string action);
     CommandResult SetMedicalCare(int pawnId, string careDefName);
     CommandResult SetPrisonerInteraction(int pawnId, string modeDefName);
     CommandResult ReleasePrisoner(int pawnId);
@@ -195,4 +150,30 @@ public interface IGameWorld
     CommandResult DeleteCheckpoint(string saveName);
     /// <summary>停掉這一局的 agent 工作並排入讀檔；回傳後整場遊戲會在下一幀被換掉。</summary>
     CommandResult LoadGame(string saveName);
+
+    IReadOnlyList<DefInfo> Stuffs { get; }
+    IReadOnlyList<LayoutInfo> Layouts { get; }
+    CommandResult AddDesignationOnCell(int x, int z, string designationDefName);
+    IReadOnlyCollection<int> WithoutStorage(IReadOnlyCollection<int> thingIds);
+    CommandResult AddDesignationOnThing(int thingId, string designationDefName);
+    CommandResult RemoveDesignationOnCell(int x, int z, string designationDefName);
+    CommandResult RemoveDesignationOnThing(int thingId, string designationDefName);
+    CommandResult TryPlaceBlueprint(string buildableDefName, int x, int z, int rotation, string stuffDefName, bool checkOnly = false);
+    LayoutPlan? GetLayoutPlan(string layoutDefName, int x, int z, int rotation);
+    IReadOnlyList<string> RemoveBlueprints(CellRectSpec rect);
+    CommandResult SetForbidden(CellRectSpec? area, string labelContains, bool forbidden);
+
+    IReadOnlyList<CaravanCargoInfo> GetCaravanCargo();
+    CaravanPlanInfo PlanCaravan(CaravanRequest request);
+    CommandResult FormCaravan(CaravanRequest request);
+    IReadOnlyList<FormingCaravanInfo> GetFormingCaravans();
+    CommandResult CancelFormingCaravan(int formingId);
+    IReadOnlyList<CaravanInfo> GetCaravans();
+    WorldSurveyInfo GetWorldSurvey(int originCaravanId);
+    IReadOnlyList<TravelEstimateInfo> GetTravelEstimates(int originCaravanId, IReadOnlyList<int> tiles);
+    WorldTileInfo GetWorldTile(int tile, int originCaravanId);
+    CaravanOptionsInfo GetCaravanOptions(int caravanId, int tile);
+    CommandResult SendCaravan(int caravanId, int tile, int optionNumber, string label);
+    CommandResult SetCaravanMovement(int caravanId, string action);
+    CommandResult SettleCaravan(int caravanId, string action);
 }

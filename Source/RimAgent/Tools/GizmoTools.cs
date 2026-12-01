@@ -100,13 +100,7 @@ public sealed class GizmoTools
 
     private static GizmoInfo? Resolve(IReadOnlyList<GizmoInfo> gizmos, string? input)
     {
-        string needle = input?.Trim() ?? string.Empty;
-        if (needle.Length == 0) return null;
-        if (int.TryParse(needle, CultureInfo.InvariantCulture, out int number)) return gizmos.FirstOrDefault(g => g.Number == number);
-        GizmoInfo? exact = gizmos.FirstOrDefault(g => string.Equals(g.Label, needle, StringComparison.OrdinalIgnoreCase));
-        if (exact != null) return exact;
-        List<GizmoInfo> partial = [.. gizmos.Where(g => g.Label.Contains(needle, StringComparison.OrdinalIgnoreCase))];
-        return partial.Count == 1 ? partial[0] : null;
+        return OptionResolver.ResolveByNumberOrLabel(gizmos, input, g => g.Number, g => g.Label);
     }
 
     private static string Format(GizmoInfo g)

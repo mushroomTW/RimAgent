@@ -19,7 +19,6 @@ public partial class Window_Agent : Window
     private const string ColorTagPrefix = "<color=#";
     private const string ColorTagClose = "</color>";
     private const string ColorTagCloseSpace = "</color> ";
-    private const string GoalEmptyTranslationKey = "RimAgent.Goal.Empty";
 
     private const string InputControlName = "RimAgentFloatingInput";
     private const float TitleBarHeight = 30f;

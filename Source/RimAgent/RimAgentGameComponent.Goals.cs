@@ -10,8 +10,10 @@ using Verse;
 
 namespace RimAgent;
 
-public partial class RimAgentGameComponent
+public partial class RimAgentGameComponent : IGoalStore
 {
+    int IGoalStore.MaxGoalChars => MaxGoalChars;
+
     public bool AddGoal(string goal)
     {
         string trimmed = (goal ?? string.Empty).Trim();

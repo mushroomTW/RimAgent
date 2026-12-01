@@ -90,12 +90,7 @@ public sealed class FloatMenuTools
 
     private static FloatMenuOptionInfo? Resolve(IReadOnlyList<FloatMenuOptionInfo> options, string needle)
     {
-        if (needle.Length == 0) return null;
-        if (int.TryParse(needle, CultureInfo.InvariantCulture, out int number)) return options.FirstOrDefault(o => o.Number == number);
-        FloatMenuOptionInfo? exact = options.FirstOrDefault(o => string.Equals(o.Label, needle, StringComparison.OrdinalIgnoreCase));
-        if (exact != null) return exact;
-        List<FloatMenuOptionInfo> partial = [.. options.Where(o => o.Label.Contains(needle, StringComparison.OrdinalIgnoreCase))];
-        return partial.Count == 1 ? partial[0] : null;
+        return OptionResolver.ResolveByNumberOrLabel(options, needle, o => o.Number, o => o.Label);
     }
 
     private static string Target(FloatMenuInfo menu, MapTarget target)

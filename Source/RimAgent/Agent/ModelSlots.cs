@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
@@ -11,6 +12,28 @@ namespace RimAgent.Agent;
 /// <summary>Agent 以外的每一種模型呼叫（子代理、分類器、/compact 摘要）各自指定模型與思考強度；槽值的三態解析在 <see cref="RimAgentSettings.ResolveModelSlot"/>。</summary>
 public static class ModelSlots
 {
+    /// <summary>框架未初始化或版本太舊（沒有 GetFallbackChain）時只剩「預設」；設定頁的分類器模型選單也用這份清單。</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static List<string> ConfiguredModels()
+    {
+        var models = new List<string>();
+        try
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string entry in RimLLMProvider.GetFallbackChain())
+            {
+                string trimmed = entry.Trim();
+                if (string.IsNullOrWhiteSpace(trimmed)) continue;
+                if (seen.Add(trimmed)) models.Add(trimmed);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or MissingMethodException)
+        {
+            // 下拉選單只剩「預設」；不影響對話。
+        }
+        return models;
+    }
+
     /// <summary>空白模型不動 <see cref="ChatOptions.ModelId"/>（交給框架備援鏈），其餘覆寫。</summary>
     public static void Apply(ChatOptions options, string? model, ReasoningLevel reasoning)
     {

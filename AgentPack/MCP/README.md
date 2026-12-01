@@ -38,7 +38,7 @@ No external MCP servers are bundled with RimAgent. To connect one or more server
 
 ## Lifecycle & Operational Notes
 
-- **Lazy Initialization:** Servers are spawned only upon their first invocation. `servers.json` is parsed once per RimWorld game session; restart RimWorld or reload your save after modifying this file.
+- **Warm-Up & Lazy Reconnect:** When the MCP tool permission is enabled, configured servers are warmed up in the background once the session initializes; otherwise (or after an idle teardown) servers are spawned on demand upon their first invocation. `servers.json` is parsed once per RimWorld game session; restart RimWorld or reload your save after modifying this file.
 - **Timeout Protection:** If a server process hangs or fails to respond within `timeoutSeconds`, RimAgent automatically terminates the unresponsive process and reports a structured error, preventing the game from freezing.
 - **Idle Teardown:** A server idle for longer than 10 minutes is automatically closed on its next cycle or whenever the game is saved, releasing system resources.
 

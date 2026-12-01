@@ -135,7 +135,7 @@ public partial class Window_Agent
         RimAgentSettings? settings = RimAgentMod.Settings;
         try
         {
-            if (settings != null && settings.ClearMissingModels(ConfiguredModels())) TryWriteSettings(settings);
+            if (settings != null && settings.ClearMissingModels(ModelSlots.ConfiguredModels())) TryWriteSettings(settings);
             _capabilityWarning = CheckFunctionCalling() ? null : "RimAgent.NoFunctionCalling".Translate().ToString();
         }
         catch (RimLLMException ex)

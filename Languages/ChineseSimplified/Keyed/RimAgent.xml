@@ -29,7 +29,6 @@
   <RimAgent.Window.ExpandTip>RimAgent：点一下展开，拖动移动位置</RimAgent.Window.ExpandTip>
   <RimAgent.Window.AvatarPending>等你确认一下～</RimAgent.Window.AvatarPending>
   <RimAgent.Window.AvatarUnread>有新消息，点我看看</RimAgent.Window.AvatarUnread>
-  <RimAgent.Close>关闭</RimAgent.Close>
   <RimAgent.Placeholder>告诉 Agent 要做什么，输入 / 使用指令，输入 $ 指定技能</RimAgent.Placeholder>
   <RimAgent.PlaceholderBusy>执行中…在此输入并按 Enter，可补充或改变当前的任务</RimAgent.PlaceholderBusy>
   <RimAgent.ImagesAttached>[附图 {0} 张]</RimAgent.ImagesAttached>
@@ -182,10 +181,10 @@
   <RimAgent.Mode.Status>模式：{0}</RimAgent.Mode.Status>
   <RimAgent.Reasoning.Status>推理：{0}</RimAgent.Reasoning.Status>
   <RimAgent.Model.Status>模型：{0}</RimAgent.Model.Status>
-  <RimAgent.Model.Default>Fallback</RimAgent.Model.Default>
+  <RimAgent.Model.Default>备援</RimAgent.Model.Default>
   <RimAgent.Model.DefaultTip>按 RimLLM Framework 的备援链选择模型。</RimAgent.Model.DefaultTip>
   <RimAgent.Model.FollowAgent>默认（Agent 当前模型）</RimAgent.Model.FollowAgent>
-  <RimAgent.Model.FollowAgentTip>跟着 Agent 窗口当前选的模型走；在那边换模型，这里会自动跟上，不必分开设置。Agent 窗口是 Fallback 时，这一格也走备援链。</RimAgent.Model.FollowAgentTip>
+  <RimAgent.Model.FollowAgentTip>跟着 Agent 窗口当前选的模型走；在那边换模型，这里会自动跟上，不必分开设置。Agent 窗口为备援时，这一格也走备援链。</RimAgent.Model.FollowAgentTip>
   <RimAgent.Reasoning.Auto>默认</RimAgent.Reasoning.Auto>
   <RimAgent.Reasoning.Off>关闭</RimAgent.Reasoning.Off>
   <RimAgent.Reasoning.Low>低</RimAgent.Reasoning.Low>

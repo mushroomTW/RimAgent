@@ -29,7 +29,6 @@
   <RimAgent.Window.ExpandTip>RimAgent: click to expand, drag to move</RimAgent.Window.ExpandTip>
   <RimAgent.Window.AvatarPending>Waiting for your confirmation</RimAgent.Window.AvatarPending>
   <RimAgent.Window.AvatarUnread>New messages, click to view</RimAgent.Window.AvatarUnread>
-  <RimAgent.Close>Close</RimAgent.Close>
   <RimAgent.Placeholder>Tell the agent what to do. Type / for commands, $ to pick a skill</RimAgent.Placeholder>
   <RimAgent.PlaceholderBusy>Working… type here and press Enter to add to the current task</RimAgent.PlaceholderBusy>
   <RimAgent.ImagesAttached>[{0} image(s) attached]</RimAgent.ImagesAttached>

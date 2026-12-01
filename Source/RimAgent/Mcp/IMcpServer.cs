@@ -7,14 +7,16 @@ namespace RimAgent.Mcp;
 
 public sealed class McpServerTool
 {
-    public McpServerTool(string name, string description)
+    public McpServerTool(string name, string description, string? inputSchema = null)
     {
         Name = name ?? string.Empty;
         Description = description ?? string.Empty;
+        InputSchema = inputSchema ?? string.Empty;
     }
 
     public string Name { get; }
     public string Description { get; }
+    public string InputSchema { get; }
 }
 
 public interface IMcpServer : IDisposable

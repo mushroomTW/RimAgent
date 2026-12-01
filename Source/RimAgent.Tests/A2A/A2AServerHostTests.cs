@@ -315,6 +315,24 @@ public class A2AServerHostTests
         Assert.DoesNotThrow(A2AServerController.CancelActiveInstruction);
     }
 
+    [Test]
+    public async Task BoundedTaskStoreEvictsLeastRecentlyUsedTask()
+    {
+        var store = new A2AServerHost.BoundedTaskStore(maxEntries: 2);
+        await store.SaveTaskAsync("t1", new AgentTask { Id = "t1", ContextId = "c1" });
+        await store.SaveTaskAsync("t2", new AgentTask { Id = "t2", ContextId = "c2" });
+
+        // 讀取 t1 後 t1 成為最近使用，插入 t3 時應淘汰最久未用的 t2。
+        AgentTask hit = await store.GetTaskAsync("t1");
+        Assert.That(hit?.Id, Is.EqualTo("t1"));
+
+        await store.SaveTaskAsync("t3", new AgentTask { Id = "t3", ContextId = "c3" });
+
+        Assert.That(await store.GetTaskAsync("t1"), Is.Not.Null);
+        Assert.That(await store.GetTaskAsync("t2"), Is.Null);
+        Assert.That(await store.GetTaskAsync("t3"), Is.Not.Null);
+    }
+
     private static SendMessageRequest Request(string text) => new()
     {
         Message = new Message { MessageId = Guid.NewGuid().ToString("N"), Role = Role.User, Parts = [Part.FromText(text)] },

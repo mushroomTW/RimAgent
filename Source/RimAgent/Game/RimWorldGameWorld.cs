@@ -44,6 +44,30 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
         WarnMissingReflection(TargeterParamsField, "Targeter.targetParams");
         WarnMissingReflection(TargeterValidatorField, "Targeter.targetValidator");
         WarnMissingReflection(LiveMessagesField, "Messages.liveMessages");
+        WarnMissingReflection(StatsToDrawMethod, "StatsReportUtility.StatsToDraw");
+        WarnMissingReflection(TilePickerValidator, "TilePicker.validator");
+        WarnMissingReflection(TilePickerChosen, "TilePicker.tileChosen");
+        WarnMissingReflection(TilePickerTitle, "TilePicker.title");
+        WarnMissingReflection(TilePickerAllowEscape, "TilePicker.allowEscape");
+        WarnMissingReflection(TilePickerStop, "TilePicker.StopTargetingInt");
+        WarnMissingReflection(TargeterCaster, "Targeter.caster");
+        WarnMissingReflection(WorldTargeterAction, "WorldTargeter.action");
+        WarnMissingReflection(WorldTargeterCanSelect, "WorldTargeter.canSelectTarget");
+        WarnMissingReflection(FloatMenuOptions, "FloatMenu.options");
+        WarnMissingReflection(LandingMarkerField, "WorldComponent_GravshipController.landingMarker");
+        WarnMissingReflection(ConfigureIdeoNext, "Dialog_ConfigureIdeo.nextAction");
+        WarnMissingReflection(LoadTransferables, "Dialog_LoadTransporters.transferables");
+        WarnMissingReflection(LoadTryAccept, "Dialog_LoadTransporters.TryAccept");
+        WarnMissingReflection(LordJobWarningText, "Dialog_BeginLordJob.WarningText");
+        WarnMissingReflection(NewColonyColonists, "Dialog_ChooseThingsForNewColony.colonists");
+        WarnMissingReflection(NewColonyAnimals, "Dialog_ChooseThingsForNewColony.animals");
+        WarnMissingReflection(NewColonyRelics, "Dialog_ChooseThingsForNewColony.relics");
+        WarnMissingReflection(NewColonyItems, "Dialog_ChooseThingsForNewColony.items");
+        WarnMissingReflection(NewColonyCancel, "Dialog_ChooseThingsForNewColony.cancel");
+        WarnMissingReflection(NewColonySelected, "Dialog_ChooseThingsForNewColony.selected");
+        WarnMissingReflection(NewColonySelectedItemCount, "Dialog_ChooseThingsForNewColony.selectedItemCount");
+        WarnMissingReflection(NewColonyAcceptance, "Dialog_ChooseThingsForNewColony.AcceptanceReport");
+        WarnMissingReflection(NewColonyConfirm, "Dialog_ChooseThingsForNewColony.ConfirmArchonexusSettlementConsequences");
     }
 
     private static void WarnMissingReflection(object? member, string name)

@@ -35,6 +35,7 @@ public partial class Window_Agent
             ["DeferredPacks"] = new Color(0.32f, 0.34f, 0.38f)
         };
         private static readonly Color FreeColor = new(0.20f, 0.23f, 0.27f);
+        internal static IEnumerable<string> PartKeys => PartColors.Keys;
         private static readonly string[] MessageKeys = ["UserMessages", "AssistantMessages", "ToolCalls", "ToolResults"];
         private bool _messagesExpanded;
 

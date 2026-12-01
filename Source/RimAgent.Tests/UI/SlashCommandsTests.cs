@@ -1,9 +1,45 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
+using RimAgent.Agent;
 using RimAgent.UI;
 
 namespace RimAgent.Tests;
+
+internal sealed class FakeGoalStore : IGoalStore
+{
+    private readonly List<string> _goals = [];
+    public IReadOnlyList<string> Goals => _goals;
+    public bool GoalPaused { get; private set; }
+    public GoalPauseReason CurrentGoalPauseReason { get; private set; }
+    public int GoalTurns { get; set; }
+    public int GoalBlockedTurns { get; set; }
+    public int GoalIdleTurns { get; set; }
+    public string GoalLastProgress { get; set; }
+    public string LastCompletedGoal { get; set; }
+    public int MaxGoalChars => 50;
+
+    public bool AddGoal(string goal)
+    {
+        if (string.IsNullOrWhiteSpace(goal) || goal.Length > MaxGoalChars || _goals.Count >= 2) return false;
+        _goals.Add(goal.Trim());
+        return true;
+    }
+
+    public void RemoveGoalAt(int index) => _goals.RemoveAt(index);
+
+    public bool EditGoalAt(int index, string objective)
+    {
+        if (index < 0 || index >= _goals.Count || string.IsNullOrWhiteSpace(objective) || objective.Length > MaxGoalChars) return false;
+        _goals[index] = objective.Trim();
+        return true;
+    }
+
+    public void ClearGoals() => _goals.Clear();
+    public void PauseGoal() { GoalPaused = true; CurrentGoalPauseReason = GoalPauseReason.User; }
+    public void ResumeGoal() { GoalPaused = false; CurrentGoalPauseReason = GoalPauseReason.None; }
+}
 
 [TestFixture]
 public class SlashCommandsTests
@@ -84,5 +120,27 @@ public class SlashCommandsTests
         Assert.That(SlashCommands.TryGetSkillToken("use $foo", out string prefix, out int start), Is.True);
         Assert.That(prefix, Is.EqualTo("foo"));
         Assert.That(start, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void GoalCommandHandlerManagesQueueWithoutRimWorldUi()
+    {
+        var store = new FakeGoalStore();
+        int discarded = 0;
+        static string Tr(string key, object[] args) => args.Length == 0 ? key : key + ":" + string.Join("|", args.Select(a => string.Format(CultureInfo.InvariantCulture, "{0}", a)));
+
+        Assert.That(GoalCommandHandler.Execute(store, "", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Empty"));
+        Assert.That(GoalCommandHandler.Execute(store, "build hospital", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Added:1|build hospital"));
+        Assert.That(GoalCommandHandler.Execute(store, "pause", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Paused"));
+        Assert.That(store.GoalPaused, Is.True);
+        Assert.That(discarded, Is.EqualTo(1));
+        Assert.That(GoalCommandHandler.Execute(store, "resume", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Resumed"));
+        Assert.That(store.GoalPaused, Is.False);
+        Assert.That(GoalCommandHandler.Execute(store, "edit 1 build lab", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Edited:1|build lab"));
+        Assert.That(discarded, Is.EqualTo(2));
+        Assert.That(GoalCommandHandler.Execute(store, "show 1", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Show:1|build lab"));
+        Assert.That(GoalCommandHandler.Execute(store, "remove 1", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Removed:1|build lab"));
+        Assert.That(store.Goals, Is.Empty);
+        Assert.That(discarded, Is.EqualTo(3));
     }
 }

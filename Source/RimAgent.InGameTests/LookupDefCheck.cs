@@ -32,7 +32,7 @@ internal static class LookupDefCheck
 
     public static List<string> Run(RimWorldGameWorld world, bool logReplies)
     {
-        var tools = new RimAgent.Tools.BuildTools(world);
+        var tools = new RimAgent.Tools.DefLookupTools(world);
         var failures = new List<string>();
         world.TakeNewGameErrors();
         foreach ((string name, string kind, string[] wants) in Cases)

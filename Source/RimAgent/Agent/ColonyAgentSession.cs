@@ -105,41 +105,46 @@ public sealed partial class ColonyAgentSession
     /// <param name="decisionRiskCriteria">自動模式決策模型的判準檔內容（AgentPack/Prompts/DecisionRisk.md）；null 則不啟用決策模型。</param>
     /// <param name="decisionService">測試用決策模型服務；null 則透過 DecisionServiceFactory 建立。</param>
     /// <param name="router">測試用決策模型分流器；null 則透過 DecisionServiceFactory 建立。</param>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "DI constructor with optional dependencies for testing")]
-    public ColonyAgentSession(IChatClient innerClient, IGameWorld world, Func<ToolPermissions> permissions, int maxSteps, Func<AgentMode>? mode = null, Func<string?>? instructions = null, McpManager? mcp = null, IChatClient? classifierClient = null, Func<string?>? classifierModel = null, Func<string?>? classifierPrompt = null, Func<string, int?>? contextWindowLookup = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skillsProvider = null, Func<IReadOnlyList<AgentSubagent>>? subagentsProvider = null, ModelRouting? routing = null, Func<string?>? decisionRiskCriteria = null, IDecisionService? decisionService = null, DecisionReasoningRouter? router = null, Func<string, bool?>? visionLookup = null, Func<string, int?>? outputLimitLookup = null, DecisionLedger? decisionLedger = null)
+    /// <summary>以選項物件建立殖民地 Agent 會話（主建構子），減少呼叫端位置參數耦合。</summary>
+    public ColonyAgentSession(
+        IChatClient innerClient,
+        IGameWorld world,
+        Func<ToolPermissions> permissions,
+        ColonyAgentSessionOptions options)
     {
         ArgumentNullException.ThrowIfNull(innerClient);
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(options);
         _permissions = permissions;
 
         Transcript = new AgentTranscript { Observer = RecordTranscriptEntry };
         Undo = new WorkUndoStack();
-        Autopilot = new CombatAutopilot(world, () => decisionService ?? DecisionServiceFactory.Create(), decisionLedger);
-        ConfirmGate = new ConfirmationGate(mode);
+        Autopilot = new CombatAutopilot(world, () => options.DecisionService ?? DecisionServiceFactory.Create(), options.DecisionLedger);
+        ConfirmGate = new ConfirmationGate(options.Mode);
         _world = world;
-        _memory = memory ?? new AgentMemoryStore();
-        _instructions = instructions;
+        _memory = options.Memory ?? new AgentMemoryStore();
+        _instructions = options.Instructions;
         IRiskChecker classifier = CreateRiskChecker(
-            classifierClient ?? innerClient, classifierModel, classifierPrompt, routing, decisionRiskCriteria, decisionService, () => History);
+            options.ClassifierClient ?? innerClient, options.ClassifierModel, options.ClassifierPrompt, options.Routing, options.DecisionRiskCriteria, options.DecisionService, () => History);
 
-        _router = router ?? new DecisionReasoningRouter(
-            decisionService,
+        _router = options.Router ?? new DecisionReasoningRouter(
+            options.DecisionService,
             () => DecisionServiceFactory.Create(),
             () => RimAgentMod.Settings,
             () => History);
 
         _loopGuard = new FailureLoopGuard(NotifyStuck);
 
-        _registry = new AgentToolRegistry(world, Transcript, Undo, ConfirmGate, mcp, classifier, _memory, useLocalSearch, searxngUrl, skillsProvider, _interjections, Activity,
+        _registry = new AgentToolRegistry(world, Transcript, Undo, ConfirmGate, options.Mcp, classifier, _memory, options.UseLocalSearch, options.SearxngUrl, options.SkillsProvider, _interjections, Activity,
             layoutsEnabled: () => RimAgentMod.Settings?.layouts ?? true, loopGuard: _loopGuard, combatAutopilot: Autopilot);
         // 子代理用原始 client：它的用量不該蓋掉標題列顯示的主模型輸入 token。
-        _subagents = new SubagentTools(new ThinkingActivityClient(innerClient, Activity, Transcript), _registry, Transcript, subagentsProvider, _permissions,
-            routing?.SubagentModel, routing?.SubagentReasoning, () => ConfirmGate.RemainingToolBudget, RecordModelResponse, MaxOutputFor);
+        _subagents = new SubagentTools(new ThinkingActivityClient(innerClient, Activity, Transcript), _registry, Transcript, options.SubagentsProvider, _permissions,
+            options.Routing?.SubagentModel, options.Routing?.SubagentReasoning, () => ConfirmGate.RemainingToolBudget, RecordModelResponse, MaxOutputFor);
         _tokenUsage = new TokenTrackingChatClient(innerClient);
-        _contextWindowLookup = contextWindowLookup ?? RimLLMProvider.GetContextWindow;
-        _visionLookup = visionLookup ?? RimLLMProvider.SupportsVision;
-        _outputLimitLookup = outputLimitLookup ?? RimLLMProvider.GetMaxOutputTokens;
+        _contextWindowLookup = options.ContextWindowLookup ?? RimLLMProvider.GetContextWindow;
+        _visionLookup = options.VisionLookup ?? RimLLMProvider.SupportsVision;
+        _outputLimitLookup = options.OutputLimitLookup ?? RimLLMProvider.GetMaxOutputTokens;
         _tokenUsage.ResponseObserved = response => RecordModelResponse(string.Empty, response);
         // 附圖在 FICC 之內：每次模型呼叫前都看得到這一輪最新的工具結果。讀圖要排到主線程。
         _images = new ImageAttachingChatClient(
@@ -151,13 +156,13 @@ public sealed partial class ColonyAgentSession
         IChatClient compacting = new ChatClientBuilder(_images).UseAIContextProviders(_compaction).Build();
 #pragma warning restore MAAI001
         _runOptions = new RunOptionsCapture(new MessageIsolatingChatClient(compacting), EndRunIfOverTokenBudget);
-        var invokingClient = _runOptions.AsMainThreadFunctionInvokingClient(maxSteps);
+        var invokingClient = _runOptions.AsMainThreadFunctionInvokingClient(options.MaxSteps);
         _invoking = invokingClient as FunctionInvokingChatClient;
         if (_invoking != null) _runOptions.RecordToolResults(_invoking);
         _toolPackLoader = CreateToolPackLoader(world);
         _scriptRunner = CreateScriptRunner();
-        _summarizer = new ModelSlotChatClient(innerClient, routing?.CompactModel, routing?.CompactReasoning);
-        _maxSteps = NormalizeSteps(maxSteps);
+        _summarizer = new ModelSlotChatClient(innerClient, options.Routing?.CompactModel, options.Routing?.CompactReasoning);
+        _maxSteps = NormalizeSteps(options.MaxSteps);
 #pragma warning disable MAAI001 // 同欄位宣告：LoopAgent 與背景代理評估中。
         _agent = CreateAgent(invokingClient, new ToolWrappingContextProvider(
             () => _background, WrapBackgroundTool, [nameof(BackgroundAgentsProvider), nameof(BackgroundAgentsProvider) + "_Runtime"]));
@@ -167,6 +172,34 @@ public sealed partial class ColonyAgentSession
             NonStreamingReturnsLastResponseOnly = true
         });
 #pragma warning restore MAAI001
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters", Justification = "Compatibility overload forwarding to ColonyAgentSessionOptions primary constructor for existing tests")]
+    public ColonyAgentSession(IChatClient innerClient, IGameWorld world, Func<ToolPermissions> permissions, int maxSteps, Func<AgentMode>? mode = null, Func<string?>? instructions = null, McpManager? mcp = null, IChatClient? classifierClient = null, Func<string?>? classifierModel = null, Func<string?>? classifierPrompt = null, Func<string, int?>? contextWindowLookup = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skillsProvider = null, Func<IReadOnlyList<AgentSubagent>>? subagentsProvider = null, ModelRouting? routing = null, Func<string?>? decisionRiskCriteria = null, IDecisionService? decisionService = null, DecisionReasoningRouter? router = null, Func<string, bool?>? visionLookup = null, Func<string, int?>? outputLimitLookup = null, DecisionLedger? decisionLedger = null)
+        : this(innerClient, world, permissions, new ColonyAgentSessionOptions
+        {
+            MaxSteps = maxSteps,
+            Mode = mode,
+            Instructions = instructions,
+            Mcp = mcp,
+            ClassifierClient = classifierClient,
+            ClassifierModel = classifierModel,
+            ClassifierPrompt = classifierPrompt,
+            ContextWindowLookup = contextWindowLookup,
+            Memory = memory,
+            UseLocalSearch = useLocalSearch,
+            SearxngUrl = searxngUrl,
+            SkillsProvider = skillsProvider,
+            SubagentsProvider = subagentsProvider,
+            Routing = routing,
+            DecisionRiskCriteria = decisionRiskCriteria,
+            DecisionService = decisionService,
+            Router = router,
+            VisionLookup = visionLookup,
+            OutputLimitLookup = outputLimitLookup,
+            DecisionLedger = decisionLedger
+        })
+    {
     }
 
     /// <summary>背景工具不扣自主額度：子代理自己的工具呼叫已經照扣。</summary>
@@ -309,10 +342,10 @@ public sealed partial class ColonyAgentSession
 
     public AgentMode Mode => ConfirmGate.Mode;
 
-    private string? _pendingConfirmation;
-    private string? _pendingGoalObjective;
-    private string? _confirmedGoalObjective;
-    private string? _goalConfirmationReport;
+    private volatile string? _pendingConfirmation;
+    private volatile string? _pendingGoalObjective;
+    private volatile string? _confirmedGoalObjective;
+    private volatile string? _goalConfirmationReport;
 
     public bool HasPendingConfirmation => _pendingConfirmation != null;
 

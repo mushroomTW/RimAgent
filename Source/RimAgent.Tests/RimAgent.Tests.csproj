@@ -14,10 +14,10 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Agents.AI" Version="1.28.0" />
-    <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.0" />
+    <PackageReference Include="Microsoft.Agents.AI" Version="$(AgentsAiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.AI" Version="$(ExtensionsAiVersion)" />
     <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.0" ExcludeAssets="all" />
-    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.0" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="$(McpCoreVersion)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,10 +28,10 @@
   <!-- A2A 伺服端在測試行程內跑：RimAgent.A2A 的套件都不帶執行期資產，這裡補上。 -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="A2A.AspNetCore" Version="1.0.0-preview4" />
-    <PackageReference Include="A2A.Grpc" Version="1.0.0-preview4" />
-    <PackageReference Include="Grpc.AspNetCore.Server" Version="2.84.0" />
-    <PackageReference Include="Google.Protobuf" Version="3.36.2" />
+    <PackageReference Include="A2A.AspNetCore" Version="$(A2AVersion)" />
+    <PackageReference Include="A2A.Grpc" Version="$(A2AVersion)" />
+    <PackageReference Include="Grpc.AspNetCore.Server" Version="$(GrpcVersion)" />
+    <PackageReference Include="Google.Protobuf" Version="$(ProtobufVersion)" />
   </ItemGroup>
 
   <!-- 運行紀錄統計只隨開發伴隨模組出貨，不進正式 DLL；以連結編進測試，免得測試專案參考整個伴隨模組。 -->

@@ -55,7 +55,7 @@ public sealed partial class ColonyAgentSession
         {
             pending = _tokenUsage.Meter.Inspect(History).Pending;
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
             // 執行中歷史正被寫入；這一輪只顯示上次真實值。
             pending = null;
@@ -126,7 +126,7 @@ public sealed partial class ColonyAgentSession
         {
             CountHistory(user, assistant, calls, results, ref userCount);
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
             // 執行中歷史或訊息內容正被寫入／折疊；這一輪先不算，面板下一次刷新再補。
             user = new(); assistant = new(); calls = new(); results = new();

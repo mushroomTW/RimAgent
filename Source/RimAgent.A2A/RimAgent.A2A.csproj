@@ -16,13 +16,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RimAgent.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="A2A.AspNetCore" Version="1.0.0-preview4" ExcludeAssets="runtime" />
-    <PackageReference Include="A2A.Grpc" Version="1.0.0-preview4" ExcludeAssets="runtime" />
-    <PackageReference Include="Grpc.AspNetCore.Server" Version="2.84.0" ExcludeAssets="runtime" />
+    <PackageReference Include="A2A.AspNetCore" Version="$(A2AVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="A2A.Grpc" Version="$(A2AVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Grpc.AspNetCore.Server" Version="$(GrpcVersion)" ExcludeAssets="runtime" />
     <!-- MEAI 由 RimLLM Framework 出貨，版本對齊框架那份。 -->
-    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.0" ExcludeAssets="runtime" />
-    <PackageReference Include="Google.Protobuf" Version="3.36.2" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="$(ExtensionsAiVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Google.Protobuf" Version="$(ProtobufVersion)" ExcludeAssets="runtime" />
     <!-- 遊戲沒有 ASP.NET Core 共用框架：執行期 DLL 從同版本的 runtime pack 取出，隨 Mod 出貨到 A2A/。 -->
     <PackageDownload Include="Microsoft.AspNetCore.App.Runtime.win-x64" Version="[$(AspNetCoreShippedVersion)]" />
   </ItemGroup>
@@ -55,15 +59,15 @@
     <ItemGroup>
       <_AspNetCoreName Include="$(_AspNetCoreShipped)" />
       <A2AShippedAssemblies Include="@(_AspNetCoreName->'$(_AspNetCorePack)%(Identity).dll')" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)a2a\1.0.0-preview4\lib\net10.0\A2A.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)a2a.aspnetcore\1.0.0-preview4\lib\net10.0\A2A.AspNetCore.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)a2a.grpc\1.0.0-preview4\lib\net10.0\A2A.Grpc.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.aspnetcore.server\2.84.0\lib\net10.0\Grpc.AspNetCore.Server.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.core.api\2.84.0\lib\netstandard2.1\Grpc.Core.Api.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.net.common\2.84.0\lib\net8.0\Grpc.Net.Common.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.net.client\2.84.0\lib\net8.0\Grpc.Net.Client.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)google.protobuf\3.36.2\lib\net8.0\Google.Protobuf.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)google.api.commonprotos\2.17.0\lib\netstandard2.0\Google.Api.CommonProtos.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)a2a\$(A2AVersion)\lib\net10.0\A2A.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)a2a.aspnetcore\$(A2AVersion)\lib\net10.0\A2A.AspNetCore.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)a2a.grpc\$(A2AVersion)\lib\net10.0\A2A.Grpc.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.aspnetcore.server\$(GrpcVersion)\lib\net10.0\Grpc.AspNetCore.Server.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.core.api\$(GrpcVersion)\lib\netstandard2.1\Grpc.Core.Api.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.net.common\$(GrpcVersion)\lib\net8.0\Grpc.Net.Common.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.net.client\$(GrpcVersion)\lib\net8.0\Grpc.Net.Client.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)google.protobuf\$(ProtobufVersion)\lib\net8.0\Google.Protobuf.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)google.api.commonprotos\$(GoogleCommonProtosVersion)\lib\netstandard2.0\Google.Api.CommonProtos.dll" />
     </ItemGroup>
     <Error Condition="!Exists('%(A2AShippedAssemblies.Identity)')" Text="A2A shipped assembly not found: %(A2AShippedAssemblies.Identity)" />
     <Copy SourceFiles="@(A2AShippedAssemblies)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />

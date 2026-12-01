@@ -101,6 +101,7 @@ public sealed class McpManager
             {
                 sb.Append("  - ").Append(tool.Name);
                 if (tool.Description.Length > 0) sb.Append(": ").Append(tool.Description);
+                if (tool.InputSchema.Length > 0) sb.Append(" | schema: ").Append(tool.InputSchema);
                 sb.AppendLine();
             }
         }
@@ -139,6 +140,11 @@ public sealed class McpManager
         {
             // 玩家按停止：連線沒壞，不丟掉 server。
             throw;
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Text.Json.JsonException)
+        {
+            // 引數格式或驗證錯誤不是伺服器故障，不丟掉健康連線。
+            return Tools.ToolText.Error("MCP server \"" + entry.Name + "\" invalid arguments: " + ex.Message);
         }
         catch (Exception ex)
         {

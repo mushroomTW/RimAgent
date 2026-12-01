@@ -146,7 +146,7 @@ public partial class Window_Agent
                     tooltip = new TipSignal("RimAgent.Model.DefaultTip".Translate())
                 }
             };
-            foreach (string entry in ConfiguredModels())
+            foreach (string entry in ModelSlots.ConfiguredModels())
             {
                 options.Add(new FloatMenuOption(entry, () => SetModel(settings, entry)));
             }
@@ -236,27 +236,5 @@ public partial class Window_Agent
         string trimmed = model.Trim();
         int colon = trimmed.IndexOf(':', StringComparison.Ordinal);
         return colon > 0 && colon < trimmed.Length - 1 ? trimmed.Substring(colon + 1) : trimmed;
-    }
-
-    /// <summary>框架未初始化或版本太舊（沒有 GetFallbackChain）時只剩「預設」；設定頁的分類器模型選單也用這份清單。</summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static List<string> ConfiguredModels()
-    {
-        var models = new List<string>();
-        try
-        {
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string entry in RimLLMProvider.GetFallbackChain())
-            {
-                if (string.IsNullOrWhiteSpace(entry)) continue;
-                string trimmed = entry.Trim();
-                if (seen.Add(trimmed)) models.Add(trimmed);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException || ex is MissingMethodException)
-        {
-            // 不讓下拉選單拋例外打斷繪製，沿用預設即可。
-        }
-        return models;
     }
 }

@@ -387,7 +387,17 @@ public class RimAgentSettings : ModSettings
     public ToolPermissions ToPermissions()
     {
         EnsureAllows();
-        var permissions = new ToolPermissions { Hidden = HiddenTools };
+        bool readOnlyColony = true;
+        for (int i = 0; i < CategoryKeys.Length; i++)
+        {
+            var category = (ToolCategory)i;
+            if (allowByCategory[i] && category is not (ToolCategory.Observe or ToolCategory.Memory or ToolCategory.Web))
+            {
+                readOnlyColony = false;
+                break;
+            }
+        }
+        var permissions = new ToolPermissions { Hidden = HiddenTools, ReadOnlyColony = readOnlyColony };
         for (int i = 0; i < CategoryKeys.Length; i++)
         {
             permissions.Set((ToolCategory)i, allowByCategory[i]);

@@ -27,6 +27,16 @@
     <SmashToolsDir Condition="'$(SmashToolsDir)' == '' and '$(SMASHTOOLS_DIR)' != ''">$(SMASHTOOLS_DIR)</SmashToolsDir>
     <SmashToolsDir Condition="'$(SmashToolsDir)' == ''">$(MSBuildThisFileDirectory)Libs\SmashTools\</SmashToolsDir>
     <SmashToolsDir>$([MSBuild]::EnsureTrailingSlash('$(SmashToolsDir)'))</SmashToolsDir>
+
+    <!-- 跨專案與打包路徑共用的套件版本集中定義 -->
+    <AgentsAiVersion>1.28.0</AgentsAiVersion>
+    <ExtensionsAiVersion>10.11.0</ExtensionsAiVersion>
+    <McpCoreVersion>2.4.0</McpCoreVersion>
+    <RimWorldRefVersion>1.7.4982-unstable</RimWorldRefVersion>
+    <A2AVersion>1.0.0-preview4</A2AVersion>
+    <GrpcVersion>2.84.0</GrpcVersion>
+    <ProtobufVersion>3.36.2</ProtobufVersion>
+    <GoogleCommonProtosVersion>2.17.0</GoogleCommonProtosVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Meziantou.Analyzer" Version="3.0.341" PrivateAssets="all" ExcludeAssets="runtime" />
