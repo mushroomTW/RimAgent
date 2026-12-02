@@ -88,6 +88,11 @@
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
+  <!-- WithCulture=false：Autonomous.en.md 的 .en 會被 AssignCulture 當成文化碼而改放到附屬組件。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="Prompts\*.md" LogicalName="RimAgent.Prompts.%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
   <!--
     必要組件複製到輸出目錄：
     Agent Framework 與 MCP SDK 以及 SmashTools 的 bundled DLL 由 RimAgent 出貨。

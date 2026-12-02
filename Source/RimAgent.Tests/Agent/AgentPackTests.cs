@@ -15,15 +15,12 @@ namespace RimAgent.Tests;
 public class AgentPackTests
 {
     private string _root;
-    private string _prompts;
 
     [SetUp]
     public void SetUp()
     {
         _root = Path.Combine(Path.GetTempPath(), "RimAgentPack_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
-        _prompts = Path.Combine(_root, "Prompts");
-        Directory.CreateDirectory(_prompts);
     }
 
     [TearDown]
@@ -39,22 +36,19 @@ public class AgentPackTests
     }
 
     [Test]
-    public void MissingFolderLoadsEmptyPack()
+    public void MissingFolderStillLoadsEmbeddedPrompts()
     {
         AgentPack pack = AgentPackLoader.Load(Path.Combine(_root, "nope"));
 
-        Assert.That(pack.Conduct, Is.EqualTo(string.Empty));
+        Assert.That(pack.Conduct, Is.Not.Empty, "提示詞內嵌於組件，不靠擴充包資料夾");
+        Assert.That(pack.PlayerNotes, Is.Empty);
         Assert.That(pack.Skills.Items, Is.Empty);
     }
 
     [Test]
-    public async Task LoadsConductAndSkills()
+    public async Task LoadsPlayerNotesAndSkills()
     {
-        File.WriteAllText(Path.Combine(_prompts, "Briefing.md"), "  You are RimAgent.  ");
         File.WriteAllText(Path.Combine(_root, "AGENTS.md"), "  Play tall, not wide.  ");
-        File.WriteAllText(Path.Combine(_prompts, "Conduct.md"), "  Be brief.  ");
-        File.WriteAllText(Path.Combine(_prompts, "RiskClassifier.md"), "  Judge risk.  ");
-        File.WriteAllText(Path.Combine(_prompts, "DecisionRisk.md"), "  Judge decision risk.  ");
         string dir = Path.Combine(_root, "Skills", "raid-defense");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "SKILL.md"),
@@ -62,11 +56,7 @@ public class AgentPackTests
 
         AgentPack pack = AgentPackLoader.Load(_root);
 
-        Assert.That(pack.Preamble, Is.EqualTo("You are RimAgent."));
         Assert.That(pack.PlayerNotes, Is.EqualTo("Play tall, not wide."));
-        Assert.That(pack.Conduct, Is.EqualTo("Be brief."));
-        Assert.That(pack.ClassifierPrompt, Is.EqualTo("Judge risk."));
-        Assert.That(pack.DecisionRiskCriteria, Is.EqualTo("Judge decision risk."));
         AgentSkill skill = pack.Skills.Items.Single();
         Assert.That(skill.Frontmatter.Name, Is.EqualTo("raid-defense"));
         Assert.That(skill.Frontmatter.Description, Is.EqualTo("fight raids --- fast"), "值裡的 --- 不是 frontmatter 結尾");
@@ -74,15 +64,16 @@ public class AgentPackTests
     }
 
     [Test]
-    public void MissingPromptFilesLoadAsEmpty()
+    public void PromptFilesInPackFolderAreIgnored()
     {
+        string prompts = Path.Combine(_root, "Prompts");
+        Directory.CreateDirectory(prompts);
+        File.WriteAllText(Path.Combine(prompts, "Conduct.md"), "OVERRIDDEN");
+
         AgentPack pack = AgentPackLoader.Load(_root);
 
-        Assert.That(pack.Preamble, Is.Empty);
-        Assert.That(pack.PlayerNotes, Is.Empty);
-        Assert.That(pack.Conduct, Is.Empty);
-        Assert.That(pack.ClassifierPrompt, Is.Empty);
-        Assert.That(pack.Autonomous.Tasks, Is.Empty);
+        Assert.That(pack.Conduct, Is.EqualTo(AgentPackLoader.ReadPrompt("Conduct.md")), "玩家不能再改提示詞");
+        Assert.That(pack.Conduct, Does.Not.Contain("OVERRIDDEN"));
     }
 
     [Test]
@@ -131,13 +122,11 @@ public class AgentPackTests
     [Test]
     public void SharedPreambleReachesTheModel()
     {
-        File.WriteAllText(Path.Combine(_prompts, "Autonomous.en.md"),
+        AutonomousPack autonomous = AgentPackLoader.ParseAutonomous(
             "# Autonomous tasks\n\nSHARED_RULE\n\n## Interval\n\nINTERVAL_BODY\n");
+        string text = AutonomousPrompts.Build(autonomous, AutonomousTrigger.Interval);
 
-        AgentPack pack = AgentPackLoader.Load(_root);
-        string text = AutonomousPrompts.Build(pack.Autonomous, AutonomousTrigger.Interval);
-
-        Assert.That(pack.Autonomous.Preamble, Does.Contain("SHARED_RULE"));
+        Assert.That(autonomous.Preamble, Does.Contain("SHARED_RULE"));
         Assert.That(text, Does.Contain("SHARED_RULE"), "共用通則要跟著每個任務送出去");
         Assert.That(text, Does.Contain("INTERVAL_BODY"));
     }
@@ -145,36 +134,33 @@ public class AgentPackTests
     [Test]
     public void MissingPreambleStillYieldsTheTaskBody()
     {
-        File.WriteAllText(Path.Combine(_prompts, "Autonomous.en.md"), "## Interval\n\nOnly the body.\n");
+        AutonomousPack autonomous = AgentPackLoader.ParseAutonomous("## Interval\n\nOnly the body.\n");
 
-        AgentPack pack = AgentPackLoader.Load(_root);
-
-        Assert.That(pack.Autonomous.Preamble, Is.Empty);
-        Assert.That(AutonomousPrompts.Build(pack.Autonomous, AutonomousTrigger.Interval), Is.EqualTo("Only the body."));
+        Assert.That(autonomous.Preamble, Is.Empty);
+        Assert.That(AutonomousPrompts.Build(autonomous, AutonomousTrigger.Interval), Is.EqualTo("Only the body."));
     }
 
     [Test]
     public void LoadsAutonomousInEnglishOnly()
     {
-        File.WriteAllText(Path.Combine(_prompts, "Autonomous.en.md"), "## Raid\nHostiles.");
+        AutonomousPack autonomous = AgentPackLoader.ParseAutonomous("## Raid\nHostiles.");
 
-        AgentPack pack = AgentPackLoader.Load(_root);
-
-        Assert.That(pack.Autonomous.Tasks["Raid"], Is.EqualTo("Hostiles."));
+        Assert.That(autonomous.Tasks["Raid"], Is.EqualTo("Hostiles."));
     }
 
     /// <summary>
-    /// 出貨的 md 一個不能少、不能空：搬遷後唯一的提示詞真相來源就是這些檔案。
+    /// 內嵌的 md 一個不能少、不能空：提示詞唯一的真相來源就是這些資源。
     /// </summary>
     [Test]
-    public void ShippedPromptFilesAreComplete()
+    public void EmbeddedPromptsAreComplete()
     {
         string root = FindAgentPack();
-        foreach (string file in new[] { "Briefing.md", "Conduct.md", "RiskClassifier.md", "Autonomous.en.md" })
+        foreach (string file in new[] { "Briefing.md", "Conduct.md", "RiskClassifier.md", "DecisionRisk.md",
+                     "DecisionGoal.md", "DecisionTriage.md", AgentPackLoader.AutonomousFileName })
         {
-            Assert.That(File.Exists(Path.Combine(root, "Prompts", file)), Is.True, file + " 未放在 Prompts/");
-            Assert.That(File.Exists(Path.Combine(root, file)), Is.False, file + " 不應留在 AgentPack/ 根目錄");
+            Assert.That(AgentPackLoader.ReadPrompt(file), Is.Not.Empty, file + " 未內嵌進組件");
         }
+        Assert.That(Directory.Exists(Path.Combine(root, "Prompts")), Is.False, "提示詞已改為內嵌，AgentPack/ 不應再出貨 Prompts/");
         AgentPack pack = AgentPackLoader.Load(root);
 
         Assert.That(pack.Preamble, Does.Contain("You are RimAgent"));

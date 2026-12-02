@@ -117,7 +117,7 @@
   <RimAgent.Settings.Memory>Remember things</RimAgent.Settings.Memory>
   <RimAgent.Settings.MemoryTip>Allow the agent to read, write, edit and delete up to 30 memory files in this game's save file.</RimAgent.Settings.MemoryTip>
   <RimAgent.Settings.Agents>Send helpers</RimAgent.Settings.Agents>
-  <RimAgent.Settings.AgentsTip>Allow the agent to hand self-contained tasks to the subagents in AgentPack/Agents (delegate_task). Each subagent still only gets the tool categories you allow here, and its commands follow the current mode.</RimAgent.Settings.AgentsTip>
+  <RimAgent.Settings.AgentsTip>Allow the agent to hand self-contained tasks to the subagents in AgentPack/SubAgents (delegate_task). Each subagent still only gets the tool categories you allow here, and its commands follow the current mode.</RimAgent.Settings.AgentsTip>
   <RimAgent.Settings.Save>Save and load</RimAgent.Settings.Save>
   <RimAgent.Settings.SaveTip>Off by default. Saves a checkpoint each in-game day while the colony is safe (only the newest 5 are kept) and lets the agent save (save_game) and reload this colony's checkpoints or autosaves (load_save). With background care on, the agent decides after a colonist dies whether to reload. Each save can be reloaded 3 times; after that the loss stands. Commitment mode cannot be reloaded.</RimAgent.Settings.SaveTip>
   <RimAgent.Settings.ModelRolesHeader>Which AI does which job</RimAgent.Settings.ModelRolesHeader>

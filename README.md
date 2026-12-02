@@ -57,7 +57,7 @@ The agent uses tools to inspect the current map and execute authorized actions. 
 - **Four execution modes:** Select from strict step-by-step confirmation, routine actions with major action gating, automated AI safety classification (Auto mode), or unrestricted autonomous execution.
 - **Autonomous events and goals:** Proactively handle emergencies, manage routine base upkeep, perform scheduled patrols, or queue multi-step persistent tasks via `/goal`.
 - **Subagents and model roles:** Delegate self-contained missions to subagents with isolated tools and contexts (read-only subagents run in the background while the agent keeps working); assign dedicated models and reasoning levels to subagents, the Auto-mode classifier, and `/compact` summaries.
-- **Customizable and MCP-extensible:** Edit prompts in `AgentPack/Prompts/`, add custom skills or subagents, or connect local external tools via the official Model Context Protocol (MCP).
+- **Customizable and MCP-extensible:** Add custom skills or subagents, or connect local external tools via the official Model Context Protocol (MCP).
 - **Persistent progress:** Full conversation transcripts, model history, scheduler state, persistent goals, colony memories, and Undo history persist with your save; global memories are shared across all saves in the mod data directory.
 
 ---
@@ -103,11 +103,11 @@ Drag the window title bar to move it, or drag the lower-right corner to resize i
 
 > **Prompt & Extensibility Architecture:**
 >
-> - `AgentPack/Prompts/`: Houses built-in system prompts.
+> - Built-in system prompts are compiled into the mod assembly and cannot be edited by players.
 > - `AgentPack/Skills/`: Holds optional skills (ships with fourteen built-in skills: eight heuristic gameplay skills for raid defense, defense building, food security, mood management, work assignment, medical triage, seasonal prep, and colony progression; plus six ending questlines: ship launch, journey offer, archonexus, royal ascent, void, and mechhive). Requests contain only a skill index; full skill texts are loaded on demand via `read_skill`.
-> - `AgentPack/Agents/`: Contains subagent definitions (includes a default read-only reconnaissance agent, `scout`).
+> - `AgentPack/SubAgents/`: Contains subagent definitions (includes a default read-only reconnaissance agent, `scout`).
 > - `AgentPack/AGENTS.md`: An empty file reserved for user gameplay rules and standing orders.
-> - Modifications take effect immediately upon reloading a save or starting a new game—no compilation required. See [Skill setup](AgentPack/Skills/README.md) and [MCP setup](AgentPack/MCP/README.md).
+> - Changes to the files above take effect immediately upon reloading a save or starting a new game—no compilation required. See [Skill setup](AgentPack/Skills/README.md), [Subagent setup](AgentPack/SubAgents/README.md), and [MCP setup](AgentPack/MCP/README.md).
 
 ---
 
@@ -141,7 +141,7 @@ A single execution mode configuration governs the autonomy and safety boundaries
 
 Configure a dedicated decision model in **RimLLM Framework's Decision tab** to delegate high-frequency, low-latency categorical evaluations to specialized, lightweight models. Because outputs are constrained to known option sets without generating freeform text, these calls are significantly faster and cheaper:
 
-- **Auto Mode Risk Evaluation:** Replaces secondary chat-model invocations by evaluating "how difficult is this action to reverse" and "did the player explicitly request this action". Evaluation criteria are defined in `AgentPack/Prompts/DecisionRisk.md` and can be customized to match your playstyle.
+- **Auto Mode Risk Evaluation:** Replaces secondary chat-model invocations by evaluating "how difficult is this action to reverse" and "did the player explicitly request this action". Evaluation criteria are built into the mod.
 - **Goal Completion Audit:** When the agent reports a `/goal` as completed, the decision model independently verifies whether all tasks were truly fulfilled, whether remaining autonomous steps exist, or whether the agent is blocked by requirements only the player can provide. Unverified goals continue running and request evidence rather than prematurely closing.
 - **Reasoning Routing:** Selecting **Auto routing** in the Agent window model dropdown lets the decision model pick a reasoning level (off, low, medium or high) for each player command from the command and the last few turns. Below the minimum confidence set in mod settings, the fallback reasoning level is used instead. Very short follow-ups such as "ok" reuse the previous level without asking again.
 
@@ -197,7 +197,7 @@ All 16 tool categories except MCP are enabled by default (Recommended preset) an
 | **MCP** | Dynamic discovery and execution of external tools from connected local MCP servers (disabled by default) |
 | **Web** | `web_search` queries online RimWorld documentation and guides via anonymous Parallel Search MCP by default; optional self-hosted SearXNG integration |
 | **Memory** | `file_memory_*` suite reads, lists, searches, writes, edits, and deletes memory notes; files prefixed with `global_` are shared across all saves, while others belong strictly to the active save (up to 30 files per scope) |
-| **Subagents** | `delegate_task` delegates self-contained sub-tasks to state-altering subagents defined in `AgentPack/Agents/`; read-only subagents run through the Agent Framework `background_agents_*` tools |
+| **Subagents** | `delegate_task` delegates self-contained sub-tasks to state-altering subagents defined in `AgentPack/SubAgents/`; read-only subagents run through the Agent Framework `background_agents_*` tools |
 | **Save** | Automatic checkpoint creation and death-triggered save recovery using checkpoints or autosaves |
 
 ### Core Subsystems
@@ -220,7 +220,7 @@ Memory management utilizes Agent Framework's `FileMemoryProvider` across two sco
 
 #### Subagent Collaboration
 
-Subagents follow the hermes-agent `delegate_task` paradigm. Subagents are defined in `AgentPack/Agents/<name>/AGENT.md` using YAML frontmatter to declare permitted tool categories, `read_only` status, and optional `reasoning` levels.
+Subagents follow the hermes-agent `delegate_task` paradigm. Subagents are defined in `AgentPack/SubAgents/<name>/AGENT.md` using YAML frontmatter to declare permitted tool categories, `read_only` status, and optional `reasoning` levels.
 The primary agent can delegate up to four distinct task briefs per invocation. Each brief executes in an isolated context with its own prompt, tool pack, and assigned model, returning only its final summary report to the primary agent's history. State-altering subagents run sequentially through `delegate_task`; read-only subagents run in the background through Agent Framework's `BackgroundAgentsProvider`, so the primary agent keeps working, and the instruction does not end while their tasks are still running (tasks left running when it ends are cancelled). Subagents inherit only tool categories enabled in global mod settings, and all actions remain bound by the current execution mode, confirmation gates, proactive budget limits, undo stacks, and run logs. The default `scout` subagent provides comprehensive read-only reconnaissance across all categories.
 
 ---

@@ -98,11 +98,11 @@ public class SubagentTests
         string root = Path.Combine(Path.GetTempPath(), "RimAgentSubagents_" + Guid.NewGuid().ToString("N"));
         try
         {
-            Directory.CreateDirectory(Path.Combine(root, "Agents", "a-scout"));
-            Directory.CreateDirectory(Path.Combine(root, "Agents", "b-copy"));
-            Directory.CreateDirectory(Path.Combine(root, "Agents", "c-empty"));
-            File.WriteAllText(Path.Combine(root, "Agents", "a-scout", "AGENT.md"), "---\nname: scout\n---\nLook.");
-            File.WriteAllText(Path.Combine(root, "Agents", "b-copy", "AGENT.md"), "---\nname: Scout\n---\nDuplicate.");
+            Directory.CreateDirectory(Path.Combine(root, "SubAgents", "a-scout"));
+            Directory.CreateDirectory(Path.Combine(root, "SubAgents", "b-copy"));
+            Directory.CreateDirectory(Path.Combine(root, "SubAgents", "c-empty"));
+            File.WriteAllText(Path.Combine(root, "SubAgents", "a-scout", "AGENT.md"), "---\nname: scout\n---\nLook.");
+            File.WriteAllText(Path.Combine(root, "SubAgents", "b-copy", "AGENT.md"), "---\nname: Scout\n---\nDuplicate.");
 
             AgentPack pack = AgentPackLoader.Load(root);
 

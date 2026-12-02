@@ -149,7 +149,7 @@ internal sealed partial class StartupTests
         TestHelpers.AssertNone(failures, "tool registry problems");
     }
 
-    /// <summary>從遊戲實際載入的 mod 資料夾讀擴充包：Skills/ 與 Agents/ 下每個資料夾都成為一個技能／子代理。</summary>
+    /// <summary>從遊戲實際載入的 mod 資料夾讀擴充包：Skills/ 與 SubAgents/ 下每個資料夾都成為一個技能／子代理。</summary>
     [Test]
     public static void AgentPackLoadsFromModFolder()
     {
@@ -166,8 +166,8 @@ internal sealed partial class StartupTests
         foreach (string missing in skillDirs.Except(skills, StringComparer.OrdinalIgnoreCase))
             failures.Add($"skill folder {missing} was not loaded");
 
-        List<string> agentDirs = Directory.Exists(Path.Combine(root, "Agents"))
-            ? [.. Directory.GetDirectories(Path.Combine(root, "Agents")).Select(Path.GetFileName)]
+        List<string> agentDirs = Directory.Exists(Path.Combine(root, "SubAgents"))
+            ? [.. Directory.GetDirectories(Path.Combine(root, "SubAgents")).Select(Path.GetFileName)]
             : [];
         if (agentDirs.Count != pack.Subagents.Count)
             failures.Add($"{agentDirs.Count} subagent folders ({string.Join(", ", agentDirs)}) but {pack.Subagents.Count} subagents loaded ({string.Join(", ", pack.Subagents.Select(s => s.Name))})");

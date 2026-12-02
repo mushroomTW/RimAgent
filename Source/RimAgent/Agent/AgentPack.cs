@@ -51,24 +51,25 @@ public static class AgentPackLoader
     public const int MaxSubagentChars = 4000;
 
     internal const string AutonomousFileName = "Autonomous.en.md";
-    private const string PromptsFolderName = "Prompts";
 
+    /// <summary>提示詞內嵌在組件裡，不隨 <paramref name="rootDir"/> 變動；擴充包只提供玩家筆記、技能與子代理。</summary>
     public static AgentPack Load(string? rootDir)
     {
-        var pack = new AgentPack();
+        var pack = new AgentPack
+        {
+            Preamble = ReadPrompt("Briefing.md"),
+            Conduct = ReadPrompt("Conduct.md"),
+            ClassifierPrompt = ReadPrompt("RiskClassifier.md"),
+            DecisionRiskCriteria = ReadPrompt("DecisionRisk.md"),
+            DecisionGoalCriteria = ReadPrompt("DecisionGoal.md"),
+            DecisionTriageCriteria = ReadPrompt("DecisionTriage.md"),
+            Autonomous = ParseAutonomous(ReadPrompt(AutonomousFileName))
+        };
         if (string.IsNullOrEmpty(rootDir)) return pack;
         try
         {
-            string promptsDir = Path.Combine(rootDir, PromptsFolderName);
-            pack.Preamble = ReadFile(promptsDir, "Briefing.md");
             pack.PlayerNotes = ReadFile(rootDir, "AGENTS.md");
-            pack.Conduct = ReadFile(promptsDir, "Conduct.md");
-            pack.ClassifierPrompt = ReadFile(promptsDir, "RiskClassifier.md");
-            pack.DecisionRiskCriteria = ReadFile(promptsDir, "DecisionRisk.md");
-            pack.DecisionGoalCriteria = ReadFile(promptsDir, "DecisionGoal.md");
-            pack.DecisionTriageCriteria = ReadFile(promptsDir, "DecisionTriage.md");
-            LoadAutonomous(pack, promptsDir);
-            pack.Subagents = LoadSubagents(Path.Combine(rootDir, "Agents"));
+            pack.Subagents = LoadSubagents(Path.Combine(rootDir, "SubAgents"));
             pack.Skills = AgentSkillCatalog.Load(Path.Combine(rootDir, "Skills"));
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
@@ -76,6 +77,14 @@ public static class AgentPackLoader
             // 檔案被鎖或無權限：當作沒有擴充包，遊戲照跑。
         }
         return pack;
+    }
+
+    internal static string ReadPrompt(string fileName)
+    {
+        using Stream? stream = typeof(AgentPackLoader).Assembly.GetManifestResourceStream("RimAgent.Prompts." + fileName);
+        if (stream == null) return string.Empty;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().Trim();
     }
 
     private static string ReadFile(string rootDir, string fileName)
@@ -113,10 +122,9 @@ public static class AgentPackLoader
         return newline < 0 ? -1 : newline + 1;
     }
 
-    private static void LoadAutonomous(AgentPack pack, string promptsDir)
+    internal static AutonomousPack ParseAutonomous(string text)
     {
-        string text = ReadFile(promptsDir, AutonomousFileName);
-        if (text.Length == 0) return;
+        if (text.Length == 0) return new AutonomousPack();
         string preamble;
         IDictionary<string, string> sections = ParseSections(text, out preamble);
         var lang = new AutonomousPack { Preamble = preamble };
@@ -129,7 +137,7 @@ public static class AgentPackLoader
             }
         }
         lang.Tasks = tasks;
-        pack.Autonomous = lang;
+        return lang;
     }
 
     /// <summary>切 `## 名稱` 章節；第一個標題之前是共用通則（<paramref name="preamble"/>）。同名以後者為準、key 嚴格比對；每行 Trim 後重組，縮排會被壓平，提示詞檔避免用縮排語法。</summary>
@@ -184,7 +192,7 @@ public static class AgentPackLoader
         body.Length = 0;
     }
 
-    /// <summary>Agents/*/AGENT.md，依資料夾名排序；同名子代理只留第一個（名稱是設定頁與委派的鍵）。</summary>
+    /// <summary>SubAgents/*/AGENT.md，依資料夾名排序；同名子代理只留第一個（名稱是設定頁與委派的鍵）。</summary>
     private static List<AgentSubagent> LoadSubagents(string agentsDir)
     {
         if (!Directory.Exists(agentsDir)) return [];

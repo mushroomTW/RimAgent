@@ -135,7 +135,8 @@ public sealed class SdkMcpServer : IMcpServer
         {
             Name = _entry.Name,
             Command = _entry.Command,
-            Arguments = _entry.Args
+            Arguments = _entry.Args,
+            EnvironmentVariables = _entry.Env
         });
         var options = new McpClientOptions
         {

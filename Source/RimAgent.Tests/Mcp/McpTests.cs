@@ -108,20 +108,32 @@ public class McpConfigTests
     public void LoadsEntriesSkipsBadOnesAndDefaultsTimeout()
     {
         File.WriteAllText(Path.Combine(_root, "servers.json"),
-            "{\"servers\": [" +
-            "{\"name\": \"a\", \"command\": \"cmd\", \"args\": [\"x\"], \"enabled\": true, \"timeoutSeconds\": 5}," +
-            "{\"name\": \"b\", \"command\": \"cmd\"}," +
-            "{\"name\": \"\", \"command\": \"cmd\"}," +
-            "{\"name\": \"c\"}]}");
+            "{\"mcpServers\": {" +
+            "\"a\": {\"command\": \"cmd\", \"args\": [\"x\"], \"env\": {\"API_KEY\": \"k\"}, \"timeoutSeconds\": 5}," +
+            "\"b\": {\"command\": \"cmd\", \"disabled\": true}," +
+            "\" \": {\"command\": \"cmd\"}," +
+            "\"remote\": {\"type\": \"http\", \"url\": \"https://example.invalid/mcp\"}," +
+            "\"c\": {}}}");
 
         List<McpServerEntry> servers;
         string error;
         Assert.That(McpServerConfig.TryLoad(Path.Combine(_root, "servers.json"), out servers, out error), Is.True);
-        Assert.That(servers.Count, Is.EqualTo(2));
-        Assert.That(servers[0].Enabled, Is.True);
+        Assert.That(servers.Select(s => s.Name), Is.EqualTo(["a", "b"]), "無名、無命令（含遠端 url）的條目跳過");
+        Assert.That(servers[0].Enabled, Is.True, "Claude 格式：列出即啟用");
         Assert.That(servers[0].TimeoutSeconds, Is.EqualTo(5));
         Assert.That(servers[0].Args, Is.EqualTo(["x"]));
+        Assert.That(servers[0].Env["API_KEY"], Is.EqualTo("k"));
+        Assert.That(servers[1].Enabled, Is.False);
         Assert.That(servers[1].TimeoutSeconds, Is.EqualTo(McpServerConfig.DefaultTimeoutSeconds));
+    }
+
+    [Test]
+    public void OldServersArrayFormatReportsReason()
+    {
+        File.WriteAllText(Path.Combine(_root, "servers.json"), "{\"servers\": [{\"name\": \"a\", \"command\": \"cmd\"}]}");
+
+        Assert.That(McpServerConfig.TryLoad(Path.Combine(_root, "servers.json"), out _, out string error), Is.False);
+        Assert.That(error, Does.Contain("mcpServers"));
     }
 
     [Test]
@@ -180,7 +192,7 @@ public class McpManagerTests
     public async Task ShutdownDisposesConnectionThatFinishesAfterShutdown()
     {
         string path = Path.Combine(_root, "servers.json");
-        await File.WriteAllTextAsync(path, "{\"servers\":[{\"name\":\"slow\",\"command\":\"test\",\"enabled\":true}]}");
+        await File.WriteAllTextAsync(path, "{\"mcpServers\": {\"slow\": {\"command\": \"test\"}}}");
         var server = new DelayedMcpServer();
         var manager = new McpManager(path, _ => server);
         Task warmup = manager.WarmUpAsync();
@@ -204,7 +216,7 @@ public class McpManagerTests
     [Test]
     public void StatusListsServerStates()
     {
-        McpManager manager = ManagerFor("{\"servers\": [{\"name\": \"a\", \"command\": \"c\", \"enabled\": true}, {\"name\": \"b\", \"command\": \"c\"}]}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"a\": {\"command\": \"c\"}, \"b\": {\"command\": \"c\", \"disabled\": true}}}");
 
         Assert.That(manager.Status(), Does.Contain("[a] idle").And.Contain("[b] disabled"));
     }
@@ -213,7 +225,7 @@ public class McpManagerTests
     public async Task ListToolsConnectsAndFormats()
     {
         _fake.Returns("fetch", "ok");
-        McpManager manager = ManagerFor("{\"servers\": [{\"name\": \"web\", \"command\": \"c\", \"enabled\": true}]}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}}}");
 
         string text = await manager.ListToolsAsync(CancellationToken.None);
 
@@ -225,7 +237,7 @@ public class McpManagerTests
     public async Task CallSuccessAndUnknownPaths()
     {
         _fake.Returns("fetch", "page text");
-        McpManager manager = ManagerFor("{\"servers\": [{\"name\": \"web\", \"command\": \"c\", \"enabled\": true}, {\"name\": \"off\", \"command\": \"c\"}]}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}, \"off\": {\"command\": \"c\", \"disabled\": true}}}");
 
         Assert.That(await manager.CallAsync("web", "fetch", "{\"url\": \"x\"}", CancellationToken.None), Is.EqualTo("page text"));
         Assert.That(_fake.Calls.Single(), Does.Contain("fetch"));
@@ -237,7 +249,7 @@ public class McpManagerTests
     public async Task FailureDropsClientSoNextCallReconnects()
     {
         _fake.Returns("fetch", "ok");
-        McpManager manager = ManagerFor("{\"servers\": [{\"name\": \"web\", \"command\": \"c\", \"enabled\": true}]}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}}}");
         _fake.FailList = true;
 
         string first = await manager.ListToolsAsync(CancellationToken.None);
@@ -254,7 +266,7 @@ public class McpManagerTests
     public async Task CallerCancellationDoesNotDropClient()
     {
         _fake.Returns("fetch", "ok");
-        McpManager manager = ManagerFor("{\"servers\": [{\"name\": \"web\", \"command\": \"c\", \"enabled\": true}]}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}}}");
         _fake.CancelCall = true;
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
@@ -270,7 +282,7 @@ public class McpManagerTests
     [Test]
     public void ShutdownIsSafeWithoutConnections()
     {
-        McpManager manager = ManagerFor("{\"servers\": []}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {}}");
 
         Assert.DoesNotThrow(() => manager.Shutdown());
         Assert.DoesNotThrow(() => manager.SweepIdle());
@@ -280,7 +292,7 @@ public class McpManagerTests
     public async Task InvalidArgumentsDoNotDropHealthyServer()
     {
         _fake.Returns("fetch", "ok");
-        McpManager manager = ManagerFor("{\"servers\": [{\"name\": \"web\", \"command\": \"c\", \"enabled\": true}]}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}}}");
         Assert.That(await manager.CallAsync("web", "fetch", "{}", CancellationToken.None), Is.EqualTo("ok"));
 
         _fake.ThrowArgumentError = true;
@@ -298,7 +310,7 @@ public class McpManagerTests
     {
         _fake.Returns("fetch", "ok");
         _fake.ToolSchema = "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}}}";
-        McpManager manager = ManagerFor("{\"servers\": [{\"name\": \"web\", \"command\": \"c\", \"enabled\": true}]}");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}}}");
 
         string list = await manager.ListToolsAsync(CancellationToken.None);
 
@@ -410,9 +422,9 @@ public class McpToolsTests
         try
         {
             File.WriteAllText(path,
-                "{\"servers\":[" +
-                "{\"name\":\"dup\",\"command\":\"cmd1\",\"timeoutSeconds\":9999999}," +
-                "{\"name\":\"DUP\",\"command\":\"cmd2\",\"timeoutSeconds\":10}]}");
+                "{\"mcpServers\":{" +
+                "\"dup\":{\"command\":\"cmd1\",\"timeoutSeconds\":9999999}," +
+                "\"DUP\":{\"command\":\"cmd2\",\"timeoutSeconds\":10}}}");
 
             Assert.That(McpServerConfig.TryLoad(path, out List<McpServerEntry> servers, out _), Is.True);
             Assert.That(servers.Count, Is.EqualTo(1));

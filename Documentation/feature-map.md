@@ -69,7 +69,7 @@
 | 房型藍圖 | `place_blueprint shape=layout` | `BuildToolsTests`；遊戲內 `LayoutCheck`、`ShipLayoutCheck`（截圖） |
 | 腳本工具 `run_script` | 模型呼叫 | `ScriptToolsTests`；遊戲內 `VisionScriptCheck` |
 | 技能 `load_skill`（AF AgentSkillsProvider） | `AgentPack/Skills/` | `AgentPackTests` |
-| 子代理（寫入走 `delegate_task`；唯讀走 AF 背景代理，LoopAgent 等任務收尾） | `AgentPack/Agents/` | `SubagentTests` |
+| 子代理（寫入走 `delegate_task`；唯讀走 AF 背景代理，LoopAgent 等任務收尾） | `AgentPack/SubAgents/` | `SubagentTests` |
 | 記憶 | 模型呼叫記憶工具 | `MemoryScopeTests`、`WebAndMemoryTests` |
 | 網頁搜尋（SearXNG／MCP） | 模組設定 | `WebAndMemoryTests` |
 | MCP 伺服器 | `AgentPack/MCP/servers.json` | `McpTests` |

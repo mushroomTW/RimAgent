@@ -32,7 +32,7 @@ public sealed class RiskVerdict
     public bool ShouldReject => Failed || Risky || !Authorized;
 }
 
-/// <summary>兩軸分開問：動作本身危不危險（low／high），以及玩家這句話有沒有要它做這件事（authorized）；只問風險會放掉「順手多做一件小事」。任何失敗都當高風險並拒絕該命令；缺系統提示詞（AgentPack/Prompts/RiskClassifier.md）時直接回 fail-closed。</summary>
+/// <summary>兩軸分開問：動作本身危不危險（low／high），以及玩家這句話有沒有要它做這件事（authorized）；只問風險會放掉「順手多做一件小事」。任何失敗都當高風險並拒絕該命令；缺系統提示詞（Prompts/RiskClassifier.md）時直接回 fail-closed。</summary>
 public sealed class RiskClassifier : IRiskChecker
 {
     public const float Temperature = 0f;

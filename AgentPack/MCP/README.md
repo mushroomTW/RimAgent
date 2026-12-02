@@ -1,50 +1,43 @@
-# RimAgent MCP Server Integration
+# Connecting MCP Servers
 
-RimAgent operates as a Model Context Protocol (MCP) client over standard I/O (`stdio`), utilizing the official ModelContextProtocol SDK. It launches configured MCP servers as local background processes and exposes their tools to the agent through `mcp_list_tools` and `mcp_call_tool`.
+RimAgent can use tools from MCP servers running on your computer. No servers are bundled; you add them yourself in `servers.json` in this folder.
 
-The `Mcp` tool category is disabled by default in new installations (Recommended preset) and can be enabled in mod settings. Discovering tools (`mcp_list_tools`) is treated as a read-only query; invoking tools (`mcp_call_tool`) carries the `Confirm` risk tier and adheres to the active execution mode.
+> [!CAUTION]
+> MCP servers run with your Windows user account's permissions. They can run any code, read your files, and access the network. **Only add servers you completely trust.**
 
----
+## Setup
 
-## Configuration (`servers.json`)
-
-No external MCP servers are bundled with RimAgent. To connect one or more servers, create a `servers.json` file in this directory alongside this README:
+1. In mod settings, turn on **Outside programs (MCP)**. It is off by default.
+2. Add your servers to `servers.json`. The format is the same `mcpServers` format used by Claude Desktop and Claude Code, so you can copy local server entries over as-is:
 
 ```json
 {
-  "servers": [
-    {
-      "name": "fetch",
+  "mcpServers": {
+    "fetch": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-fetch"],
-      "enabled": true,
-      "timeoutSeconds": 30
+      "args": ["-y", "@modelcontextprotocol/server-fetch"]
     }
-  ]
+  }
 }
 ```
 
-### Configuration Fields
+3. Restart RimWorld or reload your save. `servers.json` is read once per game session.
 
-| Field | Type | Description |
+## Fields
+
+| Field | Required | Description |
 | --- | --- | --- |
-| `name` | string | A unique identifier for this server instance |
-| `command` | string | The executable binary to run (e.g. `npx`, `python`, `node`, or a direct executable path) |
-| `args` | string[] | Array of command-line arguments passed to the executable |
-| `enabled` | boolean | Set to `true` to activate this server; `false` to keep configuration while disabling |
-| `timeoutSeconds` | integer | Maximum execution time in seconds per tool invocation (default: `30`) |
+| *(key)* | yes | The server's name, e.g. `fetch` above. Must be unique. |
+| `command` | yes | The program to run (`npx`, `python`, `node`, or a full path). |
+| `args` | no | Command-line arguments for the program. |
+| `env` | no | Extra environment variables, such as API keys: `{ "API_KEY": "..." }`. |
+| `disabled` | no | `true` keeps the entry but turns the server off. Every listed server is on otherwise. |
+| `timeoutSeconds` | no | How long one tool call may take before the server is stopped. Default `30`, maximum `300`. |
 
----
+Only local servers that RimAgent starts with `command` are supported. Remote servers (`"type": "http"` or `"sse"` with a `url`) are skipped.
 
-## Lifecycle & Operational Notes
+## What to Expect
 
-- **Warm-Up & Lazy Reconnect:** When the MCP tool permission is enabled, configured servers are warmed up in the background once the session initializes; otherwise (or after an idle teardown) servers are spawned on demand upon their first invocation. `servers.json` is parsed once per RimWorld game session; restart RimWorld or reload your save after modifying this file.
-- **Timeout Protection:** If a server process hangs or fails to respond within `timeoutSeconds`, RimAgent automatically terminates the unresponsive process and reports a structured error, preventing the game from freezing.
-- **Idle Teardown:** A server idle for longer than 10 minutes is automatically closed on its next cycle or whenever the game is saved, releasing system resources.
-
----
-
-## Security Warning
-
-> [!CAUTION]
-> MCP servers run locally under your operating system user account privileges. They can execute arbitrary code, access local files, and communicate with external networks. **Only connect and execute MCP servers that you completely trust.**
+- Calling an MCP tool counts as an action that changes things, so it follows your current mode: in **Confirm** mode you are asked first.
+- A server that stops responding within `timeoutSeconds` is shut down and the agent is told the call failed; the game does not freeze.
+- Servers start in the background when a save loads, close after 10 minutes without use, and start again on the next call.

@@ -97,12 +97,12 @@ public sealed partial class ColonyAgentSession
     /// <param name="mcp">MCP 管理器；null 則用停用的預設管理器。</param>
     /// <param name="classifierClient">自動模式分類器用的 client；null 則與 innerClient 共用（測試可另給假 client）。</param>
     /// <param name="classifierModel">自動模式分類器指定使用的模型識別碼 provider；null 則沿用框架預設。</param>
-    /// <param name="classifierPrompt">分類器的系統提示詞（AgentPack/Prompts/RiskClassifier.md）；null 則分類器 fail-closed。</param>
+    /// <param name="classifierPrompt">分類器的系統提示詞（Prompts/RiskClassifier.md）；null 則分類器 fail-closed。</param>
     /// <param name="contextWindowLookup">依模型識別碼查詢上下文視窗上限的委派；null 則使用預設值。</param>
     /// <param name="memory">記憶儲存庫；null 則建立新的預設實例。</param>
-    /// <param name="subagentsProvider">AgentPack/Agents 載入的子代理；null 或空清單則不提供委派工具。</param>
+    /// <param name="subagentsProvider">AgentPack/SubAgents 載入的子代理；null 或空清單則不提供委派工具。</param>
     /// <param name="routing">分類器、/compact 摘要與子代理的模型槽；null 則全部沿用框架備援鏈與 Auto 思考強度。</param>
-    /// <param name="decisionRiskCriteria">自動模式決策模型的判準檔內容（AgentPack/Prompts/DecisionRisk.md）；null 則不啟用決策模型。</param>
+    /// <param name="decisionRiskCriteria">自動模式決策模型的判準檔內容（Prompts/DecisionRisk.md）；null 則不啟用決策模型。</param>
     /// <param name="decisionService">測試用決策模型服務；null 則透過 DecisionServiceFactory 建立。</param>
     /// <param name="router">測試用決策模型分流器；null 則透過 DecisionServiceFactory 建立。</param>
     /// <summary>以選項物件建立殖民地 Agent 會話（主建構子），減少呼叫端位置參數耦合。</summary>
