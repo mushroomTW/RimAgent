@@ -84,14 +84,32 @@ internal sealed partial class RimWorldGameWorld
         int fireCount = 0;
         var accumulator = new ColonistSignalsAccumulator();
         List<(string Label, bool Critical)> alerts = [.. ActiveAlerts().Select(a => (a.Label, a.Priority == AlertPriority.Critical))];
+        var mapIncidents = new List<string>();
 
         if (maps != null)
         {
+            bool multiMap = maps.Count > 1;
             for (int m = 0; m < maps.Count; m++)
             {
+                int prevHostiles = hostileCount, prevFires = fireCount, prevEmergencies = accumulator.DownedOrBleeding;
                 AccumulateMapSignals(maps[m], ref hostileCount, ref foodNutrition, ref fireCount, ref accumulator);
+                if (multiMap && maps[m] is { } map)
+                {
+                    int dh = hostileCount - prevHostiles, df = fireCount - prevFires, de = accumulator.DownedOrBleeding - prevEmergencies;
+                    if (dh > 0 || df > 0 || de > 0)
+                    {
+                        string label = map.Parent?.LabelCap ?? ("Map " + map.uniqueID.ToString(CultureInfo.InvariantCulture));
+                        var issues = new List<string>();
+                        if (dh > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{dh} hostiles"));
+                        if (df > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{df} fires"));
+                        if (de > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{de} medical emergencies"));
+                        mapIncidents.Add(string.Create(CultureInfo.InvariantCulture, $"[{map.uniqueID}] {label}: {string.Join(", ", issues)}"));
+                    }
+                }
             }
         }
+
+        CollectCaravanSignals(alerts, ref accumulator);
 
         return new Agent.AutonomousSignals
         {
@@ -103,8 +121,66 @@ internal sealed partial class RimWorldGameWorld
             FireCount = fireCount,
             AlertCount = alerts.Count(a => !a.Critical),
             CriticalAlertCount = alerts.Count(a => a.Critical),
-            Alerts = string.Join("; ", alerts.Select(a => (a.Critical ? "[Critical] " : string.Empty) + a.Label))
+            Alerts = string.Join("; ", alerts.Select(a => (a.Critical ? "[Critical] " : string.Empty) + a.Label)),
+            MapIncidents = string.Join("; ", mapIncidents)
         };
+    }
+
+    private static void CollectCaravanSignals(List<(string Label, bool Critical)> alerts, ref ColonistSignalsAccumulator accumulator)
+    {
+        WorldObjectsHolder? holder = Find.WorldObjects;
+        List<Caravan>? caravans = holder?.Caravans;
+        if (holder == null || caravans == null) return;
+        for (int i = 0; i < caravans.Count; i++)
+        {
+            Caravan c = caravans[i];
+            if (c == null || !c.IsPlayerControlled) continue;
+            try
+            {
+                if (c.AllOwnersDowned)
+                {
+                    alerts.Add(($"Caravan {c.LabelCap} all owners downed", true));
+                }
+                float foodDays = c.DaysWorthOfFood.days;
+                if (foodDays < 1.5f)
+                {
+                    alerts.Add((string.Create(CultureInfo.InvariantCulture, $"Caravan {c.LabelCap} low food ({foodDays:F1} days)"), true));
+                }
+                if (!c.pather.MovingNow && !c.NightResting && holder.ObjectsAt(c.Tile).Any(o => o != c))
+                {
+                    alerts.Add(($"Caravan {c.LabelCap} arrived and waiting at destination", false));
+                }
+                CollectCaravanPawnSignals(c, alerts, ref accumulator);
+            }
+            catch (Exception ex)
+            {
+                WarnModError(pawn: null, "caravan signals", ex);
+            }
+        }
+    }
+
+    private static void CollectCaravanPawnSignals(Caravan caravan, List<(string Label, bool Critical)> alerts, ref ColonistSignalsAccumulator accumulator)
+    {
+        List<Pawn>? pawns = caravan.PawnsListForReading;
+        if (pawns == null) return;
+        int sickOrBleeding = 0;
+        int mentalBreak = 0;
+        for (int p = 0; p < pawns.Count; p++)
+        {
+            Pawn pawn = pawns[p];
+            if (pawn == null || !pawn.IsFreeColonist) continue;
+            accumulator.AccumulateColonist(pawn);
+            if (IsMedicalEmergency(pawn) || pawn.health?.hediffSet?.AnyHediffMakesSickThought == true) sickOrBleeding++;
+            if (pawn.InMentalState) mentalBreak++;
+        }
+        if (sickOrBleeding > 0)
+        {
+            alerts.Add((string.Create(CultureInfo.InvariantCulture, $"Caravan {caravan.LabelCap} has {sickOrBleeding} sick/injured colonist(s)"), true));
+        }
+        if (mentalBreak > 0)
+        {
+            alerts.Add((string.Create(CultureInfo.InvariantCulture, $"Caravan {caravan.LabelCap} has {mentalBreak} colonist(s) in mental break"), true));
+        }
     }
 
     private static void AccumulateMapSignals(Map? map, ref int hostileCount, ref float foodNutrition, ref int fireCount, ref ColonistSignalsAccumulator accumulator)

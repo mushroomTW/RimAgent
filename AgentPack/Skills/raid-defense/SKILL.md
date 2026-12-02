@@ -21,7 +21,7 @@ Done when you can state: N hostiles of type T coming from D, against M fighters.
 | --- | --- |
 | Clearly stronger (about 1.5x fighters, better weapons) | Hold a line just outside the base |
 | Even or weaker | Hold inside: fight from doorways and behind walls, let them come |
-| Manhunting animals | Shelter: everyone indoors with order_move until the madness wears off; fight only at a breached door |
+| Manhunting animals | Shelter: restrict everyone to an indoor allowed area (`add_zone` kind=`allowed_area` + `set_allowed_area`) until the madness wears off; fight only at a breached door |
 | Siege or sappers still camped | Dig in; shell the camp with a manned mortar (use_gizmo with a target cell) if the colony has one; otherwise offer the player the choice: wait, strike with the best fighters, or reinforce |
 | Mechanoids | Behind cover at long range, focus fire one target at a time |
 
@@ -29,7 +29,7 @@ Done when you can state: N hostiles of type T coming from D, against M fighters.
 - Ranged fighters behind cover (walls, sandbags, rock) with a clear line on the approach; melee fighters beside the door or corner the enemy must pass.
 - One group, one line.
 - Focus fire: order_attack the nearest dangerous ranged enemy, then the next.
-- Non-fighters (incapable of violence, very low combat skill) wait indoors; keep one doctor out of the line.
+- Non-fighters (incapable of violence, very low combat skill) wait indoors via `set_allowed_area` (not held drafted for hours); keep one doctor out of the line.
 - Rotate out: order_move a bleeding fighter behind the line while they can still walk.
 - Hold the ground you defend; raiders who flee are already beaten.
 - Long fights: once the line is set, hand the fighters to combat_autopilot with the area you defend and the stance as intent. It shifts them between cover cells, falls back the hurt and charges with melee fighters every few game seconds, so check on the fight with list_threats instead of ordering every move. Any manual order takes that colonist back.

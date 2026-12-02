@@ -151,14 +151,14 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
         return CommandResult.Ok($"Time speed set to {speed}.");
     }
 
-    public string? GetNotReadyReason()
+    public string? GetNotReadyReason(bool requiresMap = true)
     {
         // 讀檔期間 ProgramState 會先變成 MapInitializing，這一條已經擋住；不看長事件，
         // 自動存檔排入的那一幀與背景生成新地圖期間當前地圖都還能碰，擋了只會誤殺指令。
         if (Current.Game == null || Current.ProgramState != ProgramState.Playing) return "no game is being played";
         // 讀檔後舊對話可能還有模型呼叫在路上：它的工具不能動到換上來的新遊戲。
         if (_boundGame != null && !ReferenceEquals(Current.Game, _boundGame)) return "the game was reloaded; this conversation belonged to the previous game";
-        if (Find.CurrentMap == null) return "there is no current map";
+        if (requiresMap && Find.CurrentMap == null) return "there is no current map";
         return null;
     }
 
@@ -167,11 +167,11 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
     public async System.Threading.Tasks.Task<CommandResult> WaitTicksAsync(int ticks, System.Threading.CancellationToken cancellationToken)
     {
         Verse.Game game = Current.Game;
-        Map map = Find.CurrentMap;
+        Map? map = Find.CurrentMap;
         int target = Find.TickManager.TicksGame + Math.Max(0, ticks);
         while (true)
         {
-            string? notReady = GetNotReadyReason();
+            string? notReady = GetNotReadyReason(requiresMap: map != null);
             // 等待期間讀了別的檔：tick 已換一條時間軸，目標不再有意義。
             if (notReady != null || Current.Game != game) return CommandResult.Fail(notReady ?? "a different game was loaded");
             // 工具都作用在當前地圖：玩家切到別張地圖後，等待中的檢查與之後的指令都會換成那張圖，先回來讓模型知道。
@@ -284,7 +284,9 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
             MentalStateLabel = pawn.MentalStateDef?.label ?? string.Empty,
             CurrentActivity = SafeReport(pawn),
             Drafted = pawn.Drafted,
+            Area = pawn.playerSettings?.AreaRestrictionInPawnCurrentMap?.Label ?? string.Empty,
             MedicalCare = pawn.playerSettings != null ? pawn.playerSettings.medCare.ToString() : string.Empty,
+            SelfTend = pawn.playerSettings?.selfTend == true,
             // 以下各段會跑到其他模組的程式（武器、需求、想法、技能、工作類型），各自隔離：
             // 一段丟例外只讓那段變空，殖民者仍列得出來、叫得動。
             Equipment = ReadOrDefault(pawn, unreadable, "equipment", () => pawn.equipment?.Primary?.LabelCap ?? string.Empty, string.Empty),

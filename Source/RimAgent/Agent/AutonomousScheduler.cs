@@ -42,6 +42,10 @@ public struct AutonomousSignals
     public int CriticalAlertCount { get; set; }
     /// <summary>目前的警報標題，給模型看；「[Critical] 標題; 標題」。</summary>
     public string Alerts { get; set; }
+    /// <summary>多地圖並存時的事故地圖定位摘要（例如「Hostiles on Map [2] Ancient Complex」）。</summary>
+    public string MapIncidents { get; set; }
+    /// <summary>戰鬥自動駕駛接管中時，略過一般襲擊重試（新一波增援仍立刻觸發）。</summary>
+    public bool AutopilotActive { get; set; }
 }
 
 /// <summary>排程器設定（單位皆為 tick；2500 tick＝1 遊戲小時，60000 tick＝1 天）。</summary>
@@ -76,6 +80,9 @@ public sealed class AutonomousScheduler : IExposable
 
     public const int MaxAttempts = 3;
 
+    /// <summary>進行中襲擊若新增至少這麼多活躍敵人，視為新一波增援並重置重試次數。</summary>
+    public const int RaidWaveSurgeThreshold = 2;
+
     public const int RetryBaseTicks = 2500;
 
     /// <summary>缺糧危急線：人均可食營養低於此值（殖民者一天約吃 1.6）。</summary>
@@ -91,6 +98,8 @@ public sealed class AutonomousScheduler : IExposable
     private int _runs;
     private long _lastRunTick = -CooldownTicks;
     private bool _prevRaid;
+    private int _lastRaidHostiles;
+    private bool _prevAutopilotActive;
     private readonly Watcher[] _watch = new Watcher[WatcherCount];
     private readonly List<Condition> _conditions = new(WatcherCount);
     private readonly List<AutonomousTrigger> _giveUps = [];
@@ -153,6 +162,7 @@ public sealed class AutonomousScheduler : IExposable
             // 關掉時不追蹤襲擊狀態：_prevRaid 若跟著更新，重新開啟就看不到上升邊，
             // 明明還在打卻再也不會觸發。清成 false 代表「開啟的那一刻就是新事件」。
             _prevRaid = false;
+            _lastRaidHostiles = 0;
             _watch[(int)AutonomousTrigger.Raid] = default(Watcher);
             _watch[(int)AutonomousTrigger.RaidEnded] = default(Watcher);
             return false;
@@ -164,11 +174,38 @@ public sealed class AutonomousScheduler : IExposable
         if (raid != _prevRaid)
         {
             _prevRaid = raid;
+            _lastRaidHostiles = raid ? signals.HostileCount : 0;
             // 襲擊走 _prevRaid 的轉態判定，不吃迴圈的層級比較；這裡只把在場狀態記進去，
             // 讓存檔後重試退避的計算維持一致。
             _watch[(int)AutonomousTrigger.Raid].Level = raid ? 1 : 0;
             trigger = Armed(raid ? AutonomousTrigger.Raid : AutonomousTrigger.RaidEnded, tick);
             return true;
+        }
+
+        if (raid)
+        {
+            bool autopilotEnded = _prevAutopilotActive && !signals.AutopilotActive;
+            _prevAutopilotActive = signals.AutopilotActive;
+            // 連續波次（如飛船 14 天反應爐）或自動駕駛結束但仍有殘敵：重置重試次數並立刻叫醒主模型。
+            if (signals.HostileCount >= _lastRaidHostiles + RaidWaveSurgeThreshold || autopilotEnded)
+            {
+                _lastRaidHostiles = signals.HostileCount;
+                trigger = Armed(AutonomousTrigger.Raid, tick);
+                return true;
+            }
+            if (signals.HostileCount < _lastRaidHostiles)
+            {
+                _lastRaidHostiles = signals.HostileCount;
+            }
+            // 自動駕駛接管中且無人倒地失血時略過一般重試；有傷員時放行讓主模型接手。
+            if (signals.AutopilotActive && signals.DownedOrBleedingCount == 0)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            _prevAutopilotActive = false;
         }
 
         AutonomousTrigger retry = Retry(raid ? AutonomousTrigger.Raid : AutonomousTrigger.RaidEnded, tick);
@@ -335,6 +372,8 @@ public sealed class AutonomousScheduler : IExposable
         _runs = 0;
         _lastRunTick = -CooldownTicks;
         _prevRaid = false;
+        _lastRaidHostiles = 0;
+        _prevAutopilotActive = false;
         for (int i = 0; i < _watch.Length; i++) _watch[i] = default(Watcher);
         _giveUps.Clear();
     }
@@ -349,6 +388,8 @@ public sealed class AutonomousScheduler : IExposable
         other._runs = Math.Max(0, _runs);
         other._lastRunTick = _lastRunTick;
         other._prevRaid = _prevRaid;
+        other._lastRaidHostiles = _lastRaidHostiles;
+        other._prevAutopilotActive = false;
         other._giveUps.Clear();
         for (int i = 0; i < _watch.Length; i++) other._watch[i] = _watch[i];
     }
@@ -361,6 +402,7 @@ public sealed class AutonomousScheduler : IExposable
         Scribe_Values.Look(ref _runs, "runs");
         Scribe_Values.Look(ref _lastRunTick, "lastRunTick");
         Scribe_Values.Look(ref _prevRaid, "prevRaid");
+        Scribe_Values.Look(ref _lastRaidHostiles, "lastRaidHostiles");
     }
 
     /// <summary>把重試表攤平成可存檔的清單（<c>readonly</c> 陣列沒法直接過 Scribe）；沒用過的條件不輸出。</summary>

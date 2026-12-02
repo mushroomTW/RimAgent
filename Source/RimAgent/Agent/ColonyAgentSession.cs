@@ -206,7 +206,7 @@ public sealed partial class ColonyAgentSession
     private LoggingAIFunction WrapBackgroundTool(AIFunction function)
     {
         return new LoggingAIFunction(function, Transcript, _world, ToolCategory.Agents, ToolRisk.Query, ConfirmGate, classifier: null,
-            _registry.Outputs, _interjections, consumesBudget: false, activity: Activity);
+            _registry.Outputs, _interjections, consumesBudget: false, activity: Activity, requiresMap: false);
     }
 
 #pragma warning disable MAAI001 // 同欄位宣告：LoopAgent 與背景代理評估中。
@@ -305,7 +305,7 @@ public sealed partial class ColonyAgentSession
         return new LoggingAIFunction(
             AIFunctionFactory.Create(tools.LoadToolpack, ToolPackTools.ToolName),
             Transcript, world, ToolCategory.Observe, ToolRisk.Query, ConfirmGate, classifier: null, _registry.Outputs, _interjections,
-            consumesBudget: false, activity: Activity);
+            consumesBudget: false, activity: Activity, requiresMap: false);
     }
 
     /// <summary>腳本工具：每步呼叫登錄表裡的原工具（含未公告的工具包），照常受權限、模式、閘門與紀錄管控。</summary>

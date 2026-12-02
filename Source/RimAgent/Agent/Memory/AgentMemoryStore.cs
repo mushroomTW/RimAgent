@@ -77,6 +77,13 @@ public class AgentMemoryStore : AgentFileStore
         lock (_gate) return [.. _files.Select(f => new AgentMemoryEntry { name = f.Key, content = f.Value })];
     }
 
+    public string? TryRead(string fileName)
+    {
+        string key = NormalizeName(fileName);
+        if (key.Length == 0) return null;
+        lock (_gate) return _files.TryGetValue(key, out string? content) ? content : null;
+    }
+
     public virtual string Index
     {
         get

@@ -211,7 +211,9 @@ internal sealed partial class FakeGameWorld
     /// <summary>非 null 時所有工具都會被擋下（模擬讀檔中／回到主選單）。</summary>
     public string NotReadyReason { get; set; }
 
-    public string GetNotReadyReason() => NotReadyReason;
+    public bool NoCurrentMap { get; set; }
+
+    public string GetNotReadyReason(bool requiresMap = true) => NotReadyReason ?? (requiresMap && NoCurrentMap ? "there is no current map" : null);
 
     /// <summary>假世界的遊戲時間；WaitTicksAsync 立即推進它。</summary>
     public int TicksGame { get; set; }

@@ -63,6 +63,7 @@ public sealed class ObserveTools
             if (c.InMentalState) sb.Append(", MENTAL STATE: ").Append(c.MentalStateLabel);
             sb.Append(", doing: ").Append(string.IsNullOrEmpty(c.CurrentActivity) ? "nothing" : c.CurrentActivity)
               .Append(", drafted: ").Append(c.Drafted ? "yes" : "no");
+            if (!string.IsNullOrEmpty(c.Area)) sb.Append(", area: ").Append(c.Area);
             if (!string.IsNullOrEmpty(c.Equipment)) sb.Append(", equipped: ").Append(c.Equipment);
             sb.Append(ToolText.Unreadable(c)).AppendLine();
             sb.Append("  skills: ").AppendJoin(", ", c.Skills.Select(ToolText.Skill)).AppendLine();
@@ -108,7 +109,7 @@ public sealed class ObserveTools
         return sb.ToString().Trim();
     }
 
-    [AgentTool("list_recent_letters", ToolCategory.Observe, ToolRisk.Query)]
+    [AgentTool("list_recent_letters", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
     [Description("Lists the most recent in-game event letters. Explains what happened before the colony's state changed.")]
     public string ListRecentLetters()
     {
@@ -206,7 +207,7 @@ public sealed class ObserveTools
             "Pick an unfinished project from get_research_status.");
     }
 
-    [AgentTool("get_maps", ToolCategory.Observe, ToolRisk.Query)]
+    [AgentTool("get_maps", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
     [Description("Lists every map in the save: id, name, tile, colonist count and which one is current. All other tools work on the current map; switch with set_current_map.")]
     public string GetMaps()
     {
@@ -225,7 +226,7 @@ public sealed class ObserveTools
         return sb.ToString().Trim();
     }
 
-    [AgentTool("set_current_map", ToolCategory.Observe, ToolRisk.Safe)]
+    [AgentTool("set_current_map", ToolCategory.Observe, ToolRisk.Safe, RequiresMap = false)]
     [Description("Makes another map the current one for later tool calls, like the player switching maps. Pawns and items stay where they are.")]
     public string SetCurrentMap(
         [Description("Map id from get_maps, or part of its name.")] string map)

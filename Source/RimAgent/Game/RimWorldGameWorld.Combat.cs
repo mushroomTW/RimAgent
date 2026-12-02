@@ -62,6 +62,7 @@ internal sealed partial class RimWorldGameWorld
             Drafted = pawn.Drafted,
             Health = pawn.health.summaryHealth.SummaryHealthPercent,
             Bleeding = pawn.health.hediffSet.BleedRateTotal > 0.01f,
+            CriticallyWounded = HealthUtility.TicksUntilDeathDueToBloodLoss(pawn) < GenDate.TicksPerHour * 12,
             Melee = !ranged,
             Weapon = pawn.equipment?.Primary?.LabelShortCap ?? "fists",
             Range = range,
@@ -82,11 +83,13 @@ internal sealed partial class RimWorldGameWorld
 
         var anchor = new IntVec3(post.AnchorX, 0, post.AnchorZ);
         float postRadiusSq = post.Radius * post.Radius;
-        List<CombatOption> scored = GenRadial.RadialCellsAround(pawn.Position, CombatSearchRadius, useCenter: false)
+        List<CombatOption> allCandidates = GenRadial.RadialCellsAround(pawn.Position, CombatSearchRadius, useCenter: false)
             .Where(c => c.InBounds(map) && c.Standable(map) && !taken.Contains(c)
                 && c.DistanceToSquared(anchor) <= postRadiusSq
                 && (c.GetFirstPawn(map) is not { } other || other == pawn))
             .Select(c => EvaluateCell(c, pawn.Position, nearby, range, map))
+            .ToList();
+        List<CombatOption> scored = allCandidates
             .OrderByDescending(o => CandidateScore(o, ranged))
             .Take(CombatReachChecks)
             .Where(o => pawn.CanReach(new IntVec3(o.X, 0, o.Z), PathEndMode.OnCell, Danger.Deadly))
@@ -105,6 +108,15 @@ internal sealed partial class RimWorldGameWorld
             .Where(o => o.NearestEnemy > hold.NearestEnemy + 2f && !options.Contains(o))
             .OrderByDescending(o => o.Cover).ThenByDescending(o => o.NearestEnemy)
             .FirstOrDefault();
+        // 遠程射手被敵人貼臉時，即使沒有高掩體格也要提供拉開距離的後撤選項。
+        if (fallBack == null && ranged && hold.NearestEnemy <= 3f)
+        {
+            fallBack = allCandidates
+                .Where(o => o.NearestEnemy > hold.NearestEnemy + 1.5f && !options.Contains(o))
+                .OrderByDescending(o => o.NearestEnemy).ThenByDescending(o => o.Cover)
+                .Take(4)
+                .FirstOrDefault(o => pawn.CanReach(new IntVec3(o.X, 0, o.Z), PathEndMode.OnCell, Danger.Deadly));
+        }
         if (fallBack != null)
         {
             fallBack.Key = "fall_back";

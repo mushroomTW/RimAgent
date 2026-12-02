@@ -155,7 +155,7 @@ public class AgentPackTests
     public void EmbeddedPromptsAreComplete()
     {
         string root = FindAgentPack();
-        foreach (string file in new[] { "Briefing.md", "Conduct.md", "RiskClassifier.md", "DecisionRisk.md",
+        foreach (string file in new[] { "Briefing.md", "AutonomousBriefing.md", "Conduct.md", "RiskClassifier.md", "DecisionRisk.md",
                      "DecisionGoal.md", "DecisionTriage.md", AgentPackLoader.AutonomousFileName })
         {
             Assert.That(AgentPackLoader.ReadPrompt(file), Is.Not.Empty, file + " 未內嵌進組件");
@@ -164,6 +164,7 @@ public class AgentPackTests
         AgentPack pack = AgentPackLoader.Load(root);
 
         Assert.That(pack.Preamble, Does.Contain("You are RimAgent"));
+        Assert.That(pack.AutonomousPreamble, Does.Contain("You are RimAgent").And.Not.Contain("confirmation gate"));
         Assert.That(pack.PlayerNotes, Is.Empty, "AGENTS.md 留給玩家自己設計，出貨必須是空的");
         Assert.That(pack.Conduct, Does.Contain("For player instructions"));
         Assert.That(pack.ClassifierPrompt, Does.Contain("\"risk\""));

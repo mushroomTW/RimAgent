@@ -138,7 +138,9 @@ public sealed class CombatAutopilot
             // 只跟自己下過的移動比：接手前就在走的強制移動不算玩家搶走。
             bool tookOver = c.ForcedX.HasValue && c.ForcedZ.HasValue
                 && _lastMove.TryGetValue(c.PawnId, out (int X, int Z) last) && last != (c.ForcedX.Value, c.ForcedZ.Value);
-            if (c.Downed || !c.Drafted || tookOver)
+            bool safeRetreat = c.CriticallyWounded
+                && c.Options.FirstOrDefault(o => o.Kind == CombatOptionKind.Hold) is { ExposedTo: 0 };
+            if (c.Downed || !c.Drafted || tookOver || safeRetreat)
             {
                 released.Add(c.Name);
                 Release([c.PawnId]);
@@ -264,7 +266,9 @@ public sealed class CombatAutopilot
         string weapon = c.Melee
             ? "melee weapon (" + c.Weapon + ")"
             : string.Create(CultureInfo.InvariantCulture, $"ranged weapon ({c.Weapon}, range {c.Range:0})");
-        string bleeding = c.Bleeding ? ", bleeding" : string.Empty;
+        string bleeding = string.Empty;
+        if (c.CriticallyWounded) bleeding = ", CRITICALLY WOUNDED (bleeding out soon — prioritize fall_back to safety)";
+        else if (c.Bleeding) bleeding = ", bleeding";
         return string.Create(CultureInfo.InvariantCulture, $"Choose the next action for {c.Name}: {c.Health * 100:0}% health{bleeding}, {weapon}. ") +
             "Pick the one that best keeps them alive while hurting the enemy: prefer strong cover with enemies in range, " +
             "fall back when badly hurt or exposed to many enemies, and charge only with a melee weapon when it pays off. " +

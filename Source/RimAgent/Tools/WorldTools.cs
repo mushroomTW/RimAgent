@@ -28,7 +28,7 @@ public sealed partial class WorldTools
         _gate = gate;
     }
 
-    [AgentTool("list_caravans", ToolCategory.Trade, ToolRisk.Query)]
+    [AgentTool("list_caravans", ToolCategory.Trade, ToolRisk.Query, RequiresMap = false)]
     [Description("Lists your caravans on the world map: id, tile, members (kind, health, downed), whether it is travelling, paused, resting or stuck, destination with arrival time, days of food left, mass carried against capacity, and whether it can found a colony or set up camp where it stands. Caravans still forming on the map (members gathering cargo, not left yet) are listed after them with their status. Use the caravan id or name with get_world_tile, send_caravan, set_caravan_movement and settle_caravan.")]
     public string ListCaravans()
     {
@@ -57,7 +57,7 @@ public sealed partial class WorldTools
         return sb.ToString().Trim();
     }
 
-    [AgentTool("list_world_objects", ToolCategory.Trade, ToolRisk.Query)]
+    [AgentTool("list_world_objects", ToolCategory.Trade, ToolRisk.Query, RequiresMap = false)]
     [Description("Lists world map objects of interest nearest first: your settlements and camps, other factions' settlements (faction, hostile or not), sites including quest sites (linked to their quest id), and other objects. Each shows its id, tile, distance in tiles and the game's travel-time estimate from the origin. The origin is the named caravan, or the current map's tile when none is named (travel times then assume a default-speed caravan). Quest sites of a quest are found with kind \"quest\". Inspect one with get_world_tile.")]
     public string ListWorldObjects(
         [Description("Caravan name or id to measure from; empty uses the only caravan if there is exactly one, otherwise the current map's tile.")] string caravan = "",
@@ -95,7 +95,7 @@ public sealed partial class WorldTools
         return sb.ToString().Trim();
     }
 
-    [AgentTool("get_world_tile", ToolCategory.Trade, ToolRisk.Query)]
+    [AgentTool("get_world_tile", ToolCategory.Trade, ToolRisk.Query, RequiresMap = false)]
     [Description("Inspects one world tile: biome, hilliness, temperature, rainfall, elevation, whether a colony can be founded there and why not, the world objects on it, and the route and travel time from the origin. Name a caravan and it also lists the orders that caravan can be given for this tile, numbered for send_caravan (travel there, enter, visit, trade, attack...). Give a tile id or a world object id; with neither, the caravan's own tile (or the current map's tile) is inspected.")]
     public string GetWorldTile(
         [Description("Tile id; -1 to use worldObjectId or the origin's own tile.")] int tile = -1,
@@ -222,7 +222,7 @@ public sealed partial class WorldTools
         return text + "." + GizmoTools.OpenDialogs(_world);
     }
 
-    [AgentTool("set_caravan_movement", ToolCategory.Trade, ToolRisk.Safe)]
+    [AgentTool("set_caravan_movement", ToolCategory.Trade, ToolRisk.Safe, RequiresMap = false)]
     [Description("Pauses, resumes or stops a travelling caravan, like the pause button of its world map gizmo. pause keeps the destination and the arrival action, resume carries on, stop clears the destination (send_caravan again to go somewhere). The caravan stays where it stands.")]
     public string SetCaravanMovement(
         [Description("Caravan name or id; may be empty when there is exactly one caravan.")] string caravan,
@@ -243,7 +243,7 @@ public sealed partial class WorldTools
         return result.Message;
     }
 
-    [AgentTool("settle_caravan", ToolCategory.Trade, ToolRisk.Confirm)]
+    [AgentTool("settle_caravan", ToolCategory.Trade, ToolRisk.Confirm, RequiresMap = false)]
     [Description("Makes a caravan found a new colony on the tile it stands on (action \"settle\"), or set up a camp there (action \"camp\", a small map for resting or fighting). The whole caravan enters the new map. Check list_caravans or get_world_tile first: the game refuses on unsuitable tiles, next to another settlement, or past the colony limit, and the reason is shown. Settling near other factions costs goodwill and the game asks to confirm first (choose_option). The map is generated in the background and then shows up in get_maps; switch to it with set_current_map.")]
     public string SettleCaravan(
         [Description("Caravan name or id; may be empty when there is exactly one caravan.")] string caravan,

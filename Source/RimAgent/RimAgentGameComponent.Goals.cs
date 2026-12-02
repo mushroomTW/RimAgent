@@ -32,6 +32,7 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalLastProgress = null;
             _goalPauseReason = GoalPauseReason.None;
             _goalNextRunAt = DateTime.MinValue;
+            _goalNextRunTick = 0;
         }
         return true;
     }
@@ -57,6 +58,7 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalLastProgress = null;
             _goalPauseReason = GoalPauseReason.None;
             _goalNextRunAt = DateTime.MinValue;
+            _goalNextRunTick = 0;
         }
     }
 
@@ -80,6 +82,7 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalAuditNote = null;
             _goalLastProgress = null;
             _goalNextRunAt = DateTime.MinValue;
+            _goalNextRunTick = 0;
             if (_goalPauseReason != GoalPauseReason.User)
             {
                 _goalPaused = false;
@@ -104,6 +107,7 @@ public partial class RimAgentGameComponent : IGoalStore
         _goalLastProgress = null;
         _lastCompletedGoal = null;
         _goalNextRunAt = DateTime.MinValue;
+        _goalNextRunTick = 0;
     }
 
     public void PauseGoal()
@@ -126,12 +130,18 @@ public partial class RimAgentGameComponent : IGoalStore
         _goalAuditNote = null;
         _goalTurns = 0;
         _goalNextRunAt = DateTime.MinValue;
+        _goalNextRunTick = 0;
     }
 
     private void TryStartGoal()
     {
-        if (_goals.Count == 0 || _goalPaused || IsGoalRunning || _runner.IsRunning || Find.CurrentMap == null
-            || DateTime.UtcNow < _goalNextRunAt)
+        if (_goals.Count == 0 || _goalPaused || IsGoalRunning || _runner.IsRunning || !HasActivePlayContext()
+            || DateTime.UtcNow < _goalNextRunAt || (CurrentTick() ?? 0) < _goalNextRunTick)
+        {
+            return;
+        }
+        // 主動照顧開啟時，緊急危難（襲擊、起火、急診）優先於長期目標，避免目標迴圈佔住 session。
+        if (RimAgentMod.Settings?.autonomousCare == true && HasUrgentColonyEmergency())
         {
             return;
         }
@@ -253,7 +263,24 @@ public partial class RimAgentGameComponent : IGoalStore
         Interlocked.Decrement(ref _activeGoalRuns);
         if (generation == Volatile.Read(ref _goalGeneration))
         {
-            _goalNextRunAt = DateTime.UtcNow.AddSeconds(1);
+            // 每輪之間留出 1 遊戲小時讓遊戲時間前進、AutoTimeSpeed 加速與緊急事件介入；暫停時不空轉。
+            _goalNextRunTick = (CurrentTick() ?? 0) + GoalCooldownTicks;
+        }
+    }
+
+    private static bool HasUrgentColonyEmergency()
+    {
+        try
+        {
+            AutonomousSignals signals = GatherSignals();
+            return signals.HostileCount > 0
+                || signals.FireCount > 0
+                || signals.DownedOrBleedingCount > 0
+                || signals.CriticalAlertCount > 0;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

@@ -12,9 +12,9 @@
 
 **以自然語言管理你的 RimWorld 殖民地。**
 
-專為 RimWorld 1.7 設計的遊戲內 AI 助手。透過 83 項工具，以自然語言查詢殖民地、下達命令，並自行選擇操作前的把關方式。
+專為 RimWorld 1.7 設計的遊戲內 AI 助手。透過 84 項工具，以自然語言查詢殖民地、下達命令，並自行選擇操作前的把關方式。
 
-**RimWorld 1.7** &nbsp;·&nbsp; **83 項工具** &nbsp;·&nbsp; **主動照顧** &nbsp;·&nbsp; **支援 MCP 擴充**
+**RimWorld 1.7** &nbsp;·&nbsp; **84 項工具** &nbsp;·&nbsp; **主動照顧** &nbsp;·&nbsp; **支援 MCP 擴充**
 
 [![RimWorld 1.7](https://img.shields.io/badge/RimWorld-1.7-10b981.svg?style=flat)](#先決條件)
 [![RimLLM Framework](https://img.shields.io/badge/RimLLM_Framework-%E2%89%A5_2026.11.24.2-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)

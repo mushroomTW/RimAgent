@@ -127,9 +127,10 @@ internal sealed partial class FakeGameWorld : IGameWorld
         new DefInfo("Rescue", "rescue"), new DefInfo("Haul", "haul")
     ];
 
-    public IReadOnlyList<DefInfo> AnimalAreas { get; set; } =
+    public IReadOnlyList<AllowedAreaInfo> AllowedAreas { get; set; } =
     [
-        new DefInfo("Barn", "Barn"), new DefInfo("Pasture", "Pasture")
+        new AllowedAreaInfo { Label = "Barn", CellCount = 16, Extents = new CellRectSpec(10, 10, 13, 13) },
+        new AllowedAreaInfo { Label = "Pasture", CellCount = 25, Extents = new CellRectSpec(20, 20, 24, 24) }
     ];
 
     /// <summary>已標記馴養的動物 id（正式端讀 designation）。</summary>

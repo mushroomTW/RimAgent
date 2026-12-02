@@ -21,34 +21,54 @@ public sealed class ZoneTools
     }
 
     [AgentTool("list_zones", ToolCategory.Zone, ToolRisk.Query)]
-    [Description("Lists stockpile and growing zones with id, label and cell count. Check it before delete_zone or set_zone_filter.")]
+    [Description("Lists stockpile zones, growing zones and assignable allowed areas. Check it before delete_zone, set_zone_filter or set_allowed_area.")]
     public string ListZones()
     {
         List<ZoneInfo> zones = [.. _world.GetZones()];
-        if (zones.Count == 0) return "There are no zones on the map.";
+        IReadOnlyList<AllowedAreaInfo> areas = _world.AllowedAreas;
+        if (zones.Count == 0 && areas.Count == 0) return "There are no zones on the map.";
 
         var sb = new StringBuilder();
-        sb.Append(zones.Count == 1 ? "1 zone:" : zones.Count.ToString(CultureInfo.InvariantCulture) + " zones:").AppendLine();
-        foreach (ZoneInfo z in zones)
+        if (zones.Count == 0)
         {
-            sb.Append('[').Append(z.Id).Append("] ").Append(z.Label);
-            sb.Append(" (").Append(z.Kind).Append(", ").Append(z.CellCount).Append(z.CellCount == 1 ? " cell)" : " cells)").AppendLine();
+            sb.AppendLine("There are no stockpile or growing zones on the map.");
+        }
+        else
+        {
+            sb.Append(zones.Count == 1 ? "1 zone:" : zones.Count.ToString(CultureInfo.InvariantCulture) + " zones:").AppendLine();
+            foreach (ZoneInfo z in zones)
+            {
+                sb.Append('[').Append(z.Id).Append("] ").Append(z.Label);
+                sb.Append(" (").Append(z.Kind).Append(", ").Append(z.CellCount).Append(z.CellCount == 1 ? " cell)" : " cells)").AppendLine();
+            }
+        }
+        if (areas.Count > 0)
+        {
+            sb.Append("Allowed areas: ").AppendJoin(", ", areas.Select(FormatAllowedArea)).Append('.');
         }
         return sb.ToString().Trim();
     }
 
+    private static string FormatAllowedArea(AllowedAreaInfo area)
+    {
+        if (area.CellCount <= 0) return $"{area.Label} (0 cells)";
+        string unit = area.CellCount == 1 ? "cell" : "cells";
+        return string.Create(CultureInfo.InvariantCulture, $"{area.Label} ({area.CellCount} {unit}, {area.Extents})");
+    }
+
     [AgentTool("add_zone", ToolCategory.Zone, ToolRisk.Safe)]
-    [Description("Creates a stockpile or growing zone over a rectangle. Like dragging in the game, cells that cannot hold the zone (other zones, rock, buildings, fog, infertile ground for growing) are skipped and reported; separated groups of valid cells become separate zones.")]
+    [Description("Creates a stockpile or growing zone, or creates/expands an allowed_area over a rectangle. Like dragging in the game, cells that cannot hold a stockpile/growing zone are skipped and reported; for allowed_area, pass name (existing name expands it).")]
     public string AddZone(
-        [Description("Zone kind: \"stockpile\" or \"growing\".")] string kind,
+        [Description("Zone kind: \"stockpile\", \"growing\" or \"allowed_area\".")] string kind,
         [Description("Rectangle corner x.")] int x1,
         [Description("Rectangle corner z.")] int z1,
         [Description("Opposite corner x.")] int x2,
         [Description("Opposite corner z.")] int z2,
-        [Description("Plant to grow: name or defName, e.g. \"rice\" or \"Plant_Rice\"; growing zones only. Empty keeps the game's default.")] string plant = "")
+        [Description("Plant to grow (growing zones only), e.g. \"rice\" or \"Plant_Rice\".")] string plant = "",
+        [Description("Allowed area name (allowed_area only), e.g. \"SafeIndoors\"; expands if it already exists.")] string name = "")
     {
         string? canonical = CanonicalKind(kind);
-        if (canonical == null) return ToolText.Error($"unknown zone kind \"{kind}\". Use stockpile or growing.");
+        if (canonical == null) return ToolText.Error($"unknown zone kind \"{kind}\". Use stockpile, growing or allowed_area.");
         if (!string.IsNullOrWhiteSpace(plant) && canonical != "Growing")
         {
             return ToolText.Error("only growing zones take a plant.");
@@ -56,6 +76,16 @@ public sealed class ZoneTools
 
         Result<CellRectSpec> rect = TargetResolver.ResolveRect(x1, z1, x2, z2, _world.GetMapBounds());
         if (!rect.Success) return rect.Error;
+
+        if (canonical == "AllowedArea")
+        {
+            string areaLabel = (name ?? string.Empty).Trim();
+            string labelNote = areaLabel.Length > 0 ? $" \"{areaLabel}\"" : string.Empty;
+            string? blockedArea = ToolText.Blocked(_gate, $"would create or expand allowed area{labelNote} over {rect.Value}.");
+            if (blockedArea != null) return blockedArea;
+            CommandResult areaResult = _world.AddAllowedArea(areaLabel, rect.Value);
+            return areaResult.Success ? areaResult.Message : ToolText.Error(areaResult.Message);
+        }
 
         string plantDef = string.Empty;
         if (!string.IsNullOrWhiteSpace(plant))
@@ -75,12 +105,21 @@ public sealed class ZoneTools
     }
 
     [AgentTool("delete_zone", ToolCategory.Zone, ToolRisk.Confirm)]
-    [Description("Deletes a zone by id or label. Items in a deleted stockpile stay on the ground.")]
+    [Description("Deletes a zone or custom allowed area by id or label. Items in a deleted stockpile stay on the ground.")]
     public string DeleteZone(
-        [Description("Zone id in square brackets from list_zones, or its label.")] string zone)
+        [Description("Zone id in square brackets from list_zones, or its label (or custom allowed area name).")] string zone)
     {
         Result<ZoneInfo> target = ResolveZone(zone, _world.GetZones());
-        if (!target.Success) return target.Error;
+        if (!target.Success)
+        {
+            string trimmed = (zone ?? string.Empty).Trim();
+            AllowedAreaInfo? area = _world.AllowedAreas.FirstOrDefault(a => string.Equals(a.Label, trimmed, StringComparison.OrdinalIgnoreCase));
+            if (area == null) return target.Error;
+            string? blockedArea = ToolText.Blocked(_gate, $"would delete allowed area \"{area.Label}\".");
+            if (blockedArea != null) return blockedArea;
+            CommandResult areaResult = _world.DeleteAllowedArea(area.Label);
+            return areaResult.Success ? areaResult.Message : ToolText.Error(areaResult.Message);
+        }
 
         string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would delete zone [{target.Value.Id}] {target.Value.Label} ({target.Value.CellCount} cells)."));
         if (blocked != null) return blocked;
@@ -128,6 +167,8 @@ public sealed class ZoneTools
         string needle = (kind ?? string.Empty).Trim();
         if (string.Equals(needle, "stockpile", StringComparison.OrdinalIgnoreCase)) return "Stockpile";
         if (string.Equals(needle, "growing", StringComparison.OrdinalIgnoreCase)) return "Growing";
+        if (string.Equals(needle, "allowed_area", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(needle, "area", StringComparison.OrdinalIgnoreCase)) return "AllowedArea";
         return null;
     }
 

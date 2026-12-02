@@ -120,8 +120,8 @@ public sealed class AgentToolRegistry
         Register(new McpTools(mcp ?? new Mcp.McpManager(configPath: null), gate), transcript);
         Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
         foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
-            Add(function, ToolCategory.Memory, MemoryTools.RiskOf(function.Name), transcript);
-        if (skills != null) Add(new SkillTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript);
+            Add(function, ToolCategory.Memory, MemoryTools.RiskOf(function.Name), transcript, requiresMap: false);
+        if (skills != null) Add(new SkillTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript, requiresMap: false);
         Register(new ToolOutputTools(Outputs), transcript);
         _outputReader = _tools.Single(t => t.Name == ToolOutputTools.ToolName);
     }
@@ -247,11 +247,11 @@ public sealed class AgentToolRegistry
             // 建造工具在房型開關關掉時另給一段不提 layout 的說明。
             string? description = (target as BuildTools)?.DescriptionOverride(attribute.Name);
             AIFunction function = AIFunctionFactory.Create(method, target, attribute.Name, description, serializerOptions: null);
-            Add(function, attribute.Category, attribute.Risk, transcript);
+            Add(function, attribute.Category, attribute.Risk, transcript, attribute.RequiresMap);
         }
     }
 
-    private void Add(AIFunction function, ToolCategory category, ToolRisk risk, AgentTranscript transcript)
+    private void Add(AIFunction function, ToolCategory category, ToolRisk risk, AgentTranscript transcript, bool requiresMap = true)
     {
         _tools.Add(new Entry
         {
@@ -259,7 +259,7 @@ public sealed class AgentToolRegistry
             Category = category,
             Risk = risk,
             Pack = ToolPacks.PackOf(function.Name, category),
-            Tool = new LoggingAIFunction(function, transcript, _world, category, risk, _gate, _classifier, Outputs, _interjections, activity: _activity, loopGuard: _loopGuard)
+            Tool = new LoggingAIFunction(function, transcript, _world, category, risk, _gate, _classifier, Outputs, _interjections, activity: _activity, loopGuard: _loopGuard, requiresMap: requiresMap)
         });
     }
 }

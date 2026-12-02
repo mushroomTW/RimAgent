@@ -53,19 +53,31 @@ public sealed class BuildTools
         new() { Name = "hunt", ThingKind = ThingKind.Pawn, DefName = "Hunt", OnCell = false, Applies = t => t.Wild, Verb = "hunting" }
     ];
 
-    private const string KindList = "mine, cut_plants, harvest, deconstruct, haul or hunt";
+    private const string KindList = "mine, cut_plants, harvest, deconstruct, haul, hunt, build_roof, remove_roof or home";
+
+    private static readonly Dictionary<string, MapAreaKind> MapAreaKinds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["build_roof"] = MapAreaKind.BuildRoof,
+        ["remove_roof"] = MapAreaKind.RemoveRoof,
+        ["home"] = MapAreaKind.Home
+    };
 
     [AgentTool("designate_area", ToolCategory.Build, ToolRisk.Confirm)]
-    [Description("Marks things for colonists: mine, cut_plants, harvest (ripe only), deconstruct (player-owned only), haul or hunt (wild only) in the player's selection or a rectangle (x1,z1)-(x2,z2). Reports marked, already marked and not applicable counts.")]
+    [Description("Marks things or map areas for colonists: mine, cut_plants, harvest (ripe only), deconstruct (player-owned only), haul, hunt (wild only), build_roof, remove_roof or home in the player's selection or a rectangle (x1,z1)-(x2,z2). Reports marked, already marked and not applicable counts.")]
     public string DesignateArea(
-        [Description("mine, cut_plants, harvest, deconstruct, haul or hunt.")] string kind,
-        [Description("true uses the player's selection and ignores the rectangle.")] bool useSelection,
+        [Description("mine, cut_plants, harvest, deconstruct, haul, hunt, build_roof, remove_roof or home.")] string kind,
+        [Description("true uses the player's selection and ignores the rectangle (not used for roof/home areas).")] bool useSelection,
         int x1,
         int z1,
         int x2,
         int z2,
         [Description("Only names or defNames containing this text, e.g. \"steel\"; empty = all.")] string filter = "")
     {
+        if (TryNormalizeMapAreaKind(kind, out MapAreaKind areaKind))
+        {
+            return ApplyMapArea(areaKind, useSelection, x1, z1, x2, z2, add: true);
+        }
+
         DesignationKind? dk = ParseKind(kind);
         if (dk == null) return ToolText.Error($"unknown kind \"{kind}\". Use {KindList}.");
 
@@ -155,15 +167,20 @@ public sealed class BuildTools
     }
 
     [AgentTool("cancel_designation", ToolCategory.Build, ToolRisk.Safe)]
-    [Description("Removes marks of one kind from the player's selection or a rectangle.")]
+    [Description("Removes marks or roof/home area cells of one kind from the player's selection or a rectangle.")]
     public string CancelDesignation(
-        [Description("mine, cut_plants, harvest, deconstruct, haul or hunt.")] string kind,
-        [Description("true to use the player's current map selection instead of a rectangle.")] bool useSelection,
+        [Description("mine, cut_plants, harvest, deconstruct, haul, hunt, build_roof, remove_roof or home.")] string kind,
+        [Description("true to use the player's current map selection instead of a rectangle (not used for roof/home areas).")] bool useSelection,
         [Description("Rectangle corner x (ignored when useSelection is true).")] int x1,
         [Description("Rectangle corner z.")] int z1,
         [Description("Opposite corner x.")] int x2,
         [Description("Opposite corner z.")] int z2)
     {
+        if (TryNormalizeMapAreaKind(kind, out MapAreaKind areaKind))
+        {
+            return ApplyMapArea(areaKind, useSelection, x1, z1, x2, z2, add: false);
+        }
+
         DesignationKind? dk = ParseKind(kind);
         if (dk == null) return ToolText.Error($"unknown kind \"{kind}\". Use {KindList}.");
 
@@ -195,6 +212,24 @@ public sealed class BuildTools
     private CommandResult RemoveMark(DesignationKind dk, ThingInfo t) => dk.OnCell
         ? _world.RemoveDesignationOnCell(t.X, t.Z, dk.DefName)
         : _world.RemoveDesignationOnThing(t.Id, dk.DefName);
+
+    private static bool TryNormalizeMapAreaKind(string? kind, out MapAreaKind normalized)
+    {
+        return MapAreaKinds.TryGetValue((kind ?? string.Empty).Trim(), out normalized);
+    }
+
+    private string ApplyMapArea(MapAreaKind areaKind, bool useSelection, int x1, int z1, int x2, int z2, bool add)
+    {
+        string name = areaKind.ToApiName();
+        if (useSelection) return ToolText.Error($"{name} requires a rectangle (x1,z1)-(x2,z2) with useSelection=false.");
+        Result<CellRectSpec> rect = TargetResolver.ResolveRect(x1, z1, x2, z2, _world.GetMapBounds());
+        if (!rect.Success) return rect.Error;
+        string verb = add ? "mark" : "clear";
+        string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would {verb} {name} area in {rect.Value}."));
+        if (blocked != null) return blocked;
+        CommandResult result = _world.SetMapArea(areaKind, rect.Value, add);
+        return result.Success ? result.Message : ToolText.Error(result.Message);
+    }
 
     [AgentTool("place_blueprint", ToolCategory.Build, ToolRisk.Confirm)]
     [Description("Places build blueprints. shape: single (one thing at x,z), line (straight row from x,z to x2,z2), fill (every cell of the rectangle, e.g. floors), outline (its border, e.g. room walls; add a door on the wall afterwards) or layout (a whole predesigned room: building = layout name, x,z = its center cell, rotation turns the whole room, stuff = one material for walls, doors and furniture, or set each part: \"walls=granite blocks; floor=fine granite tile; furniture=steel\" (any material or floor in the game, modded ones too; omitted parts keep the layout's own); an empty building lists the layouts). To build a room (bedroom, kitchen, workshop, storage, etc.), use a layout by default: list them and pick the closest fit; draw walls with outline only when the player asks for a specific size or shape, or no layout fits. Use single for things larger than 1x1: x,z is its center cell (an even width or depth leaves the extra cell east/north, and rotation can shift it), and the reply lists the rectangle each blueprint covers. All or nothing: if any cell (or any part of a layout) is refused, nothing is placed and the reasons are listed; if space is occupied, also the blocking things with ids and rectangles. Size, cost and rules: lookup_def. North is larger z, east is larger x. Max 400 cells per call.")]

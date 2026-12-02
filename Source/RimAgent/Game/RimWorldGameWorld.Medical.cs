@@ -125,6 +125,17 @@ internal sealed partial class RimWorldGameWorld
         return CommandResult.Ok();
     }
 
+    public CommandResult SetSelfTend(int pawnId, bool enabled)
+    {
+        Pawn? pawn = FindColonist(pawnId);
+        if (pawn == null) return CommandResult.Fail(ColonistNotFound);
+        if (pawn.playerSettings == null) return CommandResult.Fail($"{pawn.LabelShort} has no medical settings");
+        if (enabled && pawn.WorkTypeIsDisabled(WorkTypeDefOf.Doctor))
+            return CommandResult.Fail($"{pawn.LabelShort} is incapable of doctoring and cannot self-tend");
+        pawn.playerSettings.selfTend = enabled;
+        return CommandResult.Ok();
+    }
+
     public IReadOnlyList<DefInfo> SurgeryRecipes =>
         _surgeryRecipes ?? (_surgeryRecipes = [.. DefDatabase<RecipeDef>.AllDefsListForReading
             .Where(r => r.workerClass != null && typeof(Recipe_Surgery).IsAssignableFrom(r.workerClass))

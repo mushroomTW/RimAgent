@@ -25,6 +25,7 @@ public class CommandGateTests
     {
         ["set_work_priorities"] = Args(("assignments", "Ali:doctor=1; Bob:hauling=2")),
         ["set_schedule"] = Args(("colonists", "Ali"), ("startHour", 22), ("endHour", 6), ("assignment", "sleep")),
+        ["set_allowed_area"] = Args(("colonists", "Ali"), ("area", "Barn")),
         ["designate_area"] = Args(("kind", "mine"), ("useSelection", false), ("x1", 0), ("z1", 0), ("x2", 30), ("z2", 30), ("filter", "")),
         ["cancel_designation"] = Args(("kind", "mine"), ("useSelection", false), ("x1", 0), ("z1", 0), ("x2", 30), ("z2", 30)),
         ["remove_blueprint"] = Args(("x1", 5), ("z1", 5), ("x2", 5), ("z2", 5)),

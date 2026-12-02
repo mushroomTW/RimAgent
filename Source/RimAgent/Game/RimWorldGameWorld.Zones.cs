@@ -303,4 +303,63 @@ internal sealed partial class RimWorldGameWorld
         if (removed.Count > 0) parts.Add("disallows " + string.Join(", ", removed.Select(d => d.label).ToArray()));
         return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Zone [{zoneId}] {zone.label} now {string.Join("; ", parts.ToArray())}."));
     }
+
+    public CommandResult AddAllowedArea(string label, CellRectSpec rect)
+    {
+        Map map = Map;
+        string trimmed = (label ?? string.Empty).Trim();
+        Area_Allowed? area = trimmed.Length > 0
+            ? map.areaManager.AllAreas.OfType<Area_Allowed>().FirstOrDefault(a => string.Equals(a.Label, trimmed, StringComparison.OrdinalIgnoreCase))
+            : null;
+        bool createdNew = false;
+        if (area == null)
+        {
+            if (!map.areaManager.TryMakeNewAllowed(out area) || area == null)
+                return CommandResult.Fail("maximum number of allowed areas reached on this map");
+            if (trimmed.Length > 0) area.SetLabel(trimmed);
+            createdNew = true;
+        }
+        int added = 0;
+        for (int x = rect.MinX; x <= rect.MaxX; x++)
+        {
+            for (int z = rect.MinZ; z <= rect.MaxZ; z++)
+            {
+                var cell = new IntVec3(x, 0, z);
+                if (!cell.InBounds(map) || cell.Fogged(map) || area[cell]) continue;
+                area[cell] = true;
+                added++;
+            }
+        }
+        string verb = createdNew ? "Created" : "Expanded";
+        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"{verb} allowed area \"{area.Label}\" (+{added} cells, {area.TrueCount} total)."));
+    }
+
+    public CommandResult DeleteAllowedArea(string label)
+    {
+        string trimmed = (label ?? string.Empty).Trim();
+        Area_Allowed? area = Map.areaManager.AllAreas.OfType<Area_Allowed>()
+            .FirstOrDefault(a => string.Equals(a.Label, trimmed, StringComparison.OrdinalIgnoreCase));
+        if (area == null) return CommandResult.Fail($"no custom allowed area named \"{trimmed}\"");
+        if (!area.Mutable) return CommandResult.Fail($"\"{area.Label}\" cannot be deleted");
+        string name = area.Label;
+        area.Delete();
+        return CommandResult.Ok($"Deleted allowed area \"{name}\".");
+    }
+
+    public CommandResult SetColonistArea(int pawnId, string areaLabel)
+    {
+        Pawn? pawn = FindColonist(pawnId);
+        if (pawn == null) return CommandResult.Fail(ColonistNotFound);
+        if (pawn.playerSettings == null) return CommandResult.Fail($"{pawn.LabelShort} has no area settings");
+        string label = (areaLabel ?? string.Empty).Trim();
+        if (label.Length == 0)
+        {
+            pawn.playerSettings.AreaRestrictionInPawnCurrentMap = null;
+            return CommandResult.Ok($"{pawn.LabelShort}'s allowed area is now unrestricted.");
+        }
+        Area? area = Map.areaManager.AllAreas.FirstOrDefault(a => a.AssignableAsAllowed() && string.Equals(a.Label, label, StringComparison.OrdinalIgnoreCase));
+        if (area == null) return CommandResult.Fail($"unknown allowed area {label}");
+        pawn.playerSettings.AreaRestrictionInPawnCurrentMap = area;
+        return CommandResult.Ok($"{pawn.LabelShort}'s allowed area is now {area.Label}.");
+    }
 }

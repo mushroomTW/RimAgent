@@ -22,6 +22,7 @@ public sealed class AgentPack
 {
     /// <summary>缺檔時呼叫端用內建 fallback。</summary>
     public string Preamble { get; set; } = string.Empty;
+    public string AutonomousPreamble { get; set; } = string.Empty;
     public string PlayerNotes { get; set; } = string.Empty;
     public string Conduct { get; set; } = string.Empty;
     /// <summary>缺檔時分類器 fail-closed。</summary>
@@ -58,6 +59,7 @@ public static class AgentPackLoader
         var pack = new AgentPack
         {
             Preamble = ReadPrompt("Briefing.md"),
+            AutonomousPreamble = ReadPrompt("AutonomousBriefing.md"),
             Conduct = ReadPrompt("Conduct.md"),
             ClassifierPrompt = ReadPrompt("RiskClassifier.md"),
             DecisionRiskCriteria = ReadPrompt("DecisionRisk.md"),

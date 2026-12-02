@@ -61,8 +61,29 @@ public class ZoneToolsTests
     [Test]
     public void UnknownKindIsRejected()
     {
-        Assert.That(_tools.AddZone("parking lot", 10, 10, 12, 12, string.Empty), Does.StartWith("Error:").And.Contain("stockpile or growing"));
+        Assert.That(_tools.AddZone("parking lot", 10, 10, 12, 12, string.Empty), Does.StartWith("Error:").And.Contain("allowed_area"));
         Assert.That(_world.Zones.Count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void CreatesListsAssignsAndDeletesAllowedArea()
+    {
+        string created = _tools.AddZone("allowed_area", 10, 10, 14, 14, name: "SafeIndoors");
+        Assert.That(created, Does.Contain("Created allowed area \"SafeIndoors\""));
+        Assert.That(_tools.ListZones(), Does.Contain("Allowed areas:").And.Contain("SafeIndoors (25 cells, (10,10)-(14,14))"));
+
+        _world.Colonists.Add(new ColonistInfo { Id = 1, Name = "Ali" });
+        var workTools = new WorkTools(_world);
+        string assigned = workTools.SetAllowedArea("Ali", "SafeIndoors");
+        Assert.That(assigned, Does.Contain("Set allowed area to SafeIndoors for Ali"));
+        Assert.That(_world.Colonists[0].Area, Is.EqualTo("SafeIndoors"));
+
+        string cleared = workTools.SetAllowedArea("all", "unrestricted");
+        Assert.That(cleared, Does.Contain("unrestricted"));
+        Assert.That(_world.Colonists[0].Area, Is.Empty);
+
+        string deleted = _tools.DeleteZone("SafeIndoors");
+        Assert.That(deleted, Does.Contain("Deleted allowed area \"SafeIndoors\""));
     }
 
     [Test]

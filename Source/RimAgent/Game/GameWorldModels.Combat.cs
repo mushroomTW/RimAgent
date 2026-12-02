@@ -44,6 +44,7 @@ public sealed class Combatant
     public bool Drafted { get; set; }
     public float Health { get; set; }
     public bool Bleeding { get; set; }
+    public bool CriticallyWounded { get; set; }
     public bool Melee { get; set; }
     public string Weapon { get; set; } = string.Empty;
     public float Range { get; set; }

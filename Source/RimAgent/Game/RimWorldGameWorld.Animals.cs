@@ -37,10 +37,15 @@ internal sealed partial class RimWorldGameWorld
 
     /// <summary>區域是每張地圖的執行期資料（玩家隨時新增、切圖就換），不快取。</summary>
     [SuppressMessage("Major Code Smell", "S2365:Properties should not copy collections", Justification = "Implements IGameWorld property contract border reflects dynamic game state")]
-    public IReadOnlyList<DefInfo> AnimalAreas =>
+    public IReadOnlyList<AllowedAreaInfo> AllowedAreas =>
         [.. Map.areaManager.AllAreas
             .Where(a => a.AssignableAsAllowed())
-            .Select(a => new DefInfo(a.Label, a.Label))];
+            .Select(a => new AllowedAreaInfo
+            {
+                Label = a.Label,
+                CellCount = a.TrueCount,
+                Extents = Extents(a.ActiveCells)
+            })];
 
     public CommandResult TameAnimal(int pawnId)
     {

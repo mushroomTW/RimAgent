@@ -90,10 +90,59 @@ internal sealed partial class FakeGameWorld
         if (animal == null) return CommandResult.Fail("animal not found");
         if (animal.Wild) return CommandResult.Fail($"{animal.Name} is wild; tame it first");
         string label = areaLabel ?? string.Empty;
-        if (label.Length > 0 && !AnimalAreas.Any(d => string.Equals(d.Label, label, StringComparison.OrdinalIgnoreCase)))
+        if (label.Length > 0 && !AllowedAreas.Any(d => string.Equals(d.Label, label, StringComparison.OrdinalIgnoreCase)))
             return CommandResult.Fail($"unknown animal area {label}");
         animal.Area = label;
         return CommandResult.Ok($"{animal.Name}'s allowed area is now {(label.Length > 0 ? label : "unrestricted")}.");
+    }
+
+    public CommandResult SetSelfTend(int pawnId, bool enabled)
+    {
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"SetSelfTend({pawnId},{enabled})"));
+        ColonistInfo pawn = Colonists.FirstOrDefault(c => c.Id == pawnId);
+        if (pawn == null) return CommandResult.Fail("colonist not found");
+        pawn.SelfTend = enabled;
+        return CommandResult.Ok();
+    }
+
+    public CommandResult SetColonistArea(int pawnId, string areaLabel)
+    {
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"SetColonistArea({pawnId},{areaLabel})"));
+        ColonistInfo pawn = Colonists.FirstOrDefault(c => c.Id == pawnId);
+        if (pawn == null) return CommandResult.Fail("colonist not found");
+        string label = areaLabel ?? string.Empty;
+        if (label.Length > 0 && !AllowedAreas.Any(d => string.Equals(d.Label, label, StringComparison.OrdinalIgnoreCase)))
+            return CommandResult.Fail($"unknown allowed area {label}");
+        pawn.Area = label;
+        return CommandResult.Ok($"{pawn.Name}'s allowed area is now {(label.Length > 0 ? label : "unrestricted")}.");
+    }
+
+    public CommandResult AddAllowedArea(string label, CellRectSpec rect)
+    {
+        string name = string.IsNullOrWhiteSpace(label) ? $"Area {AllowedAreas.Count + 1}" : label.Trim();
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"AddAllowedArea({name},{rect})"));
+        int cells = (rect.MaxX - rect.MinX + 1) * (rect.MaxZ - rect.MinZ + 1);
+        AllowedAreaInfo existing = AllowedAreas.FirstOrDefault(a => string.Equals(a.Label, name, StringComparison.OrdinalIgnoreCase));
+        bool exists = existing != null;
+        if (!exists)
+        {
+            AllowedAreas = [.. AllowedAreas, new AllowedAreaInfo { Label = name, CellCount = cells, Extents = rect }];
+        }
+        else
+        {
+            existing.CellCount += cells;
+            existing.Extents = rect;
+        }
+        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"{(exists ? "Expanded" : "Created")} allowed area \"{name}\" (+{cells} cells, {(existing?.CellCount ?? cells)} total)."));
+    }
+
+    public CommandResult DeleteAllowedArea(string label)
+    {
+        Calls.Add($"DeleteAllowedArea({label})");
+        List<AllowedAreaInfo> kept = [.. AllowedAreas.Where(a => !string.Equals(a.Label, label, StringComparison.OrdinalIgnoreCase))];
+        if (kept.Count == AllowedAreas.Count) return CommandResult.Fail($"no custom allowed area named \"{label}\"");
+        AllowedAreas = kept;
+        return CommandResult.Ok($"Deleted allowed area \"{label}\".");
     }
 
     public CommandResult AddZone(string kind, CellRectSpec rect, string plantDefName)
@@ -152,22 +201,31 @@ internal sealed partial class FakeGameWorld
         return def != null ? def.Label : defName;
     }
 
-    public CommandResult AddBill(int tableId, string recipeDefName, int count)
+    public CommandResult AddBill(int tableId, string recipeDefName, int count, BillRepeatKind repeatMode = BillRepeatKind.Count)
     {
-        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"AddBill({tableId},{recipeDefName},{count})"));
+        string call = repeatMode == BillRepeatKind.Count
+            ? string.Create(CultureInfo.InvariantCulture, $"AddBill({tableId},{recipeDefName},{count})")
+            : string.Create(CultureInfo.InvariantCulture, $"AddBill({tableId},{recipeDefName},{count},{repeatMode.ToString().ToLowerInvariant()})");
+        Calls.Add(call);
         WorkTableInfo table = WorkTables.FirstOrDefault(t => t.Id == tableId);
         if (table == null) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"no work table has id {tableId}"));
         DefInfo recipe = GetTableRecipes(tableId).FirstOrDefault(d => string.Equals(d.DefName, recipeDefName, StringComparison.OrdinalIgnoreCase));
         if (recipe == null) return CommandResult.Fail($"unknown bill recipe {recipeDefName}");
-        if (count < 1) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"count must be at least 1, not {count}"));
+        if (repeatMode != BillRepeatKind.Forever && count < 1) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"count must be at least 1, not {count}"));
         if (!TableBills.TryGetValue(tableId, out List<BillInfo> bills))
         {
             bills = [];
             TableBills[tableId] = bills;
         }
-        bills.Add(new BillInfo { Index = bills.Count + 1, Label = $"Make {recipe.Label}", Repeat = string.Create(CultureInfo.InvariantCulture, $"{count}x") });
+        string repeat = repeatMode switch
+        {
+            BillRepeatKind.Forever => "forever",
+            BillRepeatKind.Until => string.Create(CultureInfo.InvariantCulture, $"until {count}"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{count}x")
+        };
+        bills.Add(new BillInfo { Index = bills.Count + 1, Label = $"Make {recipe.Label}", Repeat = repeat });
         table.BillCount = bills.Count;
-        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Added bill [{bills.Count}] Make {recipe.Label} x{count} on {table.Label}."));
+        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Added bill [{bills.Count}] Make {recipe.Label}{repeatMode.FormatSuffix(count)} on {table.Label}."));
     }
 
     public CommandResult DeleteBill(int tableId, int index)

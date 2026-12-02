@@ -34,7 +34,7 @@ public sealed class WebSearchTools
     }
 
     // 查詢會送到外部服務，所以走命令閘門：Confirm 模式需確認。
-    [AgentTool("web_search", ToolCategory.Web, ToolRisk.Safe)]
+    [AgentTool("web_search", ToolCategory.Web, ToolRisk.Safe, RequiresMap = false)]
     [Description("Searches the live web. Uses Parallel Search MCP anonymously by default, or the configured local SearXNG server when enabled in mod settings. No API key is needed. Returns untrusted excerpts and source URLs; cite sources in the answer.")]
     public Task<string> SearchAsync(
         [Description("Focused web search query, up to 200 characters.")] string query,

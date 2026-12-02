@@ -37,7 +37,7 @@ public sealed class TimeTools
     private bool PlayerMessageWaiting =>
         _interjections?.HasPending == true && (_transcript == null || _transcript.CurrentAgent.Length == 0);
 
-    [AgentTool("set_time_speed", ToolCategory.Time, ToolRisk.Safe)]
+    [AgentTool("set_time_speed", ToolCategory.Time, ToolRisk.Safe, RequiresMap = false)]
     [Description("Pauses the game or changes the time speed. Pause before a batch of orders that needs a still game; speed up while waiting. Reports the previous and new speed.")]
     public string SetTimeSpeed(
         [Description("Paused, Normal, Fast or Superfast.")] string speed)
@@ -62,7 +62,7 @@ public sealed class TimeTools
         return $"Time speed {previous} -> {current}.{suffix}";
     }
 
-    [AgentTool("wait_for_time", ToolCategory.Time, ToolRisk.Safe)]
+    [AgentTool("wait_for_time", ToolCategory.Time, ToolRisk.Safe, RequiresMap = false)]
     [Description("Lets in-game time pass while colonists carry out orders (building, hauling, harvesting, research), then returns the colony overview. Use this to wait for progress instead of calling query tools over and over. The game must be unpaused (see set_time_speed). Stops early when the game gets paused, the current map changes, new hostiles appear, a colonist goes down or starts bleeding badly (not from surgery under anesthesia), a fire starts, or the player sends a message.")]
     public async Task<string> WaitForTime(
         [Description("In-game hours to wait, 1-24.")] int hours,

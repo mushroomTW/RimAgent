@@ -23,7 +23,7 @@ public sealed class QuestTools
         _gate = gate;
     }
 
-    [AgentTool("list_quests", ToolCategory.Observe, ToolRisk.Query)]
+    [AgentTool("list_quests", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
     [Description("Lists the quests of the Quests tab: available ones (not yet accepted) and active ones. Each shows its id, name, time left to accept or to finish, description, reward choices, whether it can be accepted now and the game's reason when not (for example a required noble title), and which colonists can accept it. Pass a quest id for the full description of one quest. Accept with accept_quest.")]
     public string ListQuests(
         [Description("Quest id for the full detail of one quest; 0 lists all.")] int questId = 0,
@@ -44,7 +44,7 @@ public sealed class QuestTools
         return string.Join("\n\n", shown.Select(q => Format(q, MaxListDescriptionChars))) + (hidden == 0 ? string.Empty : "\n\n" + hiddenNote);
     }
 
-    [AgentTool("accept_quest", ToolCategory.Observe, ToolRisk.Confirm)]
+    [AgentTool("accept_quest", ToolCategory.Observe, ToolRisk.Confirm, RequiresMap = false)]
     [Description("Accepts an available quest, exactly like pressing Accept in the Quests tab. Acceptance cannot be undone and starts the quest's obligations and deadlines. Refuses with the game's reason when the requirements are unmet or the quest expired. A quest with several reward choices needs the reward number; a quest that needs an accepter (for example royal favor goes to that colonist) needs a colonist from list_quests.")]
     public string AcceptQuest(
         [Description("Quest id from list_quests.")] int questId,
@@ -98,7 +98,7 @@ public sealed class QuestTools
     }
 
 
-    [AgentTool("dismiss_quest", ToolCategory.Observe, ToolRisk.Safe)]
+    [AgentTool("dismiss_quest", ToolCategory.Observe, ToolRisk.Safe, RequiresMap = false)]
     [Description("Dismisses an available quest, like the dismiss button in the Quests tab, or restores a dismissed one. The quest still expires on schedule; it is only hidden from the available list (list_quests with includeDismissed shows it). Accepted quests cannot be dismissed.")]
     public string DismissQuest(
         [Description("Quest id from list_quests.")] int questId,

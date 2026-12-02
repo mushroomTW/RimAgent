@@ -22,26 +22,48 @@ public sealed class MedicalTools
     }
 
     [AgentTool("set_medical_care", ToolCategory.Medical, ToolRisk.Safe)]
-    [Description("Sets the best medicine doctors may use on one colonist. Reports the previous and new level.")]
+    [Description("Sets a colonist's medical care level and/or self-tend toggle. Pass level, selfTend, or both.")]
     public string SetMedicalCare(
         [Description("Colonist name, nickname or id.")] string colonist,
-        [Description("Care level: NoCare, NoMeds, HerbalOrWorse, NormalOrWorse or Best.")] string level)
+        [Description("Optional care level: NoCare, NoMeds, HerbalOrWorse, NormalOrWorse or Best; empty keeps current.")] string level = "",
+        [Description("Optional: true to allow self-tending, false to disable; omit to leave unchanged.")] bool? selfTend = null)
     {
         Result<ColonistInfo> pawn = TargetResolver.ResolveColonist(colonist, _world.GetColonists());
         if (!pawn.Success) return pawn.Error;
 
-        Result<DefInfo> care = DefResolver.Resolve(level, _world.MedicalCareLevels, "medical care level");
-        if (!care.Success) return care.Error;
+        bool changeLevel = !string.IsNullOrWhiteSpace(level);
+        if (!changeLevel && !selfTend.HasValue)
+            return ToolText.Error("specify level, selfTend, or both.");
+
+        DefInfo? care = null;
+        if (changeLevel)
+        {
+            Result<DefInfo> resolved = DefResolver.Resolve(level, _world.MedicalCareLevels, "medical care level");
+            if (!resolved.Success) return resolved.Error;
+            care = resolved.Value;
+        }
 
         // 舊值要在命令之前抓：轉接層回傳的物件可能就是之後被改動的那一個。
         string previous = CareLabel(pawn.Value.MedicalCare);
-        string? blocked = ToolText.Blocked(_gate, $"would set {pawn.Value.Name}'s medical care {previous} -> {care.Value.Label}.");
+        var changes = new List<string>();
+        if (care != null) changes.Add($"medical care {previous} -> {care.Label}");
+        if (selfTend.HasValue) changes.Add($"self-tend -> {(selfTend.Value ? "on" : "off")}");
+        string summary = string.Join(" and ", changes);
+        string? blocked = ToolText.Blocked(_gate, $"would set {pawn.Value.Name}'s {summary}.");
         if (blocked != null) return blocked;
 
-        CommandResult result = _world.SetMedicalCare(pawn.Value.Id, care.Value.DefName);
-        if (!result.Success) return ToolText.Error(result.Message);
+        if (care != null)
+        {
+            CommandResult result = _world.SetMedicalCare(pawn.Value.Id, care.DefName);
+            if (!result.Success) return ToolText.Error(result.Message);
+        }
+        if (selfTend.HasValue)
+        {
+            CommandResult tendResult = _world.SetSelfTend(pawn.Value.Id, selfTend.Value);
+            if (!tendResult.Success) return ToolText.Error(tendResult.Message);
+        }
 
-        return $"Set {pawn.Value.Name}'s medical care {previous} -> {care.Value.Label}.";
+        return $"Set {pawn.Value.Name}'s {summary}.";
     }
 
     [AgentTool("get_health", ToolCategory.Medical, ToolRisk.Query)]

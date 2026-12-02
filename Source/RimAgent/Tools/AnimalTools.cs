@@ -112,7 +112,7 @@ public sealed class AnimalTools
         }
         else
         {
-            Result<DefInfo> def = DefResolver.Resolve(label, _world.AnimalAreas, "animal area");
+            Result<DefInfo> def = DefResolver.Resolve(label, [.. _world.AllowedAreas.Select(a => new DefInfo(a.Label, a.Label))], "animal area");
             if (!def.Success) return def.Error;
             label = def.Value.Label;
         }

@@ -22,7 +22,7 @@ public sealed class ChoiceTools
         _gate = gate;
     }
 
-    [AgentTool("list_pending_choices", ToolCategory.Observe, ToolRisk.Query)]
+    [AgentTool("list_pending_choices", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
     [Description("Lists events waiting for the player's decision: choice letters (a wanderer asking to join, refugees, ransom demands and the like), open dialogs and confirmation boxes, and game screens waiting for input (world map tile and destination pickers, map target pickers, menus, ritual and ceremony starts, transporter loading, new colony selection, gravship landing), each with an id, its text, numbered options and when it expires. Answer them with choose_option.")]
     public string ListPendingChoices()
     {
@@ -31,7 +31,7 @@ public sealed class ChoiceTools
         return string.Join("\n\n", choices.Select(Format));
     }
 
-    [AgentTool("choose_option", ToolCategory.Observe, ToolRisk.Confirm)]
+    [AgentTool("choose_option", ToolCategory.Observe, ToolRisk.Confirm, RequiresMap = false)]
     [Description("Answers one pending choice by picking a numbered option, exactly as clicking it in-game. A choice that shows an Input line also needs input in that format. Many answers are permanent (accepting a joiner, paying a ransom, turning refugees away). If a dialog follows, the reply lists its options.")]
     public string ChooseOption(
         [Description("Choice id from list_pending_choices, e.g. \"letter-12\".")] string choiceId,

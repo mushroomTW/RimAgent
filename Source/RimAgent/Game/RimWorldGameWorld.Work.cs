@@ -61,7 +61,7 @@ internal sealed partial class RimWorldGameWorld
             .Select(r => new DefInfo(r.defName, r.ProducedThingDef?.label ?? r.label) { Note = r.AvailableNow ? string.Empty : "unavailable now" })];
     }
 
-    public CommandResult AddBill(int tableId, string recipeDefName, int count)
+    public CommandResult AddBill(int tableId, string recipeDefName, int count, BillRepeatKind repeatMode = BillRepeatKind.Count)
     {
         IBillGiver? giver = FindBillGiver(tableId);
         if (giver == null) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"no work table has id {tableId}"));
@@ -72,14 +72,29 @@ internal sealed partial class RimWorldGameWorld
             return CommandResult.Fail($"{table.LabelCap} cannot make {recipe.ProducedThingDef?.label ?? recipe.label}");
         if (!recipe.AvailableOnNow(table))
             return CommandResult.Fail($"{table.LabelCap} cannot make {recipe.ProducedThingDef?.label ?? recipe.label} yet: missing research or facilities");
-        if (count < 1) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"count must be at least 1, not {count}"));
+        if (repeatMode != BillRepeatKind.Forever && count < 1)
+            return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"count must be at least 1, not {count}"));
         // 用 MakeNewBill 取得正確的子類別（例如 Bill_ProductionWithUft），與遊戲內視窗新增帳單一致。
         if (recipe.MakeNewBill() is not Bill_Production bill)
             return CommandResult.Fail($"{recipe.label} is not a production bill and cannot be added with a count");
-        bill.repeatMode = BillRepeatModeDefOf.RepeatCount;
-        bill.repeatCount = count;
+        switch (repeatMode)
+        {
+            case BillRepeatKind.Forever:
+                bill.repeatMode = BillRepeatModeDefOf.Forever;
+                break;
+            case BillRepeatKind.Until:
+                if (!recipe.WorkerCounter.CanCountProducts(bill))
+                    return CommandResult.Fail($"{recipe.label} cannot use repeatMode \"until\" because it has no single countable product; use \"forever\" or \"count\"");
+                bill.repeatMode = BillRepeatModeDefOf.TargetCount;
+                bill.targetCount = count;
+                break;
+            default:
+                bill.repeatMode = BillRepeatModeDefOf.RepeatCount;
+                bill.repeatCount = count;
+                break;
+        }
         giver.BillStack.AddBill(bill);
-        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Added bill [{giver.BillStack.Bills.Count}] {bill.LabelCap} x{count} on {table.LabelCap}."));
+        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Added bill [{giver.BillStack.Bills.Count}] {bill.LabelCap}{repeatMode.FormatSuffix(count)} on {table.LabelCap}."));
     }
 
     public CommandResult DeleteBill(int tableId, int index)

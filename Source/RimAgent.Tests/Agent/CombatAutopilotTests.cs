@@ -329,4 +329,39 @@ public class CombatAutopilotTests
 
         Assert.That(_world.Calls.Any(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal) || c.StartsWith("OrderHold", StringComparison.Ordinal)), Is.False);
     }
+
+    [Test]
+    public void CriticallyWoundedCombatantInSafetyIsReleasedAutomatically()
+    {
+        _world.CombatSituationFor = _ => new CombatSituation
+        {
+            Enemies = [new ThreatInfo { Id = 201, Label = "Raider", Kind = "HostilePawn", X = 30, Z = 10 }],
+            Combatants =
+            [
+                new Combatant
+                {
+                    PawnId = 101,
+                    Name = "Ali",
+                    Drafted = true,
+                    Health = 0.3f,
+                    Bleeding = true,
+                    CriticallyWounded = true,
+                    X = 5,
+                    Z = 10,
+                    Options =
+                    [
+                        new CombatOption { Key = "hold", Kind = CombatOptionKind.Hold, X = 5, Z = 10, ExposedTo = 0, Cover = 1f },
+                        new CombatOption { Key = "move_a", Kind = CombatOptionKind.Move, X = 6, Z = 10, ExposedTo = 1, Cover = 0.5f }
+                    ]
+                }
+            ]
+        };
+        var autopilot = new CombatAutopilot(_world, () => new ScriptedService(_ => Pick("hold", 0.9)));
+        autopilot.Engage([new CombatPost { PawnId = 101, AnchorX = 5, AnchorZ = 10, Radius = 12 }], "defend");
+
+        string notice = autopilot.Update(0);
+
+        Assert.That(autopilot.IsActive, Is.False);
+        Assert.That(notice, Does.Contain("Ali"));
+    }
 }

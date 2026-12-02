@@ -25,7 +25,7 @@ internal sealed class ToolOutputTools
     private ToolOutputStore Store =>
         ToolOutputStore.Current ?? _store ?? throw new InvalidOperationException("tool output store is not configured");
 
-    [AgentTool(ToolName, ToolCategory.Observe, ToolRisk.Query)]
+    [AgentTool(ToolName, ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
     [Description("Reads a capped tool result saved under an id such as out_3: a slice from a character offset, or with find, only the lines containing that text.")]
     public string ReadToolOutput(
         [Description("Id from the omission note, e.g. \"out_3\".")] string id,

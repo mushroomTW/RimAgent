@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
 using NUnit.Framework;
 using RimAgent.Agent;
@@ -72,6 +73,57 @@ public class AutonomousSchedulerTests
         Assert.That(_scheduler.Evaluate(500, raid, _config), Is.EqualTo(AutonomousTrigger.None));
         // 退避到就再問一次——舊版在這裡就放棄了。
         Assert.That(_scheduler.Evaluate(2500, raid, _config), Is.EqualTo(AutonomousTrigger.Raid));
+    }
+
+    [Test]
+    public void RaidWaveSurgeResetsGiveUpAndFiresEvenWithAutopilotActive()
+    {
+        var wave1 = new AutonomousSignals { HostileCount = 3, FoodNutrition = 100f, ColonistCount = 3 };
+        Assert.That(_scheduler.Evaluate(0, wave1, _config), Is.EqualTo(AutonomousTrigger.Raid));
+        Assert.That(_scheduler.Evaluate(2500, wave1, _config), Is.EqualTo(AutonomousTrigger.Raid));
+        Assert.That(_scheduler.Evaluate(7500, wave1, _config), Is.EqualTo(AutonomousTrigger.Raid));
+        // 第 3 次之後放棄一般重試。
+        Assert.That(_scheduler.Evaluate(17500, wave1, _config), Is.Not.EqualTo(AutonomousTrigger.Raid));
+
+        // 敵人數降到 1 後，新一波增援讓敵人暴增至 4：應立刻重置重試次數並再次觸發 Raid。
+        var dwindling = new AutonomousSignals { HostileCount = 1, FoodNutrition = 100f, ColonistCount = 3, AutopilotActive = true };
+        Assert.That(_scheduler.Evaluate(18000, dwindling, _config), Is.Not.EqualTo(AutonomousTrigger.Raid));
+        var wave2 = new AutonomousSignals { HostileCount = 4, FoodNutrition = 100f, ColonistCount = 3, AutopilotActive = true };
+        Assert.That(_scheduler.Evaluate(18500, wave2, _config), Is.EqualTo(AutonomousTrigger.Raid));
+        Assert.That(_scheduler.AttemptOf(AutonomousTrigger.Raid), Is.EqualTo(1));
+        // 自動駕駛接管中、沒有新波次時不再頻繁重試主模型。
+        Assert.That(_scheduler.Evaluate(21500, wave2, _config), Is.Not.EqualTo(AutonomousTrigger.Raid));
+    }
+
+    [Test]
+    public void FormatRetryDetailAppendsMultiMapIncidents()
+    {
+        var signals = new AutonomousSignals
+        {
+            HostileCount = 3,
+            MapIncidents = "[2] Ancient Complex: 3 hostiles"
+        };
+        string detail = RimAgentGameComponent.FormatRetryDetail(AutonomousTrigger.Raid, attempt: 1, signals);
+
+        Assert.That(detail, Does.Contain("set_current_map").And.Contain("[2] Ancient Complex: 3 hostiles"));
+    }
+
+    [Test]
+    public async Task MaplessToolsRunWhenNoCurrentMapWhileMapToolsAreBlocked()
+    {
+        var world = new FakeGameWorld { NoCurrentMap = true };
+        var client = new ScriptedChatClient();
+        client.CallTool("list_caravans", new { })
+              .CallTool("list_colonists", new { })
+              .Reply("Done.");
+        var session = new ColonyAgentSession(client, world,
+            () => ToolPermissions.For(ToolCategory.Observe, ToolCategory.Trade), 8, () => AgentMode.Autonomous);
+
+        await session.SendAsync("檢查商隊與殖民者");
+
+        TranscriptEntry[] tools = [.. session.Transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool)];
+        Assert.That(tools.Single(t => t.ToolName == "list_caravans").Failed, Is.False, "世界層工具無當前地圖也能跑");
+        Assert.That(tools.Single(t => t.ToolName == "list_colonists").Failed, Is.True, "地圖工具在無當前地圖時仍應擋下");
     }
 
     [Test]
@@ -583,5 +635,22 @@ public class AutonomousRetryDetailTests
 
         string fallbackDetail = RimAgentGameComponent.FormatRetryDetail(AutonomousTrigger.MentalBreak, 2, signals);
         Assert.That(fallbackDetail, Does.Contain("retry #2").And.Contain("condition: MentalBreak."));
+    }
+
+    [Test]
+    public void AutopilotEndingWithRemainingHostilesResetsRaidAndDownedBypassesSuppression()
+    {
+        var scheduler = new AutonomousScheduler();
+        var config = new AutonomousConfig { Enabled = true, OnRaid = true, OnEmergencyMedical = true };
+
+        // 首次襲擊觸發
+        Assert.That(scheduler.Evaluate(1000, new AutonomousSignals { HostileCount = 4 }, config), Is.EqualTo(AutonomousTrigger.Raid));
+        // Autopilot 接管中且無人倒地：略過 Raid 重試
+        Assert.That(scheduler.Evaluate(5000, new AutonomousSignals { HostileCount = 4, AutopilotActive = true }, config), Is.EqualTo(AutonomousTrigger.None));
+        // Autopilot 接管中但有殖民者倒地失血：不抑制，立即觸發
+        Assert.That(scheduler.Evaluate(9000, new AutonomousSignals { HostileCount = 4, AutopilotActive = true, DownedOrBleedingCount = 1 }, config), Is.EqualTo(AutonomousTrigger.Raid));
+        // Autopilot 結束後仍有殘敵：重置重試次數並立刻喚醒 Raid
+        Assert.That(scheduler.Evaluate(12000, new AutonomousSignals { HostileCount = 2, AutopilotActive = false }, config), Is.EqualTo(AutonomousTrigger.Raid));
+        Assert.That(scheduler.AttemptOf(AutonomousTrigger.Raid), Is.EqualTo(1));
     }
 }

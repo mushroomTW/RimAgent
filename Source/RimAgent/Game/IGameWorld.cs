@@ -38,7 +38,7 @@ public interface IGameWorld : IDefLookupWorld
     IReadOnlyList<CellInfo> GetCells(CellRectSpec rect);
     /// <summary>只查承重，不算房間與物品；迷霧格為 null。</summary>
     GroundSupport? GetSupport(int x, int z);
-    string? GetNotReadyReason();
+    string? GetNotReadyReason(bool requiresMap = true);
 
     /// <summary>
     /// 讓遊戲時間推進 <paramref name="ticks"/> tick 後才完成（不阻塞主線程，遊戲照常跑）。
@@ -58,7 +58,7 @@ public interface IGameWorld : IDefLookupWorld
     IReadOnlyList<DefInfo> MedicalCareLevels { get; }
     IReadOnlyList<DefInfo> PrisonerInteractionModes { get; }
     IReadOnlyList<DefInfo> AnimalTraining { get; }
-    IReadOnlyList<DefInfo> AnimalAreas { get; }
+    IReadOnlyList<AllowedAreaInfo> AllowedAreas { get; }
     IReadOnlyList<DefInfo> StorageFilterables { get; }
     IReadOnlyList<DefInfo> GrowablePlants { get; }
     IReadOnlyList<DefInfo> GetTableRecipes(int tableId);
@@ -107,6 +107,10 @@ public interface IGameWorld : IDefLookupWorld
     CommandResult OrderJob(int pawnId, string job, int targetId);
     CommandResult ExecuteTrade(TradeRequest request);
     CommandResult SetMedicalCare(int pawnId, string careDefName);
+    CommandResult SetSelfTend(int pawnId, bool enabled);
+    CommandResult SetColonistArea(int pawnId, string areaLabel);
+    CommandResult AddAllowedArea(string label, CellRectSpec rect);
+    CommandResult DeleteAllowedArea(string label);
     CommandResult SetPrisonerInteraction(int pawnId, string modeDefName);
     CommandResult ReleasePrisoner(int pawnId);
     CommandResult TameAnimal(int pawnId);
@@ -116,7 +120,7 @@ public interface IGameWorld : IDefLookupWorld
     CommandResult AddZone(string kind, CellRectSpec rect, string plantDefName);
     CommandResult DeleteZone(int zoneId);
     CommandResult SetZoneFilter(int zoneId, IReadOnlyList<string> allowDefNames, IReadOnlyList<string> disallowDefNames);
-    CommandResult AddBill(int tableId, string recipeDefName, int count);
+    CommandResult AddBill(int tableId, string recipeDefName, int count, BillRepeatKind repeatMode = BillRepeatKind.Count);
     CommandResult DeleteBill(int tableId, int index);
     CommandResult ScheduleSurgery(SurgeryRequest request);
     /// <summary>
@@ -158,6 +162,7 @@ public interface IGameWorld : IDefLookupWorld
     CommandResult AddDesignationOnThing(int thingId, string designationDefName);
     CommandResult RemoveDesignationOnCell(int x, int z, string designationDefName);
     CommandResult RemoveDesignationOnThing(int thingId, string designationDefName);
+    CommandResult SetMapArea(MapAreaKind areaKind, CellRectSpec rect, bool add);
     CommandResult TryPlaceBlueprint(string buildableDefName, int x, int z, int rotation, string stuffDefName, bool checkOnly = false);
     LayoutPlan? GetLayoutPlan(string layoutDefName, int x, int z, int rotation);
     IReadOnlyList<string> RemoveBlueprints(CellRectSpec rect);

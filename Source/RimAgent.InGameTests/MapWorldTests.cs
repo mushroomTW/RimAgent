@@ -128,7 +128,7 @@ internal sealed partial class MapWorldTests : IMapGeneration, IWorldGeneration
             Query("GetCell", () => _world.GetCell(center.x, center.z)),
             Query("GetCells", () => _world.GetCells(new CellRectSpec(center.x - 2, center.z - 2, center.x + 2, center.z + 2))),
             Query("GetMapSurvey", () => _world.GetMapSurvey()),
-            Query("AnimalAreas", () => _world.AnimalAreas),
+            Query("AllowedAreas", () => _world.AllowedAreas),
             Query("ResearchProjects", () => _world.ResearchProjects),
             Query("FinishedResearchProjects", () => _world.FinishedResearchProjects)
         };

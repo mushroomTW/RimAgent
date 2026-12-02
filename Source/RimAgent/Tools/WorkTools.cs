@@ -252,6 +252,41 @@ public sealed class WorkTools
         return failures.Count == 0 ? summary : summary + " Failures: " + string.Join("; ", failures);
     }
 
+    [AgentTool("set_allowed_area", ToolCategory.Work, ToolRisk.Safe)]
+    [Description("Restricts one or more colonists to an allowed area (such as Home or a custom area created via add_zone kind=allowed_area), or \"unrestricted\" to let them roam freely. Useful for sheltering non-combatants indoors during raids, manhunters or toxic fallout.")]
+    public string SetAllowedArea(
+        [Description("Colonist names or ids separated by commas, or \"all\".")] string colonists,
+        [Description("Allowed area label from list_zones, or \"unrestricted\".")] string area)
+    {
+        Result<List<ColonistInfo>> pawns = TargetResolver.ResolveColonists(colonists, _world.GetColonists());
+        if (!pawns.Success) return pawns.Error;
+
+        string label = (area ?? string.Empty).Trim();
+        if (string.Equals(label, AnimalTools.UnrestrictedKeyword, StringComparison.OrdinalIgnoreCase))
+        {
+            label = string.Empty;
+        }
+        else
+        {
+            Result<DefInfo> def = DefResolver.Resolve(label, [.. _world.AllowedAreas.Select(a => new DefInfo(a.Label, a.Label))], "allowed area");
+            if (!def.Success) return def.Error;
+            label = def.Value.Label;
+        }
+
+        string display = label.Length == 0 ? AnimalTools.UnrestrictedKeyword : label;
+        string? blocked = ToolText.Blocked(_gate, $"would set allowed area to {display} for {ToolText.Names(pawns.Value)}.");
+        if (blocked != null) return blocked;
+
+        var failures = new List<string>();
+        foreach (ColonistInfo c in pawns.Value)
+        {
+            CommandResult r = _world.SetColonistArea(c.Id, label);
+            if (!r.Success) failures.Add($"{c.Name}: {r.Message}");
+        }
+        string summary = $"Set allowed area to {display} for {ToolText.Names(pawns.Value)}.";
+        return failures.Count == 0 ? summary : summary + " Failures: " + string.Join("; ", failures);
+    }
+
     private void ApplyScheduleToColonists(List<ColonistInfo> pawns, List<int> hours, DefInfo assign, List<string> failures)
     {
         foreach (ColonistInfo c in pawns)

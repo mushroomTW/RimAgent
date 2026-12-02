@@ -49,6 +49,17 @@ internal sealed partial class FakeGameWorld
         return CommandResult.Ok();
     }
 
+    public List<(MapAreaKind AreaKind, CellRectSpec Rect, bool Add)> MapAreaCalls { get; } = [];
+
+    public CommandResult SetMapArea(MapAreaKind areaKind, CellRectSpec rect, bool add)
+    {
+        string name = areaKind.ToApiName();
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"SetMapArea({name},{rect},{add})"));
+        MapAreaCalls.Add((areaKind, rect, add));
+        int cells = (rect.MaxX - rect.MinX + 1) * (rect.MaxZ - rect.MinZ + 1);
+        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"{(add ? "Marked" : "Cleared")} {cells} cell(s) for {name} in {rect}."));
+    }
+
     /// <summary>各建築的規格（以 defName 為鍵）；沒登記的視為不存在，GetBuildingInfo 回傳 null。</summary>
     public Dictionary<string, BuildingInfo> BuildingInfos { get; } = new Dictionary<string, BuildingInfo>(StringComparer.OrdinalIgnoreCase);
 

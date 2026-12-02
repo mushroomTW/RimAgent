@@ -92,23 +92,26 @@ public sealed class ProductionTools
     }
 
     [AgentTool("add_bill", ToolCategory.Production, ToolRisk.Safe)]
-    [Description("Adds a production bill to a work table, e.g. make components 5 times. Missing research or facilities are reported.")]
+    [Description("Adds a production bill to a work table. Use repeatMode=\"until\" to keep a steady stock (e.g. meals, medicine, components), \"forever\" for ongoing work (butcher, cut stone blocks), or \"count\" (default) to make N times. Missing research or facilities are reported.")]
     public string AddBill(
         [Description("Work table id in square brackets from list_bills.")] string table,
         [Description("Recipe name, e.g. \"component\" or \"short bow\".")] string recipe,
-        [Description("How many times to make it (at least 1).")] int count)
+        [Description("Times to make (mode=count) or target stock (mode=until), at least 1; ignored for mode=forever.")] int count = 1,
+        [Description("Repeat mode: \"count\" (default), \"until\" (do until you have N) or \"forever\".")] string repeatMode = "count")
     {
         Result<WorkTableInfo> target = ResolveTable(table, _world.GetWorkTables());
         if (!target.Success) return target.Error;
 
         Result<DefInfo> def = DefResolver.Resolve(recipe, _world.GetTableRecipes(target.Value.Id), "bill recipe");
         if (!def.Success) return def.Error + string.Create(CultureInfo.InvariantCulture, $" Only the recipes of {target.Value.Label} [{target.Value.Id}] were searched.");
-        if (count < 1) return ToolText.Error(string.Create(CultureInfo.InvariantCulture, $"count must be at least 1, not {count}."));
+        if (!BillRepeatKindExtensions.TryParse(repeatMode, out BillRepeatKind mode))
+            return ToolText.Error($"unknown repeatMode \"{repeatMode}\". Use count, until or forever.");
+        if (mode != BillRepeatKind.Forever && count < 1) return ToolText.Error(string.Create(CultureInfo.InvariantCulture, $"count must be at least 1, not {count}."));
 
-        string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would add bill {def.Value.Label} x{count} on {target.Value.Label} [{target.Value.Id}]."));
+        string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would add bill {def.Value.Label}{mode.FormatSuffix(count)} on {target.Value.Label} [{target.Value.Id}]."));
         if (blocked != null) return blocked;
 
-        CommandResult result = _world.AddBill(target.Value.Id, def.Value.DefName, count);
+        CommandResult result = _world.AddBill(target.Value.Id, def.Value.DefName, count, mode);
         if (!result.Success) return ToolText.Error(result.Message);
         return result.Message;
     }

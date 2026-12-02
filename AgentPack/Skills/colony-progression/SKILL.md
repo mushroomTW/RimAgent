@@ -11,7 +11,7 @@ The stages form a hierarchy of needs: work on the lowest stage with an unmet ite
 - Every colonist has a bed in a roofed, enclosed room.
 - Food runway is at least 5 days and a crop is in the ground (food-security).
 - A roofed stockpile near the base for food, medicine and materials.
-- A stove or cooking spot with a meal bill.
+- A stove or cooking spot with a steady-state meal bill (`add_bill` with `repeatMode="until"`, e.g. 5 meals per colonist).
 - A research project running that pays off on this map now (better crops, batteries, a power source).
 
 ## Stage 2: Stabilize
@@ -33,7 +33,7 @@ The stages form a hierarchy of needs: work on the lowest stage with an unmet ite
 - The player's long-term goal, if they have one.
 
 ## Wealth and raids
-Raid strength scales with colony wealth. Grow defenses and fighters at the same pace as wealth.
+Raid strength scales with colony wealth. Grow defenses and fighters at the same pace as wealth. Keep a concise `colony_plan.md` in save memory (target ending, current stage, key coordinates, bottlenecks) so progress persists across long runs.
 
 ## Pick one action now
 1. Safety first: runway under 5 days, no doctor, missing beds, dangerous temperatures.

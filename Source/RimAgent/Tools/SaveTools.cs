@@ -35,7 +35,7 @@ public sealed class SaveTools
         return CheckpointPrefix + colonyId + "-" + tick.ToString(CultureInfo.InvariantCulture);
     }
 
-    [AgentTool("list_saves", ToolCategory.Save, ToolRisk.Query)]
+    [AgentTool("list_saves", ToolCategory.Save, ToolRisk.Query, RequiresMap = false)]
     [Description("Lists the saves of this colony that load_save can return to, newest first: RimAgent checkpoints (made once an in-game day while the colony is safe, or by save_game) and the game's autosaves. Each line gives the in-game time, how long ago that was, how many of its 3 reloads are used, and whether it can still be loaded. Use it after a colonist dies to decide whether to reload.")]
     public async Task<string> ListSaves()
     {
@@ -57,7 +57,7 @@ public sealed class SaveTools
         return sb.ToString().TrimEnd();
     }
 
-    [AgentTool("save_game", ToolCategory.Save, ToolRisk.Safe)]
+    [AgentTool("save_game", ToolCategory.Save, ToolRisk.Safe, RequiresMap = false)]
     [Description("Saves a checkpoint of the current game that load_save can return to, for example before a risky attack or caravan. Refused while hostiles are on the map, a colonist is downed or bleeding, or a fire burns: a checkpoint must not start in danger. Only the newest 5 checkpoints are kept.")]
     #pragma warning disable VSTHRD202 // 保留 async：工具由 AIFunction 反射呼叫，例外要放進 Task 才會轉成工具錯誤。
     public async Task<string> SaveGame()
@@ -74,7 +74,7 @@ public sealed class SaveTools
     }
     #pragma warning restore VSTHRD202
 
-    [AgentTool("load_save", ToolCategory.Save, ToolRisk.Confirm)]
+    [AgentTool("load_save", ToolCategory.Save, ToolRisk.Confirm, RequiresMap = false)]
     [Description("Reloads one of this colony's saves from list_saves to undo a disaster such as a colonist's death. Everything after that save is lost, including this conversation and memory written since: only the lesson is carried over, so state what went wrong and what to do differently. Saves newer than the loaded one are discarded. Each save can be reloaded 3 times; once one is used up, it and every older save are locked and the loss stands.")]
     public async Task<string> LoadSave(
         [Description("Save name from list_saves.")] string save,

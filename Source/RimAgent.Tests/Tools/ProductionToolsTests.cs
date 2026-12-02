@@ -78,6 +78,20 @@ public class ProductionToolsTests
     }
 
     [Test]
+    public void AddsBillWithUntilAndForeverModes()
+    {
+        string untilText = _tools.AddBill("501", "component", 20, "until");
+        string foreverText = _tools.AddBill("501", "short bow", 0, "forever");
+
+        Assert.That(untilText, Is.EqualTo("Added bill [1] Make component (until 20) on Fueled smithy."));
+        Assert.That(foreverText, Is.EqualTo("Added bill [2] Make short bow (forever) on Fueled smithy."));
+        Assert.That(_world.TableBills[501][0].Repeat, Is.EqualTo("until 20"));
+        Assert.That(_world.TableBills[501][1].Repeat, Is.EqualTo("forever"));
+        Assert.That(_tools.AddBill("501", "component", 5, "bogus"), Does.StartWith("Error:"));
+        Assert.That(_tools.AddBill("501", "component", 0, "until"), Does.StartWith("Error:"));
+    }
+
+    [Test]
     public void RecipeIsResolvedAmongTheTablesOwnRecipes()
     {
         // 模組包常讓不同工作台各有一個產出同物品的配方；只看這張台能做的，不因別台的同名配方歧義。

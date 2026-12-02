@@ -13,6 +13,61 @@ public sealed class WorkTableInfo
     public int BillCount { get; set; }
 }
 
+public enum BillRepeatKind
+{
+    Count,
+    Until,
+    Forever
+}
+
+public static class BillRepeatKindExtensions
+{
+    public static bool TryParse(string? input, out BillRepeatKind kind)
+    {
+        string mode = string.IsNullOrWhiteSpace(input) ? "count" : input.Trim().ToLowerInvariant();
+        switch (mode)
+        {
+            case "count":
+                kind = BillRepeatKind.Count;
+                return true;
+            case "until":
+                kind = BillRepeatKind.Until;
+                return true;
+            case "forever":
+                kind = BillRepeatKind.Forever;
+                return true;
+            default:
+                kind = BillRepeatKind.Count;
+                return false;
+        }
+    }
+
+    public static string FormatSuffix(this BillRepeatKind kind, int count) => kind switch
+    {
+        BillRepeatKind.Forever => " (forever)",
+        BillRepeatKind.Until => string.Create(System.Globalization.CultureInfo.InvariantCulture, $" (until {count})"),
+        _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $" x{count}")
+    };
+}
+
+public enum MapAreaKind
+{
+    BuildRoof,
+    RemoveRoof,
+    Home
+}
+
+public static class MapAreaKindExtensions
+{
+    public static string ToApiName(this MapAreaKind kind) => kind switch
+    {
+        MapAreaKind.BuildRoof => "build_roof",
+        MapAreaKind.RemoveRoof => "remove_roof",
+        MapAreaKind.Home => "home",
+        _ => kind.ToString()
+    };
+}
+
 public sealed class BillInfo
 {
     public int Index { get; set; }
@@ -25,6 +80,13 @@ public sealed class ZoneInfo
     public int Id { get; set; }
     public string Label { get; set; } = string.Empty;
     public string Kind { get; set; } = string.Empty;
+    public int CellCount { get; set; }
+    public CellRectSpec Extents { get; set; }
+}
+
+public sealed class AllowedAreaInfo
+{
+    public string Label { get; set; } = string.Empty;
     public int CellCount { get; set; }
     public CellRectSpec Extents { get; set; }
 }

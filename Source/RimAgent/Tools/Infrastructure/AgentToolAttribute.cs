@@ -50,4 +50,5 @@ public sealed class AgentToolAttribute : Attribute
     public string Name { get; }
     public ToolCategory Category { get; }
     public ToolRisk Risk { get; }
+    public bool RequiresMap { get; init; } = true;
 }

@@ -72,4 +72,16 @@ public class MedicalToolsTests
         Assert.That(tool.ToolCategory, Is.EqualTo(ToolCategory.Medical));
         Assert.That(tool.Result, Does.Contain("Ali").And.Contain("herbal medicine or worse"));
     }
+
+    [Test]
+    public void MedicalCareSupportsSelfTendToggle()
+    {
+        string both = _tools.SetMedicalCare("Ali", "HerbalOrWorse", selfTend: true);
+        Assert.That(both, Does.Contain("self-tend -> on"));
+        Assert.That(_world.Colonists[0].SelfTend, Is.True);
+
+        string onlySelfTend = _tools.SetMedicalCare("Ali", selfTend: false);
+        Assert.That(onlySelfTend, Does.Contain("self-tend -> off"));
+        Assert.That(_world.Colonists[0].SelfTend, Is.False);
+    }
 }

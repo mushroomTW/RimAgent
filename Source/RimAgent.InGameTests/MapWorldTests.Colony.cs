@@ -103,4 +103,51 @@ internal sealed partial class MapWorldTests
         }
         TestHelpers.AssertNone(failures, "set_time_speed");
     }
+
+    [Test]
+    public void AllowedAreaAndSelfTendWriteVanillaState()
+    {
+        if (TestHelpers.SkipWithoutMap(nameof(AllowedAreaAndSelfTendWriteVanillaState))) return;
+        Map map = Find.CurrentMap;
+        Pawn pawn = map.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => p.playerSettings != null);
+        if (pawn == null)
+        {
+            TestHelpers.Skip(nameof(AllowedAreaAndSelfTendWriteVanillaState), "no colonist with playerSettings");
+            return;
+        }
+        const string areaName = "RimAgentTestArea";
+        Area originalArea = pawn.playerSettings.AreaRestrictionInPawnCurrentMap;
+        bool originalSelfTend = pawn.playerSettings.selfTend;
+        var rect = new CellRectSpec(pawn.Position.x, pawn.Position.z, pawn.Position.x, pawn.Position.z);
+        var failures = new List<string>();
+        try
+        {
+            CommandResult added = _world.AddAllowedArea(areaName, rect);
+            if (!added.Success) failures.Add("add allowed area failed: " + added.Error);
+
+            CommandResult assigned = _world.SetColonistArea(pawn.thingIDNumber, areaName);
+            if (!assigned.Success || !string.Equals(pawn.playerSettings.AreaRestrictionInPawnCurrentMap?.Label, areaName, StringComparison.OrdinalIgnoreCase))
+                failures.Add("set colonist area failed: " + assigned.Error);
+
+            CommandResult tend = _world.SetSelfTend(pawn.thingIDNumber, !originalSelfTend);
+            if (!tend.Success || pawn.playerSettings.selfTend == originalSelfTend)
+                failures.Add("set self-tend failed: " + tend.Error);
+
+            CommandResult cleared = _world.SetColonistArea(pawn.thingIDNumber, string.Empty);
+            if (!cleared.Success || pawn.playerSettings.AreaRestrictionInPawnCurrentMap != null)
+                failures.Add("clear colonist area failed: " + cleared.Error);
+
+            CommandResult deleted = _world.DeleteAllowedArea(areaName);
+            if (!deleted.Success) failures.Add("delete allowed area failed: " + deleted.Error);
+        }
+        finally
+        {
+            pawn.playerSettings.AreaRestrictionInPawnCurrentMap = originalArea;
+            pawn.playerSettings.selfTend = originalSelfTend;
+            Area_Allowed leftover = map.areaManager.AllAreas.OfType<Area_Allowed>()
+                .FirstOrDefault(a => string.Equals(a.Label, areaName, StringComparison.OrdinalIgnoreCase));
+            leftover?.Delete();
+        }
+        TestHelpers.AssertNone(failures, "allowed area & self-tend");
+    }
 }

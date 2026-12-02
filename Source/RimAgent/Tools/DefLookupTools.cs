@@ -31,7 +31,7 @@ public sealed class DefLookupTools
         _world = world ?? throw new ArgumentNullException(nameof(world));
     }
 
-    [AgentTool("lookup_def", ToolCategory.Observe, ToolRisk.Query)]
+    [AgentTool("lookup_def", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
     [Description("Game encyclopedia, including modded content: looks up an item, weapon, apparel, building, plant, animal, floor, research project or health condition by name or defName. Reports its description and info-card stats; how to get it (recipes with workbench, ingredients, skill and research; harvest, mining, animals, traders); what it is an ingredient of or used to build; research status, prerequisites and unlocks; hediff stages and lethality. Buildables also get size and rotation, cost, ground support needed (heavy, medium or light), builder skill, placement rules, ship part, power and interaction cell: use it before planning a layout. With kind=mod it describes an active mod by name or packageId: what it adds and which game code it patches, to learn how it changes the game.")]
     public string LookupDef(
         [Description("Name or defName, e.g. \"component\", \"ship reactor\", \"Ship_Engine\", \"plague\", \"microelectronics\".")] string name,

@@ -34,13 +34,14 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     private readonly ToolOutputStore? _outputs;
     private readonly PlayerInterjections? _interjections;
     private readonly bool _consumesBudget;
+    private readonly bool _requiresMap;
     private readonly AgentActivityTracker? _activity;
     private readonly FailureLoopGuard? _loopGuard;
 
     private ToolOutputStore? Outputs => ToolOutputStore.Current ?? _outputs;
 
 #pragma warning disable S107 // 建構子參數皆為相依元件，無需重構
-    public LoggingAIFunction(AIFunction inner, AgentTranscript transcript, IGameWorld world, ToolCategory category, ToolRisk risk, ConfirmationGate? gate, IRiskChecker? classifier = null, ToolOutputStore? outputs = null, PlayerInterjections? interjections = null, bool consumesBudget = true, AgentActivityTracker? activity = null, FailureLoopGuard? loopGuard = null)
+    public LoggingAIFunction(AIFunction inner, AgentTranscript transcript, IGameWorld world, ToolCategory category, ToolRisk risk, ConfirmationGate? gate, IRiskChecker? classifier = null, ToolOutputStore? outputs = null, PlayerInterjections? interjections = null, bool consumesBudget = true, AgentActivityTracker? activity = null, FailureLoopGuard? loopGuard = null, bool requiresMap = true)
         : base(inner)
     {
         _transcript = transcript ?? throw new ArgumentNullException(nameof(transcript));
@@ -52,6 +53,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         _outputs = outputs;
         _interjections = interjections;
         _consumesBudget = consumesBudget;
+        _requiresMap = requiresMap;
         _activity = activity;
         _loopGuard = loopGuard;
     }
@@ -187,7 +189,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
 
     private bool TryHandlePreInvocation(TranscriptEntry entry, string callKey, [NotNullWhen(true)] out string? earlyResult)
     {
-        string? notReady = _world.GetNotReadyReason();
+        string? notReady = _world.GetNotReadyReason(requiresMap: _requiresMap);
         if (notReady != null)
         {
             entry.Result = ToolText.Error($"the game cannot run tools right now ({notReady}). Tell the player and stop.");
@@ -227,7 +229,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     private async Task<object?> ExecuteApprovedAsync(AIFunctionArguments arguments, TranscriptEntry entry, CancellationToken cancellationToken)
     {
         // 核准路徑不經過 TryHandlePreInvocation；玩家按下確認後遊戲可能已回到主選單或正在讀檔。
-        string? notReady = _world.GetNotReadyReason();
+        string? notReady = _world.GetNotReadyReason(requiresMap: _requiresMap);
         if (notReady != null)
         {
             string error = ToolText.Error($"the game cannot run tools right now ({notReady}). Tell the player and stop.");

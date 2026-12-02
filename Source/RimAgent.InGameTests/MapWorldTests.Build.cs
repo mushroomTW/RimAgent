@@ -494,4 +494,43 @@ internal sealed partial class MapWorldTests
     {
         TestHelpers.AssertNone(LookupDefCheck.Run(_world, logReplies: false), "lookup_def vs vanilla defs");
     }
+
+    [Test]
+    public void MapAreaRoofAndHomeSetAndClear()
+    {
+        if (TestHelpers.SkipWithoutMap(nameof(MapAreaRoofAndHomeSetAndClear))) return;
+        Map map = Find.CurrentMap;
+        IntVec3 cell = map.mapPawns.FreeColonistsSpawned.FirstOrDefault()?.Position ?? map.Center;
+        if (cell.Fogged(map))
+        {
+            TestHelpers.Skip(nameof(MapAreaRoofAndHomeSetAndClear), "target cell is fogged");
+            return;
+        }
+        bool origBuild = map.areaManager.BuildRoof[cell];
+        bool origNoRoof = map.areaManager.NoRoof[cell];
+        bool origHome = map.areaManager.Home[cell];
+        var rect = new CellRectSpec(cell.x, cell.z, cell.x, cell.z);
+        var failures = new List<string>();
+        try
+        {
+            CommandResult r1 = _world.SetMapArea(MapAreaKind.BuildRoof, rect, add: true);
+            if (!r1.Success || !map.areaManager.BuildRoof[cell] || map.areaManager.NoRoof[cell])
+                failures.Add("build_roof failed: " + r1.Error);
+
+            CommandResult r2 = _world.SetMapArea(MapAreaKind.Home, rect, add: true);
+            if (!r2.Success || !map.areaManager.Home[cell])
+                failures.Add("home failed: " + r2.Error);
+
+            CommandResult r3 = _world.SetMapArea(MapAreaKind.BuildRoof, rect, add: false);
+            if (!r3.Success || map.areaManager.BuildRoof[cell])
+                failures.Add("clear build_roof failed: " + r3.Error);
+        }
+        finally
+        {
+            map.areaManager.BuildRoof[cell] = origBuild;
+            map.areaManager.NoRoof[cell] = origNoRoof;
+            map.areaManager.Home[cell] = origHome;
+        }
+        TestHelpers.AssertNone(failures, "map area roof/home");
+    }
 }

@@ -60,7 +60,9 @@ public sealed class ColonistInfo
     public string MentalStateLabel { get; set; } = string.Empty;
     public string CurrentActivity { get; set; } = string.Empty;
     public bool Drafted { get; set; }
+    public string Area { get; set; } = string.Empty;
     public string MedicalCare { get; set; } = string.Empty;
+    public bool SelfTend { get; set; }
     public string Equipment { get; set; } = string.Empty;
     public IReadOnlyList<NeedInfo> Needs { get; set; } = [];
     public IReadOnlyList<string> Thoughts { get; set; } = [];

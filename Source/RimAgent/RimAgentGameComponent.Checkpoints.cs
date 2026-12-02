@@ -16,7 +16,7 @@ public partial class RimAgentGameComponent
     private void TryStartRecoveryRun()
     {
         if (_pendingReload == null && _pendingDeaths.Count == 0) return;
-        if (_runner.IsRunning || IsGoalRunning || Find.CurrentMap == null) return;
+        if (_runner.IsRunning || IsGoalRunning || !HasActivePlayContext()) return;
         RimAgentSettings? settings = RimAgentMod.Settings;
         try
         {

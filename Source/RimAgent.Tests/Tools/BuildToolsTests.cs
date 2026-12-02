@@ -118,6 +118,20 @@ public class BuildToolsTests
     }
 
     [Test]
+    public void DesignateAndCancelRoofAndHomeAreas()
+    {
+        string addRoof = _tools.DesignateArea("build_roof", useSelection: false, 2, 2, 4, 4);
+        string removeRoof = _tools.DesignateArea("remove_roof", useSelection: false, 5, 5, 6, 6);
+        string clearHome = _tools.CancelDesignation("home", useSelection: false, 1, 1, 2, 2);
+
+        Assert.That(addRoof, Does.Contain("Marked 9 cell(s) for build_roof"));
+        Assert.That(removeRoof, Does.Contain("Marked 4 cell(s) for remove_roof"));
+        Assert.That(clearHome, Does.Contain("Cleared 4 cell(s) for home"));
+        Assert.That(_tools.DesignateArea("build_roof", useSelection: true, 0, 0, 1, 1), Does.StartWith("Error:"));
+        Assert.That(_world.MapAreaCalls, Has.Count.EqualTo(3));
+    }
+
+    [Test]
     public void UnknownKindAndOutOfBoundsAreErrors()
     {
         Assert.That(_tools.DesignateArea("paint", useSelection: false, 0, 0, 10, 10, ""), Does.StartWith("Error:").And.Contain("cut_plants"));
