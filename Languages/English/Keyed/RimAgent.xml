@@ -178,9 +178,7 @@
   <!-- Status strip and slash commands -->
   <RimAgent.Auto.StatusUnlimited>{0} tool calls used today (unlimited)</RimAgent.Auto.StatusUnlimited>
   <RimAgent.Save.ReloadedNotice>Reloaded {0} (attempt {1}/{2}): {3}</RimAgent.Save.ReloadedNotice>
-  <RimAgent.Mode.Status>Mode: {0}</RimAgent.Mode.Status>
   <RimAgent.Reasoning.Status>Reasoning: {0}</RimAgent.Reasoning.Status>
-  <RimAgent.Model.Status>Model: {0}</RimAgent.Model.Status>
   <RimAgent.Model.Default>Fallback</RimAgent.Model.Default>
   <RimAgent.Model.DefaultTip>Use the RimLLM Framework fallback chain.</RimAgent.Model.DefaultTip>
   <RimAgent.Model.FollowAgent>Default (agent's current model)</RimAgent.Model.FollowAgent>
@@ -192,14 +190,14 @@
   <RimAgent.Reasoning.High>High</RimAgent.Reasoning.High>
   <RimAgent.Reasoning.Routing>Auto</RimAgent.Reasoning.Routing>
   <RimAgent.Reasoning.RoutingTip>Use the decision model to classify each instruction into a task category and run it with that category's reasoning effort. The model stays the one selected in the model menu.</RimAgent.Reasoning.RoutingTip>
-  <RimAgent.Slash.Goal>Persistent goals: list, add, edit, clear, pause, resume</RimAgent.Slash.Goal>
+  <RimAgent.Slash.Goal>Persistent goals (view, add, draft, pause, resume, clear; edit and remove in the goal bar above the input box)</RimAgent.Slash.Goal>
   <RimAgent.Slash.Clear>Clear the conversation</RimAgent.Slash.Clear>
   <RimAgent.Slash.Compact>Compact context (summarize older history)</RimAgent.Slash.Compact>
   <RimAgent.Slash.Stop>Stop the running instruction</RimAgent.Slash.Stop>
   <RimAgent.Slash.Unknown>Unknown command: {0}. Type / to see the available commands.</RimAgent.Slash.Unknown>
   <RimAgent.Slash.Busy>The agent is working; /stop it or wait for it to finish.</RimAgent.Slash.Busy>
   <RimAgent.Goal.ListHeader>Persistent goals (run in order, separate from Autonomous mode):</RimAgent.Goal.ListHeader>
-  <RimAgent.Goal.Empty>No goals yet. Add one with /goal &lt;text&gt;, e.g. /goal research electricity.</RimAgent.Goal.Empty>
+  <RimAgent.Goal.Empty>No goals yet. Add one with /goal &lt;text&gt;, e.g. /goal research electricity.\nA strong goal reads: /goal &lt;end state&gt;, verified by &lt;checkable evidence&gt;, while preserving &lt;constraints&gt;; if blocked, report what was tried and what you need from me. Not sure how to phrase it? Use /goal draft &lt;plain description&gt; to have the agent draft one.</RimAgent.Goal.Empty>
   <RimAgent.Goal.Added>Queued goal #{0}; it will start shortly: {1}</RimAgent.Goal.Added>
   <RimAgent.Goal.Paused>Goal paused. Use /goal resume to continue.</RimAgent.Goal.Paused>
   <RimAgent.Goal.Resumed>Goal resumed and will continue.</RimAgent.Goal.Resumed>
@@ -213,17 +211,33 @@
   <RimAgent.Goal.Progress>Latest progress: {0}</RimAgent.Goal.Progress>
   <RimAgent.Goal.LastCompleted>Last completed: {0}</RimAgent.Goal.LastCompleted>
   <RimAgent.Goal.Edited>Updated goal #{0}: {1}</RimAgent.Goal.Edited>
-  <RimAgent.Goal.Show>Goal #{0}: {1}</RimAgent.Goal.Show>
-  <RimAgent.Goal.ShowUsage>Usage: /goal show &lt;number&gt;.</RimAgent.Goal.ShowUsage>
-  <RimAgent.Goal.EditUsage>Usage: /goal edit &lt;number&gt; &lt;new objective&gt;.</RimAgent.Goal.EditUsage>
   <RimAgent.Goal.Cleared>Cleared all goals.</RimAgent.Goal.Cleared>
   <RimAgent.Goal.TooLong>Goals are limited to {0} characters. Shorten the objective and try again.</RimAgent.Goal.TooLong>
   <RimAgent.Goal.Removed>Removed goal #{0}: {1}</RimAgent.Goal.Removed>
   <RimAgent.Goal.NoSuch>There is no goal #{0}. Use /goal to list them.</RimAgent.Goal.NoSuch>
-  <RimAgent.Goal.Full>Goal limit reached; remove some with /goal remove &lt;n&gt;.</RimAgent.Goal.Full>
+  <RimAgent.Goal.Full>The goal list is full. Remove some in the goal bar first.</RimAgent.Goal.Full>
   <RimAgent.Goal.AuditBlocked>Goal paused by decision audit (player input required): {0}</RimAgent.Goal.AuditBlocked>
   <RimAgent.Goal.AuditContinuing>Decision audit determined the goal is not yet finished; continuing: {0}</RimAgent.Goal.AuditContinuing>
   <RimAgent.Goal.AuditCompleted>Goal completed and verified by decision audit: {0}</RimAgent.Goal.AuditCompleted>
+  <RimAgent.Goal.EditInvalid>The goal cannot be empty, and the number must exist.</RimAgent.Goal.EditInvalid>
+  <RimAgent.Goal.DraftUsage>Usage: /goal draft &lt;plain description&gt;. The agent drafts a full goal into the input box for you to review before sending.</RimAgent.Goal.DraftUsage>
+  <RimAgent.Goal.UseWindow>To edit, read in full, or remove goals, expand the goal bar above the input box.</RimAgent.Goal.UseWindow>
+  <RimAgent.Goal.DraftReady>The goal draft is in the input box. Review it, then send to add it.</RimAgent.Goal.DraftReady>
+  <RimAgent.Goal.RemoveConfirm>Remove goal #{0}? This cannot be undone.\n\n{1}</RimAgent.Goal.RemoveConfirm>
+  <RimAgent.Goal.SaveButton>Save</RimAgent.Goal.SaveButton>
+  <RimAgent.Goal.CancelButton>Cancel</RimAgent.Goal.CancelButton>
+  <RimAgent.Goal.BarActive>Active goal</RimAgent.Goal.BarActive>
+  <RimAgent.Goal.BarPaused>Paused goal</RimAgent.Goal.BarPaused>
+  <RimAgent.Goal.BarTurns>turn {0}/{1}</RimAgent.Goal.BarTurns>
+  <RimAgent.Goal.BarMore>{0} more queued</RimAgent.Goal.BarMore>
+  <RimAgent.Goal.PauseTip>Pause goal</RimAgent.Goal.PauseTip>
+  <RimAgent.Goal.ResumeTip>Resume goal</RimAgent.Goal.ResumeTip>
+  <RimAgent.Goal.RemoveCurrentTip>Remove the current goal</RimAgent.Goal.RemoveCurrentTip>
+  <RimAgent.Goal.ExpandTip>Expand the goal list (edit or remove)</RimAgent.Goal.ExpandTip>
+  <RimAgent.Goal.CollapseTip>Collapse the goal list</RimAgent.Goal.CollapseTip>
+  <RimAgent.Goal.EditTip>Edit this goal</RimAgent.Goal.EditTip>
+  <RimAgent.Goal.RemoveTip>Remove this goal</RimAgent.Goal.RemoveTip>
+  <RimAgent.Reasoning.Tip>Reasoning effort</RimAgent.Reasoning.Tip>
 
   <RimAgent.Settings.CompactionHeader>When the chat gets long</RimAgent.Settings.CompactionHeader>
   <RimAgent.Settings.AutoCompact>Tidy up old tool results automatically</RimAgent.Settings.AutoCompact>

@@ -42,19 +42,50 @@ public partial class Window_Agent
         }
     }
 
-    private static void RunGoal(ColonyAgentSession session, string args)
+    private void RunGoal(ColonyAgentSession session, string args)
     {
         RimAgentGameComponent? component = RimAgentGameComponent.Instance;
         if (component == null) return;
+        if (SlashCommands.ParseGoal(args, out string description) == GoalAction.Draft && description.Length > 0)
+        {
+            if (session.IsBusy)
+            {
+                Notice(session, "RimAgent.Slash.Busy".Translate());
+                return;
+            }
+            Observe(session, DraftGoalAsync(session, description, BeginRunCts().Token));
+            return;
+        }
         string notice = GoalCommandHandler.Execute(
             component,
             args,
             () => session.HasPendingGoalConfirmation,
             () => session.DiscardPendingConfirmation(),
-            static (key, fmtArgs) => fmtArgs.Length == 0
-                ? key.Translate().ToString()
-                : key.Translate([.. fmtArgs.Select(static a => new NamedArgument(a, label: null))]).ToString());
+            TranslateGoal);
         if (notice.Length > 0) Notice(session, notice);
+    }
+
+    internal static string TranslateGoal(string key, object[] fmtArgs)
+    {
+        return fmtArgs.Length == 0
+            ? key.Translate().ToString()
+            : key.Translate([.. fmtArgs.Select(static a => new NamedArgument(a, label: null))]).ToString();
+    }
+
+    /// <summary>草稿只放進輸入框，不直接加入：Codex 的流程是起草後由玩家收緊條件再啟用。</summary>
+    private async Task<string?> DraftGoalAsync(ColonyAgentSession session, string description, CancellationToken cancellationToken)
+    {
+        string? reply = await session.SendAsync(GoalProgress.BuildDraftPrompt(description),
+            displayText: "/goal draft " + description, cancellationToken: cancellationToken);
+        if (reply == null) return null;
+        // 沒有草稿多半是模型先反問細節，回覆本身已在對話裡，不另外提示失敗。
+        string? draft = GoalProgress.ParseDraft(reply);
+        if (draft != null && _input.Trim().Length == 0)
+        {
+            _input = "/goal " + draft;
+            Notice(session, "RimAgent.Goal.DraftReady".Translate());
+        }
+        return reply;
     }
 
     private static void Notice(ColonyAgentSession session, string text)

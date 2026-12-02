@@ -30,6 +30,7 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalNeedsVerification = false;
             _goalAuditNote = null;
             _goalLastProgress = null;
+            _goalProgressLog.Clear();
             _goalPauseReason = GoalPauseReason.None;
             _goalNextRunAt = DateTime.MinValue;
             _goalNextRunTick = 0;
@@ -56,6 +57,7 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalNeedsVerification = false;
             _goalAuditNote = null;
             _goalLastProgress = null;
+            _goalProgressLog.Clear();
             _goalPauseReason = GoalPauseReason.None;
             _goalNextRunAt = DateTime.MinValue;
             _goalNextRunTick = 0;
@@ -81,6 +83,7 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalNeedsVerification = false;
             _goalAuditNote = null;
             _goalLastProgress = null;
+            _goalProgressLog.Clear();
             _goalNextRunAt = DateTime.MinValue;
             _goalNextRunTick = 0;
             if (_goalPauseReason != GoalPauseReason.User)
@@ -105,6 +108,7 @@ public partial class RimAgentGameComponent : IGoalStore
         _goalNeedsVerification = false;
         _goalAuditNote = null;
         _goalLastProgress = null;
+        _goalProgressLog.Clear();
         _lastCompletedGoal = null;
         _goalNextRunAt = DateTime.MinValue;
         _goalNextRunTick = 0;
@@ -171,7 +175,7 @@ public partial class RimAgentGameComponent : IGoalStore
             int instructionId = session.Transcript.CurrentInstructionId + 1;
             string? confirmationReport = session.PeekGoalConfirmationReport(objective);
             string? reply = await session.SendAsync(
-                GoalProgress.BuildPrompt(objective, confirmationReport, _goalNeedsVerification, _goalAuditNote),
+                GoalProgress.BuildPrompt(objective, confirmationReport, _goalNeedsVerification, _goalAuditNote, _goalProgressLog),
                 goalRun: true, displayText: objective, cancellationToken: cts.Token);
             if (reply != null && confirmationReport != null) session.TakeGoalConfirmationReport(objective);
             if (!GoalRunIsCurrent(objective, generation, cts)) return;
@@ -314,6 +318,7 @@ public partial class RimAgentGameComponent : IGoalStore
         if (reply != null && !session.HasPendingConfirmation)
         {
             _goalLastProgress = TranscriptEntryData.Truncate(GoalProgress.VisibleReply(reply));
+            GoalProgress.AppendProgress(_goalProgressLog, GoalProgress.FormatProgressEntry(decision.Turns, reply));
         }
         if (decision.Complete)
         {
@@ -326,6 +331,7 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalNeedsVerification = false;
             _goalAuditNote = null;
             _goalLastProgress = null;
+            _goalProgressLog.Clear();
             _goalPauseReason = GoalPauseReason.None;
             session.Transcript.Add(new TranscriptEntry
             {
@@ -359,6 +365,7 @@ public partial class RimAgentGameComponent : IGoalStore
         if (reply != null && !session.HasPendingConfirmation)
         {
             _goalLastProgress = TranscriptEntryData.Truncate(GoalProgress.VisibleReply(reply));
+            GoalProgress.AppendProgress(_goalProgressLog, GoalProgress.FormatProgressEntry(decision.Turns, reply));
         }
 
         // 審計只能否決完成，不能把沒有工具證據的回合升級成完成。
@@ -434,6 +441,7 @@ public partial class RimAgentGameComponent : IGoalStore
         _goalNeedsVerification = false;
         _goalAuditNote = null;
         _goalLastProgress = null;
+        _goalProgressLog.Clear();
         _goalPauseReason = GoalPauseReason.None;
         session.Transcript.Add(new TranscriptEntry
         {

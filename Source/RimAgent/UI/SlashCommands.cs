@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Linq;
 
 namespace RimAgent.UI;
@@ -24,12 +23,11 @@ public enum GoalAction
 {
     List,
     Add,
-    Remove,
-    Edit,
-    Show,
     Clear,
     Pause,
-    Resume
+    Resume,
+    Draft,
+    Manage
 }
 
 /// <summary>純字串邏輯，不得碰 Verse（供單元測試）。</summary>
@@ -93,69 +91,30 @@ public static class SlashCommands
                         && n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))];
     }
 
-    public static GoalAction ParseGoal(string? args, out int index, out string text)
+    /// <summary>
+    /// 對齊 Codex `/goal`：無參數檢視、文字新增、pause／resume／clear；另加 draft 起草。
+    /// 編輯與移除改由目標列處理；舊格式（show／edit／remove 單獨或後接序號）導向目標列，避免誤加成目標，其餘照常新增。
+    /// </summary>
+    public static GoalAction ParseGoal(string? args, out string text)
     {
-        index = 0;
         text = (args ?? string.Empty).Trim();
         if (text.Length == 0) return GoalAction.List;
 
-        if (TryParseSimpleCommand(text, out GoalAction simpleResult)) return simpleResult;
-        if (TryParseShowCommand(text, out index)) return GoalAction.Show;
-        if (TryParseEditCommand(text, out index, out string rest))
+        int space = text.IndexOfAny([' ', '\t', '\r', '\n']);
+        string head = (space < 0 ? text : text.Substring(0, space)).ToLowerInvariant();
+        string rest = space < 0 ? string.Empty : text.Substring(space + 1).Trim();
+        switch (head)
         {
-            text = rest;
-            return GoalAction.Edit;
+            case "pause" when rest.Length == 0: return GoalAction.Pause;
+            case "resume" when rest.Length == 0: return GoalAction.Resume;
+            case "clear" when rest.Length == 0: return GoalAction.Clear;
+            case "draft":
+                text = rest;
+                return GoalAction.Draft;
+            case "show" or "edit" or "remove" when rest.Length == 0 || char.IsAsciiDigit(rest[0]):
+                return GoalAction.Manage;
+            default:
+                return GoalAction.Add;
         }
-        if (TryParseRemoveCommand(text, out index)) return GoalAction.Remove;
-        return GoalAction.Add;
-    }
-
-    private static bool TryParseSimpleCommand(string text, out GoalAction result)
-    {
-        result = text.ToLowerInvariant() switch
-        {
-            "pause" => GoalAction.Pause,
-            "resume" => GoalAction.Resume,
-            "clear" => GoalAction.Clear,
-            "show" => GoalAction.Show,
-            "edit" => GoalAction.Edit,
-            "remove" => GoalAction.Remove,
-            _ => GoalAction.List
-        };
-        return result != GoalAction.List;
-    }
-
-    private static bool TryParseShowCommand(string text, out int index)
-    {
-        index = 0;
-        if (text.StartsWith("show ", StringComparison.OrdinalIgnoreCase))
-            return int.TryParse(text.Substring(5).Trim(), CultureInfo.InvariantCulture, out index);
-        return false;
-    }
-
-    private static bool TryParseEditCommand(string text, out int index, out string rest)
-    {
-        index = 0;
-        rest = string.Empty;
-        if (!text.StartsWith("edit ", StringComparison.OrdinalIgnoreCase)) return false;
-        string trimmed = text.Substring(5).Trim();
-        int separator = trimmed.IndexOf(' ', StringComparison.Ordinal);
-        if (!int.TryParse(separator < 0 ? trimmed : trimmed.Substring(0, separator), CultureInfo.InvariantCulture, out index)) return false;
-        rest = separator < 0 ? string.Empty : trimmed.Substring(separator + 1).Trim();
-        return true;
-    }
-
-    private static bool TryParseRemoveCommand(string text, out int index)
-    {
-        index = 0;
-        if (text.StartsWith("remove ", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!int.TryParse(text.Substring(7).Trim(), CultureInfo.InvariantCulture, out index))
-            {
-                index = 0;
-            }
-            return true;
-        }
-        return false;
     }
 }

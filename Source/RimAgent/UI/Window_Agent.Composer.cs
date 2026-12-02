@@ -1,0 +1,485 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using RimAgent.Agent;
+using RimLLM_Framework;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace RimAgent.UI;
+
+public partial class Window_Agent
+{
+    private const float ComposerPad = 6f;
+    private const float InputRowHeight = 30f;
+    private const float ControlsRowHeight = 24f;
+    private const float GoalBarHeight = 26f;
+    private const float GoalIconSize = 16f;
+    private const float GoalNumberWidth = 22f;
+    private const float GoalRowActionsWidth = 92f;
+    private const float GoalEditMinHeight = 72f;
+    private const string GoalEditControlName = "RimAgentGoalEdit";
+    private const float GoalRowGap = 4f;
+    private const float SendButtonWidth = 56f;
+    private const float ModelLabelMaxWidth = 180f;
+
+    private static readonly Color GoalBarColor = new(0.10f, 0.14f, 0.19f, 0.92f);
+    private static readonly Color DropdownHoverColor = new(1f, 1f, 1f, 0.08f);
+
+    private bool _goalsExpanded;
+    private int _editingGoal = -1;
+    private string _goalEditBuffer = string.Empty;
+    private Vector2 _goalListScroll;
+    private readonly Dictionary<string, float> _tinyWidths = new(StringComparer.Ordinal);
+    private int _goalHeightsKey;
+    private readonly List<float> _goalHeights = [];
+    private float _goalHeightsTotal;
+
+    private static float ComposerHeight => ComposerPad * 2f + InputRowHeight + ControlsRowHeight;
+
+    private float GoalAreaHeight(IReadOnlyList<string> goals, float width, float maxListHeight)
+    {
+        if (goals.Count == 0)
+        {
+            _goalsExpanded = false;
+            _editingGoal = -1;
+            return 0f;
+        }
+        return _goalsExpanded ? GoalBarHeight + Mathf.Min(GoalListHeight(goals, width), maxListHeight) : GoalBarHeight;
+    }
+
+    /// <summary>IMGUI 每幀呼叫多次；目標、寬度或編輯內容沒變就沿用上次量的列高。</summary>
+    private float GoalListHeight(IReadOnlyList<string> goals, float width)
+    {
+        var hash = new HashCode();
+        hash.Add(width);
+        hash.Add(_editingGoal);
+        if (_editingGoal >= 0) hash.Add(_goalEditBuffer, StringComparer.Ordinal);
+        foreach (string goal in goals) hash.Add(goal, StringComparer.Ordinal);
+        int key = hash.ToHashCode();
+        if (key == _goalHeightsKey && _goalHeights.Count == goals.Count) return _goalHeightsTotal;
+
+        float textWidth = GoalTextWidth(width);
+        GameFont old = Text.Font;
+        Text.Font = GameFont.Small;
+        _goalHeights.Clear();
+        float total = GoalRowGap;
+        for (int i = 0; i < goals.Count; i++)
+        {
+            float h = i == _editingGoal
+                ? Mathf.Max(GoalEditMinHeight, Text.CalcHeight(_goalEditBuffer, textWidth) + 8f)
+                : Mathf.Max(GoalIconSize + 6f, Text.CalcHeight(goals[i], textWidth));
+            _goalHeights.Add(h);
+            total += h + GoalRowGap;
+        }
+        Text.Font = old;
+        _goalHeightsKey = key;
+        _goalHeightsTotal = total;
+        return total;
+    }
+
+    private static float GoalTextWidth(float width) => width - ComposerPad * 2f - 16f - GoalNumberWidth - GoalRowActionsWidth - GoalRowGap * 2f;
+
+    private void DrawComposer(Rect rect, RimAgentGameComponent component, ColonyAgentSession session)
+    {
+        DrawRoundedBox(rect, ControlBgColor, ControlBorderColor);
+        var inputRow = new Rect(rect.x + ComposerPad, rect.y + ComposerPad, rect.width - ComposerPad * 2f, InputRowHeight);
+        var controls = new Rect(inputRow.x, inputRow.yMax, inputRow.width, ControlsRowHeight);
+        var sendRect = new Rect(controls.xMax - SendButtonWidth, controls.y + 1f, SendButtonWidth, controls.height - 2f);
+        DrawBottomBar(inputRow, sendRect, session);
+        DrawComposerControls(new Rect(controls.x, controls.y, controls.width - SendButtonWidth - 6f, controls.height), component, session);
+    }
+
+    private void DrawComposerControls(Rect rect, RimAgentGameComponent component, ColonyAgentSession session)
+    {
+        RimAgentSettings? settings = RimAgentMod.Settings;
+        // 執行或思考中也能切換：模式、思考強度與模型都是即時同步，下一次呼叫生效。
+        bool enabled = settings != null;
+
+        float left = rect.x;
+        string modeLabel = _modeLabel.Get(session.Mode, ModeLabel);
+        Rect modeRect = TextDropdownRect(left, rect, modeLabel);
+        if (DrawTextDropdown(modeRect, modeLabel, ModeDescription(session.Mode), enabled)) OpenModeMenu(settings);
+        left = modeRect.xMax + 2f;
+
+        // 執行中停用：復原會與進行中的指令搶同一批設定。
+        if (session.Undo.CanUndo)
+        {
+            string undo = "RimAgent.Undo.Button".Translate();
+            Rect undoRect = TextDropdownRect(left, rect, undo);
+            if (DrawTextDropdown(undoRect, undo, "RimAgent.Undo.Tip".Translate(), !session.IsBusy)) session.UndoLast();
+            left = undoRect.xMax + 2f;
+        }
+
+        float right = rect.xMax;
+        ReasoningLevel level = settings != null ? settings.reasoning : ReasoningLevel.Auto;
+        bool routing = settings != null && settings.reasoningRouting;
+        string reasoning = _reasoningLabel.Get(routing ? -1 : (int)level,
+            key => key < 0 ? "RimAgent.Reasoning.Routing".Translate().ToString() : ReasoningLabel((ReasoningLevel)key));
+        float reasoningWidth = MeasureTiny(reasoning) + 12f;
+        var reasoningRect = new Rect(right - reasoningWidth, rect.y + 2f, reasoningWidth, rect.height - 4f);
+        if (DrawTextDropdown(reasoningRect, reasoning, "RimAgent.Reasoning.Tip".Translate(), enabled)) OpenReasoningMenu(settings);
+        right = reasoningRect.x - 2f;
+
+        string model = settings != null ? settings.agentModel ?? string.Empty : string.Empty;
+        string modelLabel = _modelLabel.Get(model, ModelShortName);
+        float modelWidth = Mathf.Min(MeasureTiny(modelLabel) + 12f, ModelLabelMaxWidth, Mathf.Max(0f, right - left - 4f));
+        var modelRect = new Rect(right - modelWidth, rect.y + 2f, modelWidth, rect.height - 4f);
+        Text.Font = GameFont.Tiny;
+        string shownModel = modelLabel.Truncate(modelWidth - 8f);
+        Text.Font = GameFont.Small;
+        if (modelWidth > 24f && DrawTextDropdown(modelRect, shownModel,string.IsNullOrEmpty(model) ? "RimAgent.Model.DefaultTip".Translate().ToString() : model, enabled))
+        {
+            OpenModelMenu(settings);
+        }
+        right = modelRect.x - 2f;
+
+        if (RimAgentGameComponent.AutonomousEnabled && right - left > 40f)
+        {
+            Text.Font = GameFont.Tiny;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            GUI.color = ToolTextColor;
+            string usage = _autoUsageLabel.Get(component.AutonomousToolsUsed, used => "RimAgent.Auto.StatusUnlimited".Translate(used).ToString());
+            Widgets.Label(new Rect(left + 4f, rect.y + 2f, right - left - 4f, rect.height), usage.Truncate(right - left - 4f));
+            GUI.color = Color.white;
+            Text.Anchor = TextAnchor.UpperLeft;
+            Text.Font = GameFont.Small;
+        }
+    }
+
+    private Rect TextDropdownRect(float x, Rect row, string label)
+    {
+        return new Rect(x, row.y + 2f, MeasureTiny(label) + 12f, row.height - 4f);
+    }
+
+    private float MeasureTiny(string label)
+    {
+        if (_tinyWidths.TryGetValue(label, out float width)) return width;
+        GameFont old = Text.Font;
+        Text.Font = GameFont.Tiny;
+        width = Mathf.Ceil(Text.CalcSize(label).x);
+        Text.Font = old;
+        if (_tinyWidths.Count > 64) _tinyWidths.Clear();
+        _tinyWidths[label] = width;
+        return width;
+    }
+
+    private static bool DrawTextDropdown(Rect rect, string label, string? tip, bool enabled)
+    {
+        bool hover = enabled && Mouse.IsOver(rect);
+        if (hover) DrawRoundedBox(rect, DropdownHoverColor, Color.clear);
+        Text.Font = GameFont.Tiny;
+        Text.Anchor = TextAnchor.MiddleCenter;
+        Color textColor = hover ? TitleColor : ToolTextColor;
+        GUI.color = enabled ? textColor : new Color(0.45f, 0.45f, 0.45f);
+        // 遊戲字型的中文字形偏上約 2px（截圖量得），文字框下移補正才會視覺置中。
+        Widgets.Label(new Rect(rect.x, rect.y + 2f, rect.width, rect.height), label);
+        GUI.color = Color.white;
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
+        if (tip != null && Mouse.IsOver(rect)) TooltipHandler.TipRegion(rect, tip);
+        return enabled && Widgets.ButtonInvisible(rect);
+    }
+
+    private static void OpenModeMenu(RimAgentSettings? settings)
+    {
+        var options = new List<FloatMenuOption>();
+        foreach (AgentMode mode in new[] { AgentMode.Confirm, AgentMode.Execute, AgentMode.Auto, AgentMode.Autonomous })
+        {
+            options.Add(new FloatMenuOption(ModeLabel(mode), () => SetMode(settings, mode))
+            {
+                tooltip = new TipSignal(ModeDescription(mode))
+            });
+        }
+        Find.WindowStack.Add(new FloatMenu(options));
+    }
+
+    private static void OpenReasoningMenu(RimAgentSettings? settings)
+    {
+        var options = new List<FloatMenuOption>();
+        if (DecisionServiceFactory.CanUseDecisionModel())
+        {
+            options.Add(new FloatMenuOption("RimAgent.Reasoning.Routing".Translate(), () => SetReasoningRouting(settings))
+            {
+                tooltip = new TipSignal("RimAgent.Reasoning.RoutingTip".Translate())
+            });
+        }
+        foreach (ReasoningLevel level in Enum.GetValues<ReasoningLevel>())
+        {
+            options.Add(new FloatMenuOption(ReasoningLabel(level), () => SetReasoning(settings, level)));
+        }
+        Find.WindowStack.Add(new FloatMenu(options));
+    }
+
+    private void OpenModelMenu(RimAgentSettings? settings)
+    {
+        var options = new List<FloatMenuOption>
+        {
+            new("RimAgent.Model.Default".Translate(), () => SetModel(settings, string.Empty))
+            {
+                tooltip = new TipSignal("RimAgent.Model.DefaultTip".Translate())
+            }
+        };
+        foreach (string entry in ModelSlots.ConfiguredModels())
+        {
+            options.Add(new FloatMenuOption(entry, () => SetModel(settings, entry)));
+        }
+        Find.WindowStack.Add(new FloatMenu(options));
+    }
+
+    private void DrawGoalBar(Rect rect, RimAgentGameComponent component, ColonyAgentSession session)
+    {
+        IReadOnlyList<string> goals = component.Goals;
+        DrawRoundedBox(rect, GoalBarColor, ControlBorderColor);
+        var header = new Rect(rect.x + ComposerPad, rect.y, rect.width - ComposerPad * 2f, GoalBarHeight);
+
+        float iconY = header.y + (GoalBarHeight - GoalIconSize) / 2f;
+        var expandRect = new Rect(header.xMax - GoalIconSize, iconY, GoalIconSize, GoalIconSize);
+        var removeRect = new Rect(expandRect.x - GoalIconSize - 8f, iconY, GoalIconSize, GoalIconSize);
+        var pauseRect = new Rect(removeRect.x - GoalIconSize - 8f, iconY, GoalIconSize, GoalIconSize);
+
+        bool paused = component.GoalPaused;
+        if (Widgets.ButtonImage(pauseRect, paused ? TexButton.SpeedButtonTextures[1] : TexButton.SpeedButtonTextures[0]))
+        {
+            RunGoal(session, paused ? "resume" : "pause");
+        }
+        TooltipHandler.TipRegion(pauseRect, (paused ? "RimAgent.Goal.ResumeTip" : "RimAgent.Goal.PauseTip").Translate());
+        if (Widgets.ButtonImage(removeRect, TexButton.Delete)) ConfirmRemoveGoal(component, session, 0);
+        TooltipHandler.TipRegion(removeRect, "RimAgent.Goal.RemoveCurrentTip".Translate());
+        if (Widgets.ButtonImage(expandRect, _goalsExpanded ? TexButton.ReorderDown : TexButton.ReorderUp)) ToggleGoalList();
+        TooltipHandler.TipRegion(expandRect, (_goalsExpanded ? "RimAgent.Goal.CollapseTip" : "RimAgent.Goal.ExpandTip").Translate());
+
+        var textRect = new Rect(header.x, header.y, pauseRect.x - header.x - 8f, GoalBarHeight);
+        DrawGoalSummary(textRect, component, goals);
+        if (Widgets.ButtonInvisible(textRect)) ToggleGoalList();
+
+        if (_goalsExpanded)
+        {
+            var listRect = new Rect(header.x, header.yMax, header.width, rect.yMax - header.yMax);
+            DrawGoalList(listRect, component, session, goals);
+        }
+    }
+
+    internal void ToggleGoalList()
+    {
+        _goalsExpanded = !_goalsExpanded;
+        _editingGoal = -1;
+    }
+
+    private readonly TextCache<bool> _goalTitleLabel = new();
+    private readonly TextCache<(GoalPauseReason Reason, int Turns, int Count)> _goalStatusLabel = new();
+    private readonly TextCache<(string Goal, float Width)> _goalTruncated = new();
+
+    private void DrawGoalSummary(Rect rect, RimAgentGameComponent component, IReadOnlyList<string> goals)
+    {
+        bool paused = component.GoalPaused;
+        string title = _goalTitleLabel.Get(paused, p => (p ? "RimAgent.Goal.BarPaused" : "RimAgent.Goal.BarActive").Translate().ToString());
+        string status = _goalStatusLabel.Get((component.CurrentGoalPauseReason, component.GoalTurns, goals.Count), key =>
+        {
+            // 玩家手動暫停時標題已寫「已暫停」，只有受阻、回合上限等系統原因才另外標示。
+            string text = key.Reason is GoalPauseReason.None or GoalPauseReason.User
+                ? "RimAgent.Goal.BarTurns".Translate(key.Turns, GoalProgress.MaxTurns).ToString()
+                : GoalCommandHandler.GetGoalStateTranslationKey(component).Translate().ToString();
+            if (key.Count > 1) text += " • " + "RimAgent.Goal.BarMore".Translate(key.Count - 1);
+            return " • " + text;
+        });
+
+        float titleWidth = MeasureTiny(title);
+        float statusWidth = Mathf.Min(MeasureTiny(status), rect.width * 0.4f);
+        float goalWidth = Mathf.Max(0f, rect.width - titleWidth - 6f - statusWidth);
+        Text.Font = GameFont.Tiny;
+        // 目標最長數千字，逐字截斷很貴，同一個目標與寬度只截一次。
+        string shownGoal = _goalTruncated.Get((goals[0], goalWidth), key => key.Goal.Replace('\r', ' ').Replace('\n', ' ').Truncate(key.Width));
+        Text.Anchor = TextAnchor.MiddleLeft;
+        Text.WordWrap = false;
+        var labelRect = new Rect(rect.x, rect.y + 2f, rect.width, rect.height);
+        GUI.color = paused ? PauseColor : TitleColor;
+        Widgets.Label(labelRect, title);
+        GUI.color = ToolTextColor;
+        Widgets.Label(new Rect(rect.x + titleWidth + 6f, labelRect.y, goalWidth, rect.height), shownGoal);
+        float statusX = rect.x + titleWidth + 6f + MeasureTiny(shownGoal);
+        GUI.color = new Color(0.55f, 0.6f, 0.66f);
+        Widgets.Label(new Rect(statusX, labelRect.y, rect.xMax - statusX, rect.height), status);
+        GUI.color = Color.white;
+        Text.WordWrap = true;
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
+    }
+
+    private void DrawGoalList(Rect rect, RimAgentGameComponent component, ColonyAgentSession session, IReadOnlyList<string> goals)
+    {
+        if (_editingGoal >= goals.Count) _editingGoal = -1;
+        Widgets.DrawLineHorizontal(rect.x, rect.y, rect.width, DividerColor);
+        float viewWidth = rect.width - 16f;
+        float textWidth = GoalTextWidth(rect.width + ComposerPad * 2f);
+        float total = GoalListHeight(goals, rect.width + ComposerPad * 2f);
+        Text.Font = GameFont.Small;
+
+        // 先畫完再改佇列：迴圈中刪除會讓後面的列錯位。
+        int saveIndex = -1, removeIndex = -1;
+        Widgets.BeginScrollView(rect, ref _goalListScroll, new Rect(0f, 0f, viewWidth, total));
+        float y = GoalRowGap;
+        for (int i = 0; i < goals.Count; i++)
+        {
+            float h = _goalHeights[i];
+            GUI.color = ToolTextColor;
+            Widgets.Label(new Rect(0f, y, GoalNumberWidth, h), (i + 1).ToString(CultureInfo.InvariantCulture) + ".");
+            GUI.color = Color.white;
+            var textRect = new Rect(GoalNumberWidth + GoalRowGap, y, textWidth, h);
+            float actionsX = textRect.xMax + GoalRowGap;
+            if (i == _editingGoal)
+            {
+                GUI.SetNextControlName(GoalEditControlName);
+                _goalEditBuffer = Widgets.TextArea(textRect, _goalEditBuffer);
+                var saveRect = new Rect(actionsX, y, GoalRowActionsWidth / 2f - 2f, ControlsRowHeight - 2f);
+                var cancelRect = new Rect(saveRect.xMax + 4f, y, saveRect.width, saveRect.height);
+                if (DrawUnifiedButton(saveRect, "RimAgent.Goal.SaveButton".Translate(), ToolActionColor, ToolActionColor, enabled: true, GameFont.Tiny)) saveIndex = i;
+                if (DrawUnifiedButton(cancelRect, "RimAgent.Goal.CancelButton".Translate(), ControlBorderColor, TitleColor, enabled: true, GameFont.Tiny)) _editingGoal = -1;
+            }
+            else
+            {
+                Widgets.Label(textRect, goals[i]);
+                var removeRect = new Rect(textRect.xMax + GoalRowActionsWidth - GoalIconSize, y + 3f, GoalIconSize, GoalIconSize);
+                var editRect = new Rect(removeRect.x - GoalIconSize - 8f, y + 3f, GoalIconSize, GoalIconSize);
+                if (Widgets.ButtonImage(editRect, TexButton.Rename))
+                {
+                    _editingGoal = i;
+                    _goalEditBuffer = goals[i];
+                }
+                TooltipHandler.TipRegion(editRect, "RimAgent.Goal.EditTip".Translate());
+                if (Widgets.ButtonImage(removeRect, TexButton.Delete)) removeIndex = i;
+                TooltipHandler.TipRegion(removeRect, "RimAgent.Goal.RemoveTip".Translate());
+            }
+            y += h + GoalRowGap;
+        }
+        Widgets.EndScrollView();
+
+        if (saveIndex >= 0) SaveGoalEdit(component, session, saveIndex);
+        else if (removeIndex >= 0) ConfirmRemoveGoal(component, session, removeIndex);
+    }
+
+    private void SaveGoalEdit(RimAgentGameComponent component, ColonyAgentSession session, int index)
+    {
+        string notice = GoalCommandHandler.Edit(component, index + 1, _goalEditBuffer,
+            () => session.HasPendingGoalConfirmation, () => session.DiscardPendingConfirmation(), TranslateGoal);
+        if (notice.Length > 0) Notice(session, notice);
+        if (index < component.Goals.Count && component.Goals[index] == _goalEditBuffer.Trim()) _editingGoal = -1;
+    }
+
+    /// <summary>確認視窗開著時佇列可能變動（目標完成、玩家另外刪除），按下確認時以目標文字重新找位置。</summary>
+    private void ConfirmRemoveGoal(RimAgentGameComponent component, ColonyAgentSession session, int index)
+    {
+        string goal = component.Goals[index];
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "RimAgent.Goal.RemoveConfirm".Translate(index + 1, goal),
+            () =>
+            {
+                int current = IndexOfGoal(component.Goals, goal);
+                if (current >= 0) RemoveGoal(component, session, current);
+            },
+            destructive: true));
+    }
+
+    private static int IndexOfGoal(IReadOnlyList<string> goals, string goal)
+    {
+        for (int i = 0; i < goals.Count; i++)
+        {
+            if (string.Equals(goals[i], goal, StringComparison.Ordinal)) return i;
+        }
+        return -1;
+    }
+
+    private void RemoveGoal(RimAgentGameComponent component, ColonyAgentSession session, int index)
+    {
+        string notice = GoalCommandHandler.Remove(component, index + 1,
+            () => session.HasPendingGoalConfirmation, () => session.DiscardPendingConfirmation(), TranslateGoal);
+        if (notice.Length > 0) Notice(session, notice);
+        if (_editingGoal == index) _editingGoal = -1;
+        else if (_editingGoal > index) _editingGoal--;
+    }
+
+    private static bool DrawUnifiedButton(Rect rect, string label, Color borderColor, Color textColor, bool enabled, GameFont font = GameFont.Small)
+    {
+        Color bg = enabled ? ControlBgColor : new Color(0.05f, 0.07f, 0.09f, 0.5f);
+        bool hover = Mouse.IsOver(rect) && enabled;
+        if (hover) bg = Color.Lerp(bg, Color.white, 0.10f);
+        DrawRoundedBox(rect, bg, enabled ? borderColor : ControlBorderColor);
+
+        Text.Anchor = TextAnchor.MiddleCenter;
+        Text.Font = font;
+        GUI.color = enabled ? textColor : new Color(0.45f, 0.45f, 0.45f);
+        // 遊戲字型的中文字形偏上約 2px（截圖量得），文字框下移補正才會視覺置中。
+        Widgets.Label(new Rect(rect.x, rect.y + 2f, rect.width, rect.height), label);
+        GUI.color = Color.white;
+        Text.Font = GameFont.Small;
+        Text.Anchor = TextAnchor.UpperLeft;
+
+        return enabled && Widgets.ButtonInvisible(rect);
+    }
+
+    private static string ModeLabel(AgentMode mode)
+    {
+        return mode switch
+        {
+            AgentMode.Confirm => (string)"RimAgent.Settings.Mode.Confirm".Translate(),
+            AgentMode.Execute => (string)"RimAgent.Settings.Mode.Execute".Translate(),
+            AgentMode.Auto => (string)"RimAgent.Settings.Mode.Auto".Translate(),
+            _ => (string)"RimAgent.Settings.Mode.Autonomous".Translate(),
+        };
+    }
+
+    private static string ModeDescription(AgentMode mode)
+    {
+        return mode switch
+        {
+            AgentMode.Confirm => (string)"RimAgent.Settings.Mode.ConfirmDesc".Translate(),
+            AgentMode.Execute => (string)"RimAgent.Settings.Mode.ExecuteDesc".Translate(),
+            AgentMode.Auto => (string)"RimAgent.Settings.Mode.AutoDesc".Translate(),
+            _ => (string)"RimAgent.Settings.Mode.AutonomousDesc".Translate(),
+        };
+    }
+
+    private static string ReasoningLabel(ReasoningLevel level)
+    {
+        return RimAgentMod.ReasoningKey(level).Translate();
+    }
+
+    private static void SetMode(RimAgentSettings? settings, AgentMode mode)
+    {
+        if (settings == null || settings.mode == mode) return;
+        settings.mode = mode;
+        settings.Write();
+    }
+
+    private static void SetReasoning(RimAgentSettings? settings, ReasoningLevel level)
+    {
+        if (settings == null || (settings.reasoning == level && !settings.reasoningRouting)) return;
+        settings.reasoning = level;
+        settings.reasoningRouting = false;
+        settings.Write();
+    }
+
+    private static void SetReasoningRouting(RimAgentSettings? settings)
+    {
+        if (settings == null || settings.reasoningRouting) return;
+        settings.reasoningRouting = true;
+        settings.Write();
+    }
+
+    private void SetModel(RimAgentSettings? settings, string model)
+    {
+        if (settings == null || string.Equals(settings.agentModel, model, StringComparison.Ordinal)) return;
+        settings.agentModel = model;
+        settings.Write();
+        ProbeCapabilities();
+    }
+
+    private static string ModelShortName(string? model)
+    {
+        if (string.IsNullOrWhiteSpace(model)) return "RimAgent.Model.Default".Translate();
+        string trimmed = model.Trim();
+        int colon = trimmed.IndexOf(':', StringComparison.Ordinal);
+        return colon > 0 && colon < trimmed.Length - 1 ? trimmed.Substring(colon + 1) : trimmed;
+    }
+}

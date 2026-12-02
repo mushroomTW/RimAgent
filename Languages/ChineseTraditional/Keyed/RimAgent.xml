@@ -178,9 +178,7 @@
   <!-- 狀態列與斜線指令 -->
   <RimAgent.Auto.StatusUnlimited>今日自主任務已呼叫 {0} 次 (無上限)</RimAgent.Auto.StatusUnlimited>
   <RimAgent.Save.ReloadedNotice>已讀回存檔 {0}（第 {1}/{2} 次）：{3}</RimAgent.Save.ReloadedNotice>
-  <RimAgent.Mode.Status>模式：{0}</RimAgent.Mode.Status>
   <RimAgent.Reasoning.Status>推理：{0}</RimAgent.Reasoning.Status>
-  <RimAgent.Model.Status>模型：{0}</RimAgent.Model.Status>
   <RimAgent.Model.Default>備援</RimAgent.Model.Default>
   <RimAgent.Model.DefaultTip>依 RimLLM Framework 的備援鏈選擇模型。</RimAgent.Model.DefaultTip>
   <RimAgent.Model.FollowAgent>默認（Agent 當前模型）</RimAgent.Model.FollowAgent>
@@ -192,14 +190,14 @@
   <RimAgent.Reasoning.High>高</RimAgent.Reasoning.High>
   <RimAgent.Reasoning.Routing>自動</RimAgent.Reasoning.Routing>
   <RimAgent.Reasoning.RoutingTip>由決策模型將每句指令分類至任務類別，並以該類別設定的思考強度執行；模型維持模型選單所選的那一個。</RimAgent.Reasoning.RoutingTip>
-  <RimAgent.Slash.Goal>持續目標（列出、新增、修改、清空、暫停與恢復）</RimAgent.Slash.Goal>
+  <RimAgent.Slash.Goal>持續目標（檢視、新增、draft 起草、pause、resume、clear；編輯與刪除在輸入框上方的目標列）</RimAgent.Slash.Goal>
   <RimAgent.Slash.Clear>清除對話</RimAgent.Slash.Clear>
   <RimAgent.Slash.Compact>壓縮上下文（摘要折疊較舊的對話）</RimAgent.Slash.Compact>
   <RimAgent.Slash.Stop>停止執行中的指令</RimAgent.Slash.Stop>
   <RimAgent.Slash.Unknown>未知指令：{0}。輸入 / 查看可用指令。</RimAgent.Slash.Unknown>
   <RimAgent.Slash.Busy>Agent 執行中，請先 /stop 或等它完成。</RimAgent.Slash.Busy>
   <RimAgent.Goal.ListHeader>持續目標（依序執行，與自主模式分開）：</RimAgent.Goal.ListHeader>
-  <RimAgent.Goal.Empty>還沒有目標。用 /goal &lt;文字&gt; 新增，例如 /goal 研發電力。</RimAgent.Goal.Empty>
+  <RimAgent.Goal.Empty>還沒有目標。用 /goal &lt;文字&gt; 新增，例如 /goal 研發電力。\n好的目標寫成：/goal &lt;要達成的狀態&gt;，以&lt;可檢查的證據&gt;確認，同時保持&lt;不能退步的限制&gt;；卡住時說明試過什麼、需要我提供什麼。不確定怎麼寫，用 /goal draft &lt;白話描述&gt; 請代理起草。</RimAgent.Goal.Empty>
   <RimAgent.Goal.Added>已加入目標 #{0}，即將開始或排隊：{1}</RimAgent.Goal.Added>
   <RimAgent.Goal.Paused>目標已暫停。使用 /goal resume 繼續。</RimAgent.Goal.Paused>
   <RimAgent.Goal.Resumed>目標已恢復，將繼續執行。</RimAgent.Goal.Resumed>
@@ -213,17 +211,33 @@
   <RimAgent.Goal.Progress>最近進展：{0}</RimAgent.Goal.Progress>
   <RimAgent.Goal.LastCompleted>最近完成：{0}</RimAgent.Goal.LastCompleted>
   <RimAgent.Goal.Edited>已更新目標 #{0}：{1}</RimAgent.Goal.Edited>
-  <RimAgent.Goal.Show>目標 #{0}：{1}</RimAgent.Goal.Show>
-  <RimAgent.Goal.ShowUsage>用法：/goal show &lt;序號&gt;。</RimAgent.Goal.ShowUsage>
-  <RimAgent.Goal.EditUsage>用法：/goal edit &lt;序號&gt; &lt;新目標&gt;。</RimAgent.Goal.EditUsage>
   <RimAgent.Goal.Cleared>已清空所有目標。</RimAgent.Goal.Cleared>
   <RimAgent.Goal.TooLong>目標最多 {0} 字，請縮短後再送出。</RimAgent.Goal.TooLong>
   <RimAgent.Goal.Removed>已刪除目標 #{0}：{1}</RimAgent.Goal.Removed>
   <RimAgent.Goal.NoSuch>沒有第 {0} 個目標。用 /goal 查看清單。</RimAgent.Goal.NoSuch>
-  <RimAgent.Goal.Full>目標數已達上限，先用 /goal remove &lt;n&gt; 刪掉幾個。</RimAgent.Goal.Full>
+  <RimAgent.Goal.Full>目標數已達上限，先在目標列刪掉幾個。</RimAgent.Goal.Full>
   <RimAgent.Goal.AuditBlocked>目標經決策模型審計暫停（需要玩家介入）：{0}</RimAgent.Goal.AuditBlocked>
   <RimAgent.Goal.AuditContinuing>決策模型審計判定目標尚未完成，繼續執行：{0}</RimAgent.Goal.AuditContinuing>
   <RimAgent.Goal.AuditCompleted>目標已通過決策模型審計確認完成：{0}</RimAgent.Goal.AuditCompleted>
+  <RimAgent.Goal.EditInvalid>目標內容不能空白，且序號必須存在。</RimAgent.Goal.EditInvalid>
+  <RimAgent.Goal.DraftUsage>用法：/goal draft &lt;白話描述&gt;。代理會起草一個完整目標放進輸入框，你檢查修改後再送出。</RimAgent.Goal.DraftUsage>
+  <RimAgent.Goal.UseWindow>編輯、查看全文與刪除目標，請展開輸入框上方的目標列。</RimAgent.Goal.UseWindow>
+  <RimAgent.Goal.DraftReady>目標草稿已放進輸入框，檢查修改後按送出即可加入。</RimAgent.Goal.DraftReady>
+  <RimAgent.Goal.RemoveConfirm>刪除目標 #{0}？刪除後無法復原。\n\n{1}</RimAgent.Goal.RemoveConfirm>
+  <RimAgent.Goal.SaveButton>儲存</RimAgent.Goal.SaveButton>
+  <RimAgent.Goal.CancelButton>取消</RimAgent.Goal.CancelButton>
+  <RimAgent.Goal.BarActive>進行中的目標</RimAgent.Goal.BarActive>
+  <RimAgent.Goal.BarPaused>已暫停的目標</RimAgent.Goal.BarPaused>
+  <RimAgent.Goal.BarTurns>第 {0}/{1} 輪</RimAgent.Goal.BarTurns>
+  <RimAgent.Goal.BarMore>另 {0} 個排隊</RimAgent.Goal.BarMore>
+  <RimAgent.Goal.PauseTip>暫停目標</RimAgent.Goal.PauseTip>
+  <RimAgent.Goal.ResumeTip>恢復目標</RimAgent.Goal.ResumeTip>
+  <RimAgent.Goal.RemoveCurrentTip>刪除目前的目標</RimAgent.Goal.RemoveCurrentTip>
+  <RimAgent.Goal.ExpandTip>展開目標清單（可編輯或刪除）</RimAgent.Goal.ExpandTip>
+  <RimAgent.Goal.CollapseTip>收合目標清單</RimAgent.Goal.CollapseTip>
+  <RimAgent.Goal.EditTip>編輯這個目標</RimAgent.Goal.EditTip>
+  <RimAgent.Goal.RemoveTip>刪除這個目標</RimAgent.Goal.RemoveTip>
+  <RimAgent.Reasoning.Tip>思考強度</RimAgent.Reasoning.Tip>
 
   <RimAgent.Settings.CompactionHeader>對話太長時</RimAgent.Settings.CompactionHeader>
   <RimAgent.Settings.AutoCompact>自動整理舊的工具結果</RimAgent.Settings.AutoCompact>

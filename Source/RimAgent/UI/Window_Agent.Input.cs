@@ -14,19 +14,19 @@ namespace RimAgent.UI;
 
 public partial class Window_Agent
 {
-    private void DrawBottomBar(Rect rect, ColonyAgentSession session)
+    private void DrawBottomBar(Rect inputRect, Rect buttonRect, ColonyAgentSession session)
     {
         if (session.HasPendingConfirmation && !session.IsBusy)
         {
-            DrawConfirmBar(rect, session);
+            DrawConfirmBar(inputRect, session);
             return;
         }
 
         bool canSend = !session.IsBusy && _capabilityWarning == null;
-        var inputRect = new Rect(rect.x, rect.y, rect.width - ButtonWidth - 6f, rect.height);
-        var buttonRect = new Rect(rect.xMax - ButtonWidth, rect.y, ButtonWidth, rect.height);
 
-        bool enterPressed = !HandleHistoryKeys() && !HandleSlashKeys(session) && !HandleSkillKeys() &&
+        // 目標列的編輯框是多行輸入，Enter 屬於它，不能順便送出主輸入框。
+        bool enterPressed = GUI.GetNameOfFocusedControl() != GoalEditControlName &&
+                            !HandleHistoryKeys() && !HandleSlashKeys(session) && !HandleSkillKeys() &&
                             Event.current.type == EventType.KeyDown &&
                             (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
 
@@ -137,8 +137,6 @@ public partial class Window_Agent
 
     private void DrawInputField(Rect inputRect, bool busy)
     {
-        DrawRoundedBox(inputRect, ControlBgColor, ControlBorderColor);
-
         GUI.SetNextControlName(InputControlName);
         var innerInputRect = inputRect.ContractedBy(4f, 2f);
         if (_pastedImages.Count > 0)

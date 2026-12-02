@@ -22,11 +22,6 @@ public partial class Window_Agent : Window
 
     private const string InputControlName = "RimAgentFloatingInput";
     private const float TitleBarHeight = 30f;
-    private const float BottomBarHeight = 32f;
-    private const float AutoStripHeight = 24f;
-    private const float ButtonWidth = 72f;
-    private const float DropdownWidth = 110f;
-    private const float ModelDropdownWidth = 170f;
     private const float EntryGap = 6f;
     private const float TurnGap = 14f;
     private const float BubbleMaxRatio = 0.8f;
@@ -171,9 +166,7 @@ public partial class Window_Agent : Window
     // 每個 IMGUI 事件都會重畫；帶參數的翻譯字串只在值變了才重組，免得每幀配置一堆字串。
     private readonly TextCache<AgentMode> _modeLabel = new();
     private readonly TextCache<int> _reasoningLabel = new();
-    private float _reasoningLabelWidth = DropdownWidth;
     private TextCache<string> _modelLabel = new();
-    private float _modelLabelWidth = -1f;
     private readonly TextCache<int> _autoUsageLabel = new();
     private AgentActivity? _workingActivity;
     private int _workingPhase = -1;
@@ -377,15 +370,20 @@ public partial class Window_Agent : Window
             top += warnHeight + EntryGap;
         }
 
-        var bottom = new Rect(contentRect.x, contentRect.yMax - BottomBarHeight, contentRect.width, BottomBarHeight);
-        var autoStrip = new Rect(contentRect.x, bottom.y - AutoStripHeight - EntryGap, contentRect.width, AutoStripHeight);
-        var transcriptRect = new Rect(contentRect.x, top, contentRect.width, autoStrip.y - top - EntryGap);
+        var composer = new Rect(contentRect.x, contentRect.yMax - ComposerHeight, contentRect.width, ComposerHeight);
+        // 目標列比輸入框內縮，像 Codex 一樣貼在框頂；展開的清單最多佔可用高度的六成。
+        float goalWidth = contentRect.width - 16f;
+        float goalHeight = GoalAreaHeight(component.Goals, goalWidth, (composer.y - top) * 0.6f);
+        var goalRect = new Rect(contentRect.x + 8f, composer.y - goalHeight, goalWidth, goalHeight);
+        float composerTop = goalHeight > 0f ? goalRect.y : composer.y;
+        var transcriptRect = new Rect(contentRect.x, top, contentRect.width, composerTop - top - EntryGap);
+        var popupAnchor = new Rect(contentRect.x, composerTop, contentRect.width, contentRect.yMax - composerTop);
 
         DrawTranscript(transcriptRect, session);
-        DrawStatusStrip(autoStrip, component, session);
-        DrawBottomBar(bottom, session);
-        DrawSlashPopup(bottom, session);
-        DrawSkillPopup(bottom);
+        if (goalHeight > 0f) DrawGoalBar(goalRect, component, session);
+        DrawComposer(composer, component, session);
+        DrawSlashPopup(popupAnchor, session);
+        DrawSkillPopup(popupAnchor);
         DrawResizeHint(inRect);
     }
 

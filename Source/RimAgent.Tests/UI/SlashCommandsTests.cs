@@ -79,34 +79,30 @@ public class SlashCommandsTests
     }
 
     [Test]
-    public void ParseGoalDistinguishesListAddRemove()
+    public void ParseGoalMatchesCodexCommandSurface()
     {
-        Assert.That(SlashCommands.ParseGoal(string.Empty, out _, out _), Is.EqualTo(GoalAction.List));
-        Assert.That(SlashCommands.ParseGoal("   ", out _, out _), Is.EqualTo(GoalAction.List));
+        Assert.That(SlashCommands.ParseGoal(string.Empty, out _), Is.EqualTo(GoalAction.List));
+        Assert.That(SlashCommands.ParseGoal("   ", out _), Is.EqualTo(GoalAction.List));
 
-        Assert.That(SlashCommands.ParseGoal("研發電力", out _, out string text), Is.EqualTo(GoalAction.Add));
+        Assert.That(SlashCommands.ParseGoal("研發電力", out string text), Is.EqualTo(GoalAction.Add));
         Assert.That(text, Is.EqualTo("研發電力"));
 
-        Assert.That(SlashCommands.ParseGoal("remove 2", out int index, out _), Is.EqualTo(GoalAction.Remove));
-        Assert.That(index, Is.EqualTo(2));
+        Assert.That(SlashCommands.ParseGoal("pause", out _), Is.EqualTo(GoalAction.Pause));
+        Assert.That(SlashCommands.ParseGoal("RESUME", out _), Is.EqualTo(GoalAction.Resume));
+        Assert.That(SlashCommands.ParseGoal("clear", out _), Is.EqualTo(GoalAction.Clear));
+        Assert.That(SlashCommands.ParseGoal("pause the raid defense", out _), Is.EqualTo(GoalAction.Add), "後面有文字就是目標本身");
 
-        Assert.That(SlashCommands.ParseGoal("remove x", out index, out _), Is.EqualTo(GoalAction.Remove));
-        Assert.That(index, Is.EqualTo(0), "解析失敗給 0，UI 會回報沒有這個序號");
+        Assert.That(SlashCommands.ParseGoal("draft 想要有電", out text), Is.EqualTo(GoalAction.Draft));
+        Assert.That(text, Is.EqualTo("想要有電"));
+        Assert.That(SlashCommands.ParseGoal("draft", out text), Is.EqualTo(GoalAction.Draft));
+        Assert.That(text, Is.Empty);
 
-        Assert.That(SlashCommands.ParseGoal("remove the wall", out _, out _), Is.EqualTo(GoalAction.Remove), "以 remove 開頭一律視為刪除，避免誤加目標");
-
-        Assert.That(SlashCommands.ParseGoal("remove", out index, out _), Is.EqualTo(GoalAction.Remove), "沒帶序號也不能加成叫 remove 的目標");
-        Assert.That(index, Is.EqualTo(0));
-        Assert.That(SlashCommands.ParseGoal("pause", out _, out _), Is.EqualTo(GoalAction.Pause));
-        Assert.That(SlashCommands.ParseGoal("RESUME", out _, out _), Is.EqualTo(GoalAction.Resume));
-        Assert.That(SlashCommands.ParseGoal("clear", out _, out _), Is.EqualTo(GoalAction.Clear));
-        Assert.That(SlashCommands.ParseGoal("show 2", out index, out _), Is.EqualTo(GoalAction.Show));
-        Assert.That(index, Is.EqualTo(2));
-        Assert.That(SlashCommands.ParseGoal("edit 2 build a hospital", out index, out text), Is.EqualTo(GoalAction.Edit));
-        Assert.That(index, Is.EqualTo(2));
-        Assert.That(text, Is.EqualTo("build a hospital"));
-        Assert.That(SlashCommands.ParseGoal("edit", out index, out _), Is.EqualTo(GoalAction.Edit));
-        Assert.That(index, Is.Zero);
+        Assert.That(SlashCommands.ParseGoal("remove 2", out _), Is.EqualTo(GoalAction.Manage), "舊的佇列指令導向目標列，不能誤加成目標");
+        Assert.That(SlashCommands.ParseGoal("edit 2 build a hospital", out _), Is.EqualTo(GoalAction.Manage));
+        Assert.That(SlashCommands.ParseGoal("show", out _), Is.EqualTo(GoalAction.Manage));
+        Assert.That(SlashCommands.ParseGoal("show the colony wealth above 50k", out text), Is.EqualTo(GoalAction.Add), "不是舊指令格式的目標要能加入");
+        Assert.That(text, Is.EqualTo("show the colony wealth above 50k"));
+        Assert.That(SlashCommands.ParseGoal("remove all deadfalls near base", out _), Is.EqualTo(GoalAction.Add));
     }
 
     [Test]
@@ -136,10 +132,15 @@ public class SlashCommandsTests
         Assert.That(discarded, Is.EqualTo(1));
         Assert.That(GoalCommandHandler.Execute(store, "resume", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Resumed"));
         Assert.That(store.GoalPaused, Is.False);
-        Assert.That(GoalCommandHandler.Execute(store, "edit 1 build lab", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Edited:1|build lab"));
+        Assert.That(GoalCommandHandler.Execute(store, "edit 1 build lab", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.UseWindow"));
+        Assert.That(GoalCommandHandler.Execute(store, "draft", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.DraftUsage"));
+        Assert.That(discarded, Is.EqualTo(1));
+        Assert.That(GoalCommandHandler.Edit(store, 1, " build lab ", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Edited:1|build lab"));
         Assert.That(discarded, Is.EqualTo(2));
-        Assert.That(GoalCommandHandler.Execute(store, "show 1", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Show:1|build lab"));
-        Assert.That(GoalCommandHandler.Execute(store, "remove 1", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Removed:1|build lab"));
+        Assert.That(GoalCommandHandler.Edit(store, 1, "  ", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.EditInvalid"));
+        Assert.That(GoalCommandHandler.Edit(store, 2, "x", () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.EditInvalid"));
+        Assert.That(GoalCommandHandler.Remove(store, 2, () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.NoSuch:2"));
+        Assert.That(GoalCommandHandler.Remove(store, 1, () => true, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Removed:1|build lab"));
         Assert.That(store.Goals, Is.Empty);
         Assert.That(discarded, Is.EqualTo(3));
     }

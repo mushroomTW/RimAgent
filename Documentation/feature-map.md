@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | 開關視窗 | 底部主選單按鈕（`MainButtonWorker_ToggleAgent`）；收合後再按一次展開 | `AgentUiDriverTests`（截圖 `agent-window.png`） |
 | 視窗位置與大小記憶 | 拖曳標題列、右下角 | 截圖：關閉再開，位置不變 |
-| 模式／推理強度／模型選單 | 標題列下拉選單 | `AutoModeTests`、`DecisionRoutingTests`；截圖看選單 |
+| 模式／推理強度／模型選單 | 輸入框底列的文字下拉（模式在左，模型與思考強度在右） | `AutoModeTests`、`DecisionRoutingTests`；遊戲內 `ComposerProof` 截圖 |
 | 發送／停止 | 輸入框右側按鈕；處理中變成停止 | `ColonyAgentSessionTests` |
 | 插話 | 處理中直接輸入送出 | `InterjectionTests` |
 | 輸入 token 顯示 | 標題列；游標停留看歷史則數與壓縮門檻 | `ContextBreakdownTests` |
@@ -25,14 +25,14 @@
 | 截圖與貼上圖片 | 視窗內附圖、剪貼簿貼上 | `TranscriptScreenshotTests`、`DibDecoderTests`、`ImageAttachingTests` |
 | 捲動跟隨、「回到最新」按鈕 | 對話區向上捲動 | 截圖 |
 | 輸入歷史 | 輸入框焦點時按 ↑／↓ | 截圖 |
-| 復原按鈕 | 狀態列；只在有可復原的操作時出現 | `AgentFixesTests`；截圖 |
+| 復原按鈕 | 輸入框底列；只在有可復原的操作時出現 | `AgentFixesTests`；截圖 |
 
 ## 斜線指令
 
 | 功能 | 怎麼操作到 | 證明 |
 | --- | --- | --- |
 | 指令補全選單 | 輸入框開頭打 `/`，↑／↓ 瀏覽，Tab／Enter 帶入 | `SlashCommandsTests`；截圖 |
-| `/goal`（新增、列出、show、edit、remove、clear、pause、resume） | 輸入框 | `GoalProgressTests`、`DecisionGoalAuditTests` |
+| `/goal`（檢視、新增、draft、clear、pause、resume）與目標列（暫停／恢復、刪除、展開後編輯或刪除） | 輸入框；目標列在輸入框上方 | `GoalProgressTests`、`DecisionGoalAuditTests`、`SlashCommandsTests`；遊戲內 `ComposerProof` 截圖 |
 | `/clear` | 輸入框 | `SlashCommandsTests` |
 | `/compact` | 輸入框 | `CompactionTests` |
 | `/stop` | 輸入框，或停止按鈕 | `ColonyAgentSessionTests` |

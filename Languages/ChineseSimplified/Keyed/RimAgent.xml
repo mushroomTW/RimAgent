@@ -178,9 +178,7 @@
   <!-- 状态栏与斜线指令 -->
   <RimAgent.Auto.StatusUnlimited>今日自主任务已调用 {0} 次 (无上限)</RimAgent.Auto.StatusUnlimited>
   <RimAgent.Save.ReloadedNotice>已读回存档 {0}（第 {1}/{2} 次）：{3}</RimAgent.Save.ReloadedNotice>
-  <RimAgent.Mode.Status>模式：{0}</RimAgent.Mode.Status>
   <RimAgent.Reasoning.Status>推理：{0}</RimAgent.Reasoning.Status>
-  <RimAgent.Model.Status>模型：{0}</RimAgent.Model.Status>
   <RimAgent.Model.Default>备援</RimAgent.Model.Default>
   <RimAgent.Model.DefaultTip>按 RimLLM Framework 的备援链选择模型。</RimAgent.Model.DefaultTip>
   <RimAgent.Model.FollowAgent>默认（Agent 当前模型）</RimAgent.Model.FollowAgent>
@@ -192,14 +190,14 @@
   <RimAgent.Reasoning.High>高</RimAgent.Reasoning.High>
   <RimAgent.Reasoning.Routing>自动</RimAgent.Reasoning.Routing>
   <RimAgent.Reasoning.RoutingTip>由决策模型将每句指令分类至任务类别，并以该类别配置的思考强度执行；模型维持模型菜单所选的那一个。</RimAgent.Reasoning.RoutingTip>
-  <RimAgent.Slash.Goal>持续目标（列出、新增、修改、清空、暂停与恢复）</RimAgent.Slash.Goal>
+  <RimAgent.Slash.Goal>持续目标（查看、新增、draft 起草、pause、resume、clear；编辑与删除在输入框上方的目标栏）</RimAgent.Slash.Goal>
   <RimAgent.Slash.Clear>清除对话</RimAgent.Slash.Clear>
   <RimAgent.Slash.Compact>压缩上下文（摘要折叠较旧的对话）</RimAgent.Slash.Compact>
   <RimAgent.Slash.Stop>停止执行中的指令</RimAgent.Slash.Stop>
   <RimAgent.Slash.Unknown>未知指令：{0}。输入 / 查看可用指令。</RimAgent.Slash.Unknown>
   <RimAgent.Slash.Busy>Agent 执行中，请先 /stop 或等它完成。</RimAgent.Slash.Busy>
   <RimAgent.Goal.ListHeader>持续目标（依次执行，与自主模式分开）：</RimAgent.Goal.ListHeader>
-  <RimAgent.Goal.Empty>还没有目标。用 /goal &lt;文字&gt; 新增，例如 /goal 研发电力。</RimAgent.Goal.Empty>
+  <RimAgent.Goal.Empty>还没有目标。用 /goal &lt;文字&gt; 新增，例如 /goal 研发电力。\n好的目标写成：/goal &lt;要达成的状态&gt;，以&lt;可检查的证据&gt;确认，同时保持&lt;不能退步的限制&gt;；卡住时说明试过什么、需要我提供什么。不确定怎么写，用 /goal draft &lt;白话描述&gt; 请代理起草。</RimAgent.Goal.Empty>
   <RimAgent.Goal.Added>已加入目标 #{0}，即将开始或排队：{1}</RimAgent.Goal.Added>
   <RimAgent.Goal.Paused>目标已暂停。使用 /goal resume 继续。</RimAgent.Goal.Paused>
   <RimAgent.Goal.Resumed>目标已恢复，将继续执行。</RimAgent.Goal.Resumed>
@@ -213,17 +211,33 @@
   <RimAgent.Goal.Progress>最近进展：{0}</RimAgent.Goal.Progress>
   <RimAgent.Goal.LastCompleted>最近完成：{0}</RimAgent.Goal.LastCompleted>
   <RimAgent.Goal.Edited>已更新目标 #{0}：{1}</RimAgent.Goal.Edited>
-  <RimAgent.Goal.Show>目标 #{0}：{1}</RimAgent.Goal.Show>
-  <RimAgent.Goal.ShowUsage>用法：/goal show &lt;序号&gt;。</RimAgent.Goal.ShowUsage>
-  <RimAgent.Goal.EditUsage>用法：/goal edit &lt;序号&gt; &lt;新目标&gt;。</RimAgent.Goal.EditUsage>
   <RimAgent.Goal.Cleared>已清空所有目标。</RimAgent.Goal.Cleared>
   <RimAgent.Goal.TooLong>目标最多 {0} 字，请缩短后再发送。</RimAgent.Goal.TooLong>
   <RimAgent.Goal.Removed>已删除目标 #{0}：{1}</RimAgent.Goal.Removed>
   <RimAgent.Goal.NoSuch>没有第 {0} 个目标。用 /goal 查看清单。</RimAgent.Goal.NoSuch>
-  <RimAgent.Goal.Full>目标数已达上限，先用 /goal remove &lt;n&gt; 删掉几个。</RimAgent.Goal.Full>
+  <RimAgent.Goal.Full>目标数已达上限，先在目标栏删掉几个。</RimAgent.Goal.Full>
   <RimAgent.Goal.AuditBlocked>目标经决策模型审计暂停（需要玩家介入）：{0}</RimAgent.Goal.AuditBlocked>
   <RimAgent.Goal.AuditContinuing>决策模型审计判定目标尚未完成，继续执行：{0}</RimAgent.Goal.AuditContinuing>
   <RimAgent.Goal.AuditCompleted>目标已通过决策模型审计确认完成：{0}</RimAgent.Goal.AuditCompleted>
+  <RimAgent.Goal.EditInvalid>目标内容不能为空，且序号必须存在。</RimAgent.Goal.EditInvalid>
+  <RimAgent.Goal.DraftUsage>用法：/goal draft &lt;白话描述&gt;。代理会起草一个完整目标放进输入框，你检查修改后再发送。</RimAgent.Goal.DraftUsage>
+  <RimAgent.Goal.UseWindow>编辑、查看全文与删除目标，请展开输入框上方的目标栏。</RimAgent.Goal.UseWindow>
+  <RimAgent.Goal.DraftReady>目标草稿已放进输入框，检查修改后按发送即可加入。</RimAgent.Goal.DraftReady>
+  <RimAgent.Goal.RemoveConfirm>删除目标 #{0}？删除后无法恢复。\n\n{1}</RimAgent.Goal.RemoveConfirm>
+  <RimAgent.Goal.SaveButton>保存</RimAgent.Goal.SaveButton>
+  <RimAgent.Goal.CancelButton>取消</RimAgent.Goal.CancelButton>
+  <RimAgent.Goal.BarActive>进行中的目标</RimAgent.Goal.BarActive>
+  <RimAgent.Goal.BarPaused>已暂停的目标</RimAgent.Goal.BarPaused>
+  <RimAgent.Goal.BarTurns>第 {0}/{1} 轮</RimAgent.Goal.BarTurns>
+  <RimAgent.Goal.BarMore>另 {0} 个排队</RimAgent.Goal.BarMore>
+  <RimAgent.Goal.PauseTip>暂停目标</RimAgent.Goal.PauseTip>
+  <RimAgent.Goal.ResumeTip>恢复目标</RimAgent.Goal.ResumeTip>
+  <RimAgent.Goal.RemoveCurrentTip>删除当前目标</RimAgent.Goal.RemoveCurrentTip>
+  <RimAgent.Goal.ExpandTip>展开目标列表（可编辑或删除）</RimAgent.Goal.ExpandTip>
+  <RimAgent.Goal.CollapseTip>收起目标列表</RimAgent.Goal.CollapseTip>
+  <RimAgent.Goal.EditTip>编辑这个目标</RimAgent.Goal.EditTip>
+  <RimAgent.Goal.RemoveTip>删除这个目标</RimAgent.Goal.RemoveTip>
+  <RimAgent.Reasoning.Tip>思考强度</RimAgent.Reasoning.Tip>
 
   <RimAgent.Settings.CompactionHeader>对话太长时</RimAgent.Settings.CompactionHeader>
   <RimAgent.Settings.AutoCompact>自动整理旧的工具结果</RimAgent.Settings.AutoCompact>

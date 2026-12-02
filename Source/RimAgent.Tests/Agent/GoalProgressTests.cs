@@ -215,6 +215,90 @@ public class GoalProgressTests
     }
 
     [Test]
+    public void ContinuationStatesCodexStyleContractAndBlockedReport()
+    {
+        string prompt = GoalProgress.BuildPrompt("Research electricity");
+
+        Assert.That(prompt, Does.Contain("work, then check, then continue or complete"));
+        Assert.That(prompt, Does.Contain("constraints that must not regress"));
+        Assert.That(prompt, Does.Contain("what changed this turn, what the evidence showed, and the next best action"));
+        Assert.That(prompt.IndexOf("progress note last, right before the status marker", System.StringComparison.Ordinal),
+            Is.GreaterThan(prompt.IndexOf("approaches already tried", System.StringComparison.Ordinal)),
+            "進度筆記要在卡住回報之後、狀態標記之前，進度紀錄只留回覆尾段");
+        Assert.That(prompt, Does.Contain("approaches already tried"));
+        Assert.That(prompt, Does.Contain("what player input or game change would unlock progress"));
+        Assert.That(prompt, Does.Not.Contain("<progress_log>"), "沒有紀錄時不放空區塊");
+    }
+
+    [Test]
+    public void ContinuationCarriesEscapedProgressLog()
+    {
+        string prompt = GoalProgress.BuildPrompt("Research electricity",
+            progressLog: ["Turn 1 [CONTINUE]: queued <bench> & research", "Turn 2 [CONTINUE]: next: haul steel"]);
+
+        Assert.That(prompt, Does.Contain("<progress_log>"));
+        Assert.That(prompt, Does.Contain("queued &lt;bench&gt; &amp; research"));
+        Assert.That(prompt, Does.Contain("next: haul steel"));
+    }
+
+    [Test]
+    public void ProgressEntryKeepsTailAndLogIsCapped()
+    {
+        string reply = new string('a', 1000) + "\nNext: build the generator\n[[GOAL:BLOCKED:no-steel]]";
+        string entry = GoalProgress.FormatProgressEntry(7, reply);
+
+        Assert.That(entry, Does.StartWith("Turn 7 [BLOCKED]: …"));
+        Assert.That(entry, Does.EndWith("Next: build the generator"), "進度筆記在回覆結尾，截斷要保留尾段");
+        Assert.That(entry, Does.Not.Contain("[[GOAL"));
+
+        var log = new System.Collections.Generic.List<string>();
+        for (int i = 1; i <= GoalProgress.MaxProgressEntries + 2; i++) GoalProgress.AppendProgress(log, "e" + i);
+        Assert.That(log, Has.Count.EqualTo(GoalProgress.MaxProgressEntries));
+        Assert.That(log[0], Is.EqualTo("e3"));
+    }
+
+    [Test]
+    public void ProgressLogFollowsGoalLifecycle()
+    {
+        var component = new RimAgentGameComponent(game: null);
+        component.AddGoal("Build 3 beds");
+        var session = new ColonyAgentSession(new ScriptedChatClient(), new FakeGameWorld(), () => ToolPermissions.All, 4);
+
+        component.HandleGoalDecision(session, "Build 3 beds", "Placed 2 beds. Next: place the third.\n[[GOAL:CONTINUE]]",
+            new GoalTurnDecision(1, 0, complete: false, pause: false));
+        Assert.That(component.GoalProgressLog, Has.Count.EqualTo(1));
+        Assert.That(component.GoalProgressLog[0], Does.Contain("Next: place the third."));
+
+        component.PauseGoal();
+        component.ResumeGoal();
+        Assert.That(component.GoalProgressLog, Has.Count.EqualTo(1), "恢復同一個目標要保留先前的進度筆記");
+
+        component.HandleGoalDecision(session, "Build 3 beds", "All 3 beds verified.\n[[GOAL:COMPLETE]]",
+            new GoalTurnDecision(2, 0, complete: true, pause: false));
+        Assert.That(component.GoalProgressLog, Is.Empty, "完成後下一個目標不能沿用舊筆記");
+    }
+
+    [TestCase("Here is the draft:\n```goal\nResearch electricity,\nverified by the research tab.\n```\nReview it.", "Research electricity, verified by the research tab.")]
+    [TestCase("```GOAL\r\n  Build a hospital  \r\n```", "Build a hospital")]
+    [TestCase("No fenced draft here.", null)]
+    [TestCase("```\nplain block\n```", null)]
+    [TestCase("```goal\n   \n```", null)]
+    public void ParsesDraftOnlyFromGoalFence(string reply, string expected)
+    {
+        Assert.That(GoalProgress.ParseDraft(reply), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void DraftPromptForbidsWorkAndAsksForGoalFence()
+    {
+        string prompt = GoalProgress.BuildDraftPrompt("想要 <有電>");
+
+        Assert.That(prompt, Does.Contain("想要 &lt;有電&gt;"));
+        Assert.That(prompt, Does.Contain("do not start working on it"));
+        Assert.That(prompt, Does.Contain("info string is goal"));
+    }
+
+    [Test]
     public void BuildPromptIncludesAuditNoteWhenProvided()
     {
         string prompt = GoalProgress.BuildPrompt(

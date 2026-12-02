@@ -76,6 +76,7 @@ public partial class RimAgentGameComponent : GameComponent
     private int _goalIdleTurns;
     private string? _goalBlockerKey;
     private string? _goalLastProgress;
+    private List<string> _goalProgressLog = [];
     private string? _lastCompletedGoal;
     private GoalPauseReason _goalPauseReason;
     private bool _goalNeedsVerification;
@@ -257,6 +258,7 @@ public partial class RimAgentGameComponent : GameComponent
     public int GoalBlockedTurns => _goalBlockedTurns;
     public int GoalIdleTurns => _goalIdleTurns;
     public string? GoalLastProgress => _goalLastProgress;
+    public IReadOnlyList<string> GoalProgressLog => _goalProgressLog;
     public string? LastCompletedGoal => _lastCompletedGoal;
     public bool GoalNeedsVerification => _goalNeedsVerification;
     public string? GoalAuditNote => _goalAuditNote;
@@ -363,6 +365,8 @@ public partial class RimAgentGameComponent : GameComponent
         Scribe_Values.Look(ref _goalAuditNote, "goalAuditNote");
         Scribe_Values.Look(ref _goalBlockerKey, "goalBlockerKey");
         Scribe_Values.Look(ref _goalLastProgress, "goalLastProgress");
+        Scribe_Collections.Look(ref _goalProgressLog, "goalProgressLog", LookMode.Value);
+        _goalProgressLog ??= [];
         Scribe_Values.Look(ref _lastCompletedGoal, "lastCompletedGoal");
         Scribe_Values.Look(ref _goalPauseReason, "goalPauseReason", GoalPauseReason.None);
     }
@@ -390,6 +394,7 @@ public partial class RimAgentGameComponent : GameComponent
         _goalNeedsVerification = false;
         _goalAuditNote = null;
         _goalLastProgress = null;
+        _goalProgressLog.Clear();
         _lastCompletedGoal = null;
         _goalPauseReason = GoalPauseReason.None;
         _goalNextRunAt = DateTime.MinValue;

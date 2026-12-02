@@ -52,23 +52,53 @@ internal static class GoalCommandHandler
         Action discardPendingConfirmation,
         Func<string, object[], string> translate)
     {
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(hasPendingGoalConfirmation);
-        ArgumentNullException.ThrowIfNull(discardPendingConfirmation);
-        ArgumentNullException.ThrowIfNull(translate);
-
-        var ctx = new GoalContext(store, store.Goals, hasPendingGoalConfirmation, discardPendingConfirmation, translate);
-        return SlashCommands.ParseGoal(args, out int index, out string text) switch
+        GoalContext ctx = CreateContext(store, hasPendingGoalConfirmation, discardPendingConfirmation, translate);
+        return SlashCommands.ParseGoal(args, out string text) switch
         {
             GoalAction.Add => HandleAdd(ctx, text),
             GoalAction.Pause => HandlePause(ctx),
             GoalAction.Resume => HandleResume(ctx),
-            GoalAction.Edit => HandleEdit(ctx, index, text),
             GoalAction.Clear => HandleClear(ctx),
-            GoalAction.Show => HandleShow(ctx, index),
-            GoalAction.Remove => HandleRemove(ctx, index),
+            GoalAction.Draft => ctx.T("RimAgent.Goal.DraftUsage"),
+            GoalAction.Manage => ctx.T("RimAgent.Goal.UseWindow"),
             _ => FormatGoalList(store, translate)
         };
+    }
+
+    /// <summary>目標視窗的編輯；index 從 1 起算，與清單編號一致。</summary>
+    public static string Edit(
+        IGoalStore store,
+        int index,
+        string text,
+        Func<bool> hasPendingGoalConfirmation,
+        Action discardPendingConfirmation,
+        Func<string, object[], string> translate)
+    {
+        return HandleEdit(CreateContext(store, hasPendingGoalConfirmation, discardPendingConfirmation, translate), index, (text ?? string.Empty).Trim());
+    }
+
+    /// <summary>目標視窗的移除；index 從 1 起算，與清單編號一致。</summary>
+    public static string Remove(
+        IGoalStore store,
+        int index,
+        Func<bool> hasPendingGoalConfirmation,
+        Action discardPendingConfirmation,
+        Func<string, object[], string> translate)
+    {
+        return HandleRemove(CreateContext(store, hasPendingGoalConfirmation, discardPendingConfirmation, translate), index);
+    }
+
+    private static GoalContext CreateContext(
+        IGoalStore store,
+        Func<bool> hasPendingGoalConfirmation,
+        Action discardPendingConfirmation,
+        Func<string, object[], string> translate)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(hasPendingGoalConfirmation);
+        ArgumentNullException.ThrowIfNull(discardPendingConfirmation);
+        ArgumentNullException.ThrowIfNull(translate);
+        return new GoalContext(store, store.Goals, hasPendingGoalConfirmation, discardPendingConfirmation, translate);
     }
 
     private static string HandleAdd(GoalContext ctx, string text)
@@ -97,7 +127,7 @@ internal static class GoalCommandHandler
 
     private static string HandleEdit(GoalContext ctx, int index, string text)
     {
-        if (index < 1 || index > ctx.Goals.Count || text.Length == 0) return ctx.T("RimAgent.Goal.EditUsage");
+        if (index < 1 || index > ctx.Goals.Count || text.Length == 0) return ctx.T("RimAgent.Goal.EditInvalid");
         if (text.Length > ctx.Store.MaxGoalChars) return ctx.T("RimAgent.Goal.TooLong", ctx.Store.MaxGoalChars);
         if (ctx.Store.EditGoalAt(index - 1, text))
         {
@@ -115,13 +145,6 @@ internal static class GoalCommandHandler
         return ctx.T("RimAgent.Goal.Cleared");
     }
 
-    private static string HandleShow(GoalContext ctx, int index)
-    {
-        return index >= 1 && index <= ctx.Goals.Count
-            ? ctx.T("RimAgent.Goal.Show", index, ctx.Goals[index - 1])
-            : ctx.T("RimAgent.Goal.ShowUsage");
-    }
-
     private static string HandleRemove(GoalContext ctx, int index)
     {
         if (index < 1 || index > ctx.Goals.Count) return ctx.T("RimAgent.Goal.NoSuch", index);
@@ -131,7 +154,7 @@ internal static class GoalCommandHandler
         return ctx.T("RimAgent.Goal.Removed", index, removed);
     }
 
-    private static string GetGoalStateTranslationKey(IGoalStore store)
+    internal static string GetGoalStateTranslationKey(IGoalStore store)
     {
         return store.CurrentGoalPauseReason switch
         {
