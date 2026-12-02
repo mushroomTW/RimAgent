@@ -154,7 +154,6 @@ public sealed partial class ColonyAgentSession
         _compaction = CreateCompaction();
 #pragma warning disable MAAI001 // AF 1.21 將壓縮 API 標記為評估中；已鎖定相依版本並以回歸測試保護。
         IChatClient compacting = new ChatClientBuilder(_images).UseAIContextProviders(_compaction).Build();
-#pragma warning restore MAAI001
         _runOptions = new RunOptionsCapture(new MessageIsolatingChatClient(compacting), EndRunIfOverTokenBudget);
         var invokingClient = _runOptions.AsMainThreadFunctionInvokingClient(options.MaxSteps);
         _invoking = invokingClient as FunctionInvokingChatClient;
@@ -163,14 +162,7 @@ public sealed partial class ColonyAgentSession
         _scriptRunner = CreateScriptRunner();
         _summarizer = new ModelSlotChatClient(innerClient, options.Routing?.CompactModel, options.Routing?.CompactReasoning);
         _maxSteps = NormalizeSteps(options.MaxSteps);
-#pragma warning disable MAAI001 // 同欄位宣告：LoopAgent 與背景代理評估中。
-        _agent = CreateAgent(invokingClient, new ToolWrappingContextProvider(
-            () => _background, WrapBackgroundTool, [nameof(BackgroundAgentsProvider), nameof(BackgroundAgentsProvider) + "_Runtime"]));
-        _runner = new LoopAgent(_agent, new DelegateLoopEvaluator(WaitForBackgroundTasksAsync), new LoopAgentOptions
-        {
-            MaxIterations = 1 + MaxBackgroundWaitRounds,
-            NonStreamingReturnsLastResponseOnly = true
-        });
+        (_agent, _runner) = CreateAgentAndRunner(invokingClient);
 #pragma warning restore MAAI001
     }
 
@@ -201,6 +193,20 @@ public sealed partial class ColonyAgentSession
         })
     {
     }
+
+#pragma warning disable MAAI001 // 同欄位宣告：LoopAgent 與背景代理評估中。
+    private (ChatClientAgent Agent, LoopAgent Runner) CreateAgentAndRunner(IChatClient invokingClient)
+    {
+        ChatClientAgent agent = CreateAgent(invokingClient, new ToolWrappingContextProvider(
+            () => _background, WrapBackgroundTool, [nameof(BackgroundAgentsProvider), nameof(BackgroundAgentsProvider) + "_Runtime"]));
+        var runner = new LoopAgent(agent, new DelegateLoopEvaluator(WaitForBackgroundTasksAsync), new LoopAgentOptions
+        {
+            MaxIterations = 1 + MaxBackgroundWaitRounds,
+            NonStreamingReturnsLastResponseOnly = true
+        });
+        return (agent, runner);
+    }
+#pragma warning restore MAAI001
 
     /// <summary>背景工具不扣自主額度：子代理自己的工具呼叫已經照扣。</summary>
     private LoggingAIFunction WrapBackgroundTool(AIFunction function)

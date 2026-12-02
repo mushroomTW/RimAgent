@@ -159,12 +159,7 @@ public sealed class AutonomousScheduler : IExposable
         trigger = AutonomousTrigger.None;
         if (!config.OnRaid)
         {
-            // 關掉時不追蹤襲擊狀態：_prevRaid 若跟著更新，重新開啟就看不到上升邊，
-            // 明明還在打卻再也不會觸發。清成 false 代表「開啟的那一刻就是新事件」。
-            _prevRaid = false;
-            _lastRaidHostiles = 0;
-            _watch[(int)AutonomousTrigger.Raid] = default(Watcher);
-            _watch[(int)AutonomousTrigger.RaidEnded] = default(Watcher);
+            ResetRaidWatcher();
             return false;
         }
 
@@ -182,31 +177,15 @@ public sealed class AutonomousScheduler : IExposable
             return true;
         }
 
-        if (raid)
-        {
-            bool autopilotEnded = _prevAutopilotActive && !signals.AutopilotActive;
-            _prevAutopilotActive = signals.AutopilotActive;
-            // 連續波次（如飛船 14 天反應爐）或自動駕駛結束但仍有殘敵：重置重試次數並立刻叫醒主模型。
-            if (signals.HostileCount >= _lastRaidHostiles + RaidWaveSurgeThreshold || autopilotEnded)
-            {
-                _lastRaidHostiles = signals.HostileCount;
-                trigger = Armed(AutonomousTrigger.Raid, tick);
-                return true;
-            }
-            if (signals.HostileCount < _lastRaidHostiles)
-            {
-                _lastRaidHostiles = signals.HostileCount;
-            }
-            // 自動駕駛接管中且無人倒地失血時略過一般重試；有傷員時放行讓主模型接手。
-            if (signals.AutopilotActive && signals.DownedOrBleedingCount == 0)
-            {
-                return false;
-            }
-        }
-        else
+        RaidEvalOutcome outcome = raid
+            ? TryEvaluateActiveRaid(tick, signals, out trigger)
+            : RaidEvalOutcome.Continue;
+        if (!raid)
         {
             _prevAutopilotActive = false;
         }
+        if (outcome == RaidEvalOutcome.Triggered) return true;
+        if (outcome == RaidEvalOutcome.Suppressed) return false;
 
         AutonomousTrigger retry = Retry(raid ? AutonomousTrigger.Raid : AutonomousTrigger.RaidEnded, tick);
         if (retry != AutonomousTrigger.None)
@@ -216,6 +195,40 @@ public sealed class AutonomousScheduler : IExposable
         }
 
         return false;
+    }
+
+    private void ResetRaidWatcher()
+    {
+        // 關掉時不追蹤襲擊狀態：_prevRaid 若跟著更新，重新開啟就看不到上升邊，
+        // 明明還在打卻再也不會觸發。清成 false 代表「開啟的那一刻就是新事件」。
+        _prevRaid = false;
+        _lastRaidHostiles = 0;
+        _watch[(int)AutonomousTrigger.Raid] = default(Watcher);
+        _watch[(int)AutonomousTrigger.RaidEnded] = default(Watcher);
+    }
+
+    private enum RaidEvalOutcome { Continue, Suppressed, Triggered }
+
+    private RaidEvalOutcome TryEvaluateActiveRaid(long tick, AutonomousSignals signals, out AutonomousTrigger trigger)
+    {
+        trigger = AutonomousTrigger.None;
+        bool autopilotEnded = _prevAutopilotActive && !signals.AutopilotActive;
+        _prevAutopilotActive = signals.AutopilotActive;
+        // 連續波次（如飛船 14 天反應爐）或自動駕駛結束但仍有殘敵：重置重試次數並立刻叫醒主模型。
+        if (signals.HostileCount >= _lastRaidHostiles + RaidWaveSurgeThreshold || autopilotEnded)
+        {
+            _lastRaidHostiles = signals.HostileCount;
+            trigger = Armed(AutonomousTrigger.Raid, tick);
+            return RaidEvalOutcome.Triggered;
+        }
+        if (signals.HostileCount < _lastRaidHostiles)
+        {
+            _lastRaidHostiles = signals.HostileCount;
+        }
+        // 自動駕駛接管中且無人倒地失血時略過一般重試；有傷員時放行讓主模型接手。
+        return signals.AutopilotActive && signals.DownedOrBleedingCount == 0
+            ? RaidEvalOutcome.Suppressed
+            : RaidEvalOutcome.Continue;
     }
 
     private bool TryEvaluateCondition(Condition condition, long tick, out AutonomousTrigger trigger)

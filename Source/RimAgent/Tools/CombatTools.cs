@@ -54,7 +54,7 @@ public sealed class CombatTools
         string verb = drafted ? "Drafted" : "Undrafted";
         if (done.Count == 0) return ToolText.Error($"nobody could be {verb.ToLowerInvariant()}. " + string.Join("; ", failures));
         string summary = $"{verb} {done.Count}: {ToolText.Names(done)}.";
-        return failures.Count == 0 ? summary : summary + " Skipped: " + string.Join("; ", failures);
+        return WithSkipped(summary, failures);
     }
 
     [AgentTool("order_move", ToolCategory.Combat, ToolRisk.Safe)]
@@ -90,7 +90,7 @@ public sealed class CombatTools
         if (moved.Count == 0) return ToolText.Error($"nobody could move to {ToolText.Cell(x, z)}. " + string.Join("; ", failures));
         string summary = $"Ordered {ToolText.Names(moved)} to move to {ToolText.Cell(x, z)}.";
         if (draftedNow.Count > 0) summary += $" Drafted first: {ToolText.Names(draftedNow)}.";
-        return failures.Count == 0 ? summary : summary + " Skipped: " + string.Join("; ", failures);
+        return WithSkipped(summary, failures);
     }
 
     [AgentTool("order_attack", ToolCategory.Combat, ToolRisk.Confirm)]
@@ -125,7 +125,7 @@ public sealed class CombatTools
 
         if (attacking.Count == 0) return ToolText.Error(string.Create(CultureInfo.InvariantCulture, $"nobody could attack {targetLabel} [{targetId}]. ") + string.Join("; ", failures));
         string summary = string.Create(CultureInfo.InvariantCulture, $"Ordered {ToolText.Names(attacking)} to attack {targetLabel} [{targetId}].");
-        return failures.Count == 0 ? summary : summary + " Skipped: " + string.Join("; ", failures);
+        return WithSkipped(summary, failures);
     }
 
     [AgentTool("order_job", ToolCategory.Combat, ToolRisk.Safe)]
@@ -162,13 +162,7 @@ public sealed class CombatTools
         Result<List<ColonistInfo>> pawns = TargetResolver.ResolveColonists(colonists, _world.GetColonists());
         if (!pawns.Success) return pawns.Error;
 
-        if (!enabled)
-        {
-            string? stopBlocked = ToolText.Blocked(_gate, $"would take {ToolText.Names(pawns.Value)} back from the combat reflex; they keep their current orders.");
-            if (stopBlocked != null) return stopBlocked;
-            _autopilot?.Release(pawns.Value.Select(c => c.Id));
-            return $"Combat autopilot off for {ToolText.Names(pawns.Value)}; they keep their current orders.";
-        }
+        if (!enabled) return DisableCombatAutopilot(pawns.Value);
 
         bool fixedArea = x >= 0 && z >= 0;
         if (fixedArea)
@@ -180,25 +174,44 @@ public sealed class CombatTools
         // 決策模型在閘門之前查：別讓玩家先按了確認才知道用不了。
         if (_autopilot?.CanDecide != true) return NeedsDecisionModel;
 
-        string area = fixedArea ? $"within {radius} cells of {ToolText.Cell(x, z)}" : $"within {radius} cells of where each one stands";
-        string? blocked = ToolText.Blocked(_gate, $"would hand {ToolText.Names(pawns.Value)} to the combat reflex {area} (drafted first if needed).");
+        return EnrollCombatAutopilot(pawns.Value, fixedArea, x, z, radius, intent);
+    }
+
+    private string DisableCombatAutopilot(List<ColonistInfo> pawns)
+    {
+        string? stopBlocked = ToolText.Blocked(_gate, $"would take {ToolText.Names(pawns)} back from the combat reflex; they keep their current orders.");
+        if (stopBlocked != null) return stopBlocked;
+        _autopilot?.Release(pawns.Select(c => c.Id));
+        return $"Combat autopilot off for {ToolText.Names(pawns)}; they keep their current orders.";
+    }
+
+    private string EnrollCombatAutopilot(List<ColonistInfo> pawns, bool fixedArea, int x, int z, int radius, string intent)
+    {
+        string radiusText = radius.ToString(CultureInfo.InvariantCulture);
+        string area = fixedArea
+            ? $"within {radiusText} cells of {ToolText.Cell(x, z)}"
+            : $"within {radiusText} cells of where each one stands";
+        string? blocked = ToolText.Blocked(_gate, $"would hand {ToolText.Names(pawns)} to the combat reflex {area} (drafted first if needed).");
         if (blocked != null) return blocked;
 
         var posts = new List<CombatPost>();
         var enrolled = new List<ColonistInfo>();
         var failures = new List<string>();
-        foreach (ColonistInfo c in pawns.Value)
+        foreach (ColonistInfo c in pawns)
         {
             if (!TryPrepareColonistForCombat(c, failures, out _)) continue;
             posts.Add(new CombatPost { PawnId = c.Id, AnchorX = fixedArea ? x : c.X, AnchorZ = fixedArea ? z : c.Z, Radius = radius });
             enrolled.Add(c);
         }
         if (enrolled.Count == 0) return ToolText.Error("nobody could join the combat reflex. " + string.Join("; ", failures));
-        _autopilot.Engage(posts, intent);
+        _autopilot!.Engage(posts, intent);
 
         string summary = $"Combat autopilot on for {ToolText.Names(enrolled)}, {area}. It repositions them every few game seconds and ends when no hostiles remain.";
-        return failures.Count == 0 ? summary : summary + " Skipped: " + string.Join("; ", failures);
+        return WithSkipped(summary, failures);
     }
+
+    private static string WithSkipped(string summary, List<string> failures) =>
+        failures.Count == 0 ? summary : summary + " Skipped: " + string.Join("; ", failures);
 
     private static readonly string NeedsDecisionModel = ToolText.Error("combat autopilot needs the decision model, which is not set up. Position colonists with order_move instead.");
 

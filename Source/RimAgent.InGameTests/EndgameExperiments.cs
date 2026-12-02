@@ -247,42 +247,45 @@ public sealed class RaidDefenseExperimentComponent : EndgameExperimentBase
         }
         _maxDowned = Math.Max(_maxDowned, _colonists.Count(p => !p.Dead && p.Downed));
         int active = ActiveHostiles(map);
-        if (active == 0)
-        {
-            if (_clearSince < 0) _clearSince = tick;
-        }
-        else
-        {
-            _clearSince = -1;
-        }
+        UpdateDurationTimers(map, active, tick);
         // 全員倒地或被擄走時敵人自己離圖，「沒敵人」不等於守住了。
         bool enemiesGone = _clearSince >= 0 && tick - _clearSince >= ClearHoldTicks;
         // 有人被擄走就不算守住：敵人帶著俘虜撤退也會讓地圖清空。
-        bool cleared = enemiesGone && Standing(map) > 0 && !_colonists.Any(IsKidnapped);
-        // 原本的殖民者全部死亡、倒地或被擄走持續一段時間就算輸，不管敵人走了沒。
-        if (Standing(map) > 0) _fallenSince = -1;
-        else if (_fallenSince < 0) _fallenSince = tick;
+        bool cleared = enemiesGone && Standing(map) > 0 && !_colonists.Exists(IsKidnapped);
         bool lost = !cleared && (enemiesGone || (_fallenSince >= 0 && tick - _fallenSince >= ClearHoldTicks));
         if (cleared || lost || tick - _raidTick >= RaidLimitTicks)
         {
-            Finish(tick, new Dictionary<string, object>
-            {
-                ["baseline"] = _baseline,
-                ["raidCleared"] = cleared,
-                ["lost"] = lost,
-                ["ticksToClear"] = enemiesGone ? _clearSince - _raidTick : -1,
-                ["colonists"] = _colonists.Count,
-                ["dead"] = _colonists.Count(p => p.Dead),
-                ["kidnapped"] = _colonists.Count(IsKidnapped),
-                ["standing"] = Standing(map),
-                ["maxDowned"] = _maxDowned,
-                ["raiders"] = _raiders.Count,
-                ["raidersDead"] = _raiders.Count(p => p.Dead),
-                ["raidersDowned"] = _raiders.Count(p => !p.Dead && p.Downed),
-                ["hostilesLeft"] = active
-            });
+            Finish(tick, BuildStepResult(map, active, cleared, lost, enemiesGone));
         }
     }
+
+    private void UpdateDurationTimers(Map map, int active, int tick)
+    {
+        if (active != 0) _clearSince = -1;
+        else if (_clearSince < 0) _clearSince = tick;
+
+        // 原本的殖民者全部死亡、倒地或被擄走持續一段時間就算輸，不管敵人走了沒。
+        if (Standing(map) > 0) _fallenSince = -1;
+        else if (_fallenSince < 0) _fallenSince = tick;
+    }
+
+    private Dictionary<string, object> BuildStepResult(Map map, int active, bool cleared, bool lost, bool enemiesGone) =>
+        new()
+        {
+            ["baseline"] = _baseline,
+            ["raidCleared"] = cleared,
+            ["lost"] = lost,
+            ["ticksToClear"] = enemiesGone ? _clearSince - _raidTick : -1,
+            ["colonists"] = _colonists.Count,
+            ["dead"] = _colonists.Count(p => p.Dead),
+            ["kidnapped"] = _colonists.Count(IsKidnapped),
+            ["standing"] = Standing(map),
+            ["maxDowned"] = _maxDowned,
+            ["raiders"] = _raiders.Count,
+            ["raidersDead"] = _raiders.Count(p => p.Dead),
+            ["raidersDowned"] = _raiders.Count(p => !p.Dead && p.Downed),
+            ["hostilesLeft"] = active
+        };
 
     private void LaunchRaid(Map map, int tick)
     {

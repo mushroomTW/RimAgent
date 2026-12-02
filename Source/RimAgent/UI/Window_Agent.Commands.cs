@@ -53,7 +53,7 @@ public partial class Window_Agent
             () => session.DiscardPendingConfirmation(),
             static (key, fmtArgs) => fmtArgs.Length == 0
                 ? key.Translate().ToString()
-                : key.Translate([.. fmtArgs.Select(static a => new NamedArgument(a, null))]).ToString());
+                : key.Translate([.. fmtArgs.Select(static a => new NamedArgument(a, label: null))]).ToString());
         if (notice.Length > 0) Notice(session, notice);
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace RimAgent.Mcp;
@@ -101,21 +102,21 @@ public static class McpServerConfig
         if (name.Length == 0 || command.Length == 0) return null;
 
         var entry = new McpServerEntry { Name = name, Command = command, Enabled = !dto.Disabled };
-        if (dto.Args != null)
-        {
-            foreach (JsonElement arg in dto.Args)
-            {
-                if (arg.ValueKind == JsonValueKind.String) entry.Args.Add(arg.GetString() ?? string.Empty);
-            }
-        }
-        if (dto.Env != null)
-        {
-            foreach (KeyValuePair<string, JsonElement> variable in dto.Env)
-            {
-                if (variable.Value.ValueKind == JsonValueKind.String) entry.Env[variable.Key] = variable.Value.GetString();
-            }
-        }
+        PopulateArgsAndEnv(entry, dto);
         entry.TimeoutSeconds = ClampTimeoutSeconds(dto.TimeoutSeconds);
         return entry;
+    }
+
+    private static void PopulateArgsAndEnv(McpServerEntry entry, ServerDto dto)
+    {
+        foreach (JsonElement arg in (dto.Args ?? []).Where(static a => a.ValueKind == JsonValueKind.String))
+        {
+            entry.Args.Add(arg.GetString() ?? string.Empty);
+        }
+        if (dto.Env == null) return;
+        foreach (KeyValuePair<string, JsonElement> variable in dto.Env.Where(static v => v.Value.ValueKind == JsonValueKind.String))
+        {
+            entry.Env[variable.Key] = variable.Value.GetString();
+        }
     }
 }

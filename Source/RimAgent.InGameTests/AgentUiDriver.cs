@@ -100,8 +100,8 @@ internal sealed class AgentUiDriverTests
         bool recordRuns = settings.recordRuns;
         settings.recordRuns = true;
         DecisionLedger ledger = RimAgentGameComponent.Ledger;
-        ledger.Label(ledger.Record("triage", "needs_action", 0.8, 0.3, acted: true), true, "model");
-        ledger.Label(ledger.Record("auto_speed", "speed", 0.7, 0.5, acted: true), false, "player");
+        ledger.Label(ledger.Record("triage", "needs_action", 0.8, 0.3, acted: true), outcome: true, "model");
+        ledger.Label(ledger.Record("auto_speed", "speed", 0.7, 0.5, acted: true), outcome: false, "player");
         ledger.Record("goal_audit", "all_done", 0.6, 0.5, acted: true);
         settings.recordRuns = recordRuns;
 

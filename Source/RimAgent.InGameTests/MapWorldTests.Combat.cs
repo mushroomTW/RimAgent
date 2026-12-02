@@ -47,13 +47,7 @@ internal sealed partial class MapWorldTests
         var failures = new List<string>();
         try
         {
-            for (int i = 0; i < 2; i++)
-            {
-                if (!CellFinder.TryFindRandomCellNear(colonist.Position + new IntVec3(18, 0, 0), map, 4,
-                        c => c.Standable(map) && c.GetFirstPawn(map) == null, out IntVec3 cell, 100)) continue;
-                Pawn raider = PawnGenerator.GeneratePawn(new PawnGenerationRequest(enemy.RandomPawnKind(), enemy));
-                spawned.Add((Pawn)GenSpawn.Spawn(raider, cell, map));
-            }
+            SpawnTestRaiders(map, colonist.Position, enemy, spawned);
             if (spawned.Count == 0)
             {
                 TestHelpers.Skip(nameof(CombatSituationListsLegalCoverOptionsAndAutopilotMovesThere), "no room to spawn raiders");
@@ -70,20 +64,7 @@ internal sealed partial class MapWorldTests
                 failures.Add("colonist missing from the situation");
                 return;
             }
-            if (c.Options.Count == 0 || c.Options[0].Kind != CombatOptionKind.Hold) failures.Add("first option is not hold");
-            if (c.Options.Select(o => o.Key).Distinct().Count() != c.Options.Count) failures.Add("duplicate option keys");
-            foreach (CombatOption o in c.Options)
-            {
-                if (o.Cover < 0f || o.Cover > 1f) failures.Add($"{o.Key} cover {o.Cover}");
-                if (o.Kind is CombatOptionKind.Move or CombatOptionKind.FallBack)
-                {
-                    var cell = new IntVec3(o.X, 0, o.Z);
-                    if (!cell.Standable(map)) failures.Add($"{o.Key} not standable");
-                    if (cell.DistanceTo(colonist.Position) > 6.5f) failures.Add($"{o.Key} too far: {cell.DistanceTo(colonist.Position):0.0}");
-                }
-            }
-            Log.Message(TestHelpers.LogPrefix + "combat options: " + string.Join(" | ", c.Options.Select(o =>
-                string.Create(CultureInfo.InvariantCulture, $"{o.Key}@({o.X},{o.Z}) cover {o.Cover:0.00} seen {o.ExposedTo} inRange {o.TargetsInRange}"))));
+            VerifyCombatOptions(c, map, colonist.Position, failures);
 
             CombatOption chosen = c.Options.FirstOrDefault(o => o.Key != "hold");
             if (chosen == null)
@@ -92,16 +73,7 @@ internal sealed partial class MapWorldTests
                 TestHelpers.Skip(nameof(CombatSituationListsLegalCoverOptionsAndAutopilotMovesThere), "only hold was available");
                 return;
             }
-            var autopilot = new CombatAutopilot(_world, () => new FirstMoveService());
-            autopilot.Engage([post], "hold this spot");
-            autopilot.Update(Find.TickManager.TicksGame);
-            autopilot.Update(Find.TickManager.TicksGame);
-            Job job = colonist.CurJob;
-            bool moved = chosen.Kind == CombatOptionKind.Engage
-                ? job?.def == JobDefOf.AttackMelee
-                : job?.def == JobDefOf.Goto && job.targetA.Cell == new IntVec3(chosen.X, 0, chosen.Z);
-            if (!moved) failures.Add($"after autopilot {colonist.LabelShort} is doing {job?.def?.defName ?? "nothing"}, expected {chosen.Key}");
-            autopilot.ReleaseAll();
+            VerifyAutopilotMove(colonist, post, chosen, failures);
         }
         finally
         {
@@ -109,5 +81,49 @@ internal sealed partial class MapWorldTests
             colonist.drafter.Drafted = wasDrafted;
             TestHelpers.AssertNone(failures, "combat autopilot");
         }
+    }
+
+    private static void SpawnTestRaiders(Map map, IntVec3 colonistPos, Faction enemy, List<Pawn> spawned)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (!CellFinder.TryFindRandomCellNear(colonistPos + new IntVec3(18, 0, 0), map, 4,
+                    c => c.Standable(map) && c.GetFirstPawn(map) == null, out IntVec3 cell, 100))
+            {
+                continue;
+            }
+            Pawn raider = PawnGenerator.GeneratePawn(new PawnGenerationRequest(enemy.RandomPawnKind(), enemy));
+            spawned.Add((Pawn)GenSpawn.Spawn(raider, cell, map));
+        }
+    }
+
+    private static void VerifyCombatOptions(Combatant c, Map map, IntVec3 colonistPos, List<string> failures)
+    {
+        if (c.Options.Count == 0 || c.Options[0].Kind != CombatOptionKind.Hold) failures.Add("first option is not hold");
+        if (c.Options.Select(o => o.Key).ToHashSet(StringComparer.Ordinal).Count != c.Options.Count) failures.Add("duplicate option keys");
+        foreach (CombatOption o in c.Options)
+        {
+            if (o.Cover < 0f || o.Cover > 1f) failures.Add(string.Create(CultureInfo.InvariantCulture, $"{o.Key} cover {o.Cover}"));
+            if (o.Kind is not (CombatOptionKind.Move or CombatOptionKind.FallBack)) continue;
+            var cell = new IntVec3(o.X, 0, o.Z);
+            if (!cell.Standable(map)) failures.Add($"{o.Key} not standable");
+            if (cell.DistanceTo(colonistPos) > 6.5f) failures.Add(string.Create(CultureInfo.InvariantCulture, $"{o.Key} too far: {cell.DistanceTo(colonistPos):0.0}"));
+        }
+        Log.Message(TestHelpers.LogPrefix + "combat options: " + string.Join(" | ", c.Options.Select(o =>
+            string.Create(CultureInfo.InvariantCulture, $"{o.Key}@({o.X},{o.Z}) cover {o.Cover:0.00} seen {o.ExposedTo} inRange {o.TargetsInRange}"))));
+    }
+
+    private void VerifyAutopilotMove(Pawn colonist, CombatPost post, CombatOption chosen, List<string> failures)
+    {
+        var autopilot = new CombatAutopilot(_world, () => new FirstMoveService());
+        autopilot.Engage([post], "hold this spot");
+        autopilot.Update(Find.TickManager.TicksGame);
+        autopilot.Update(Find.TickManager.TicksGame);
+        Job job = colonist.CurJob;
+        bool moved = chosen.Kind == CombatOptionKind.Engage
+            ? job?.def == JobDefOf.AttackMelee
+            : job?.def == JobDefOf.Goto && job.targetA.Cell == new IntVec3(chosen.X, 0, chosen.Z);
+        if (!moved) failures.Add($"after autopilot {colonist.LabelShort} is doing {job?.def?.defName ?? "nothing"}, expected {chosen.Key}");
+        autopilot.ReleaseAll();
     }
 }

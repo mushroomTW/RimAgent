@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -54,7 +55,7 @@ internal static class PerServiceCallPersistenceCheck
             ChatOptions = chatOptions,
             RequirePerServiceCallChatHistoryPersistence = perServiceCall
         });
-        AgentSession session = await agent.CreateSessionAsync();
+        AgentSession session = await agent.CreateSessionAsync(stop.Token);
 
         string first;
         try
@@ -73,7 +74,7 @@ internal static class PerServiceCallPersistenceCheck
         string second;
         try
         {
-            AgentResponse response = await agent.RunAsync("Reply with the single word OK.", session);
+            AgentResponse response = await agent.RunAsync("Reply with the single word OK.", session, cancellationToken: CancellationToken.None);
             second = "accepted: " + Short(response.Text);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -81,14 +82,15 @@ internal static class PerServiceCallPersistenceCheck
             second = "rejected: " + ex.GetType().Name + ": " + Short(ex.Message);
         }
 
-        return $"perServiceCall={perServiceCall} first={first} history=[{Describe(history)}] danglingInHistory={danglingInHistory} " +
-               $"sentNext=[{Describe(recorder.LastSent)}] danglingSentNext={Dangling(recorder.LastSent)} second={second}";
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"perServiceCall={perServiceCall} first={first} history=[{Describe(history)}] danglingInHistory={danglingInHistory} sentNext=[{Describe(recorder.LastSent)}] danglingSentNext={Dangling(recorder.LastSent)} second={second}");
     }
 
     private static string Describe(IEnumerable<ChatMessage> messages)
     {
         return string.Join(", ", messages.Select(m => m.Role.Value + ":" +
-            string.Join("+", m.Contents.Select(c => c switch
+            string.Join('+', m.Contents.Select(c => c switch
             {
                 FunctionCallContent call => "call(" + call.Name + ")",
                 FunctionResultContent result => "result(" + Short(result.Result?.ToString()) + ")",

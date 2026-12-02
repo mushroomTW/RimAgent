@@ -96,34 +96,12 @@ public sealed class DecisionLedger : IDisposable
     {
         var decisions = new Dictionary<string, (string Site, string Question, double P)>(StringComparer.Ordinal);
         var labels = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (string line in lines ?? [])
+        foreach (string line in (lines ?? []).Where(static l => !string.IsNullOrWhiteSpace(l)))
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            try
-            {
-                using JsonDocument doc = JsonDocument.Parse(line);
-                JsonElement root = doc.RootElement;
-                string? id = root.TryGetProperty("id", out JsonElement idEl) ? idEl.GetString() : null;
-                string? kind = root.TryGetProperty("t", out JsonElement tEl) ? tEl.GetString() : null;
-                if (string.IsNullOrEmpty(id)) continue;
-                if (kind == "decision")
-                {
-                    decisions[id] = (root.GetProperty("site").GetString() ?? string.Empty,
-                        root.GetProperty("q").GetString() ?? string.Empty,
-                        root.GetProperty("p").GetDouble());
-                }
-                else if (kind == "label")
-                {
-                    labels[id] = root.GetProperty("y").GetInt32();
-                }
-            }
-            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
-            {
-                // 當機時寫到一半的行：略過，不影響其他筆。
-            }
+            ParseLine(line, decisions, labels);
         }
 
-        return decisions
+        return [.. decisions
             .GroupBy(d => (d.Value.Site, d.Value.Question))
             .OrderBy(g => g.Key.Site, StringComparer.Ordinal).ThenBy(g => g.Key.Question, StringComparer.Ordinal)
             .Select(g =>
@@ -139,8 +117,36 @@ public sealed class DecisionLedger : IDisposable
                     MeanProbability = labeled.Count == 0 ? null : labeled.Average(x => x.P),
                     PositiveRate = labeled.Count == 0 ? null : labeled.Average(x => (double)x.Y)
                 };
-            })
-            .ToList();
+            })];
+    }
+
+    private static void ParseLine(
+        string line,
+        Dictionary<string, (string Site, string Question, double P)> decisions,
+        Dictionary<string, int> labels)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(line);
+            JsonElement root = doc.RootElement;
+            string? id = root.TryGetProperty("id", out JsonElement idEl) ? idEl.GetString() : null;
+            string? kind = root.TryGetProperty("t", out JsonElement tEl) ? tEl.GetString() : null;
+            if (string.IsNullOrEmpty(id)) return;
+            if (kind == "decision")
+            {
+                decisions[id] = (root.GetProperty("site").GetString() ?? string.Empty,
+                    root.GetProperty("q").GetString() ?? string.Empty,
+                    root.GetProperty("p").GetDouble());
+            }
+            else if (kind == "label")
+            {
+                labels[id] = root.GetProperty("y").GetInt32();
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            // 當機時寫到一半的行：略過，不影響其他筆。
+        }
     }
 
     public void Dispose()

@@ -225,7 +225,7 @@ public sealed class BuildTools
         Result<CellRectSpec> rect = TargetResolver.ResolveRect(x1, z1, x2, z2, _world.GetMapBounds());
         if (!rect.Success) return rect.Error;
         string verb = add ? "mark" : "clear";
-        string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would {verb} {name} area in {rect.Value}."));
+        string? blocked = ToolText.Blocked(_gate, $"would {verb} {name} area in {rect.Value}.");
         if (blocked != null) return blocked;
         CommandResult result = _world.SetMapArea(areaKind, rect.Value, add);
         return result.Success ? result.Message : ToolText.Error(result.Message);

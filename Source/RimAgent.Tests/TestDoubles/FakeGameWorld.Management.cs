@@ -119,8 +119,8 @@ internal sealed partial class FakeGameWorld
 
     public CommandResult AddAllowedArea(string label, CellRectSpec rect)
     {
-        string name = string.IsNullOrWhiteSpace(label) ? $"Area {AllowedAreas.Count + 1}" : label.Trim();
-        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"AddAllowedArea({name},{rect})"));
+        string name = string.IsNullOrWhiteSpace(label) ? $"Area {(AllowedAreas.Count + 1).ToString(CultureInfo.InvariantCulture)}" : label.Trim();
+        Calls.Add($"AddAllowedArea({name},{rect})");
         int cells = (rect.MaxX - rect.MinX + 1) * (rect.MaxZ - rect.MinZ + 1);
         AllowedAreaInfo existing = AllowedAreas.FirstOrDefault(a => string.Equals(a.Label, name, StringComparison.OrdinalIgnoreCase));
         bool exists = existing != null;

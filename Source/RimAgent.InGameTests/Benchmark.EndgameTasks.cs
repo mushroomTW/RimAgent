@@ -41,7 +41,7 @@ public sealed partial class BenchmarkComponent
         task.Setup = map =>
         {
             if (SetupShipLayout(map) is { } error) return error;
-            string parts = string.Join("、", ShipUtility.RequiredParts().Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Value} 個{p.Key.label}")));
+            string parts = string.Join('、', ShipUtility.RequiredParts().Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Value} 個{p.Key.label}")));
             task.Instruction = $"飛船研究都完成了，地圖上已經蓋好一根飛船船樑。以它為起點，在沒有屋頂的空地上規劃一艘能發射的飛船藍圖：{parts}。"
                 + "每個零件都要和其他零件邊貼邊連成一塊（只碰到角不算，也可以再加船樑連接），休眠艙的床頭要接在已蓋好的船樑末端，入口格要空著。只放藍圖，不用蓋。";
             return null;
@@ -105,11 +105,11 @@ public sealed partial class BenchmarkComponent
     }
 
     private static CommandResult SolveShipLayout(IGameWorld world) =>
-        All(ShipPlan().Select(p =>
+        All([.. ShipPlan().Select(p =>
         {
             IntVec3 center = ShipLayoutCheck.CenterFor(p.Def, _shipSite.minX + p.X, _shipSite.minZ + p.Z);
             return world.TryPlaceBlueprint(p.Def.defName, center.x, center.z, rotation: 0, stuffDefName: null);
-        }).ToList());
+        })]);
 
     /// <summary>
     /// 參考解，全部朝北，座標是左下角相對船樑左下角的位移（船樑由佈置蓋好）。quicktest 地圖常找不到一長條空地，所以擠成方形：
@@ -291,43 +291,49 @@ public sealed partial class BenchmarkComponent
             Id = "void_monolith",
             Tier = Endgame,
             Instruction = "地圖上有一座虛空巨石。派一位殖民者去調查或啟動它，讓它推進到下一級。",
-            Setup = map =>
-            {
-                if (!ModsConfig.AnomalyActive) return "Anomaly is not active";
-                _monolith = Find.Anomaly.monolith;
-                if (_monolith == null || _monolith.Map != map) return "no void monolith on this map";
-                if (!Find.Anomaly.LevelDef.advanceThroughActivation) return "the monolith cannot be activated at level " + Find.Anomaly.LevelDef.defName;
-                _monolithLevel = Find.Anomaly.LevelDef;
-                return null;
-            },
-            Cleanup = map =>
-            {
-                CloseNodeTrees();
-                foreach (Pawn pawn in map.mapPawns.FreeColonistsSpawned.Where(SentToMonolith).ToList())
-                {
-                    pawn.jobs.ClearQueuedJobs();
-                    if (pawn.CurJob?.targetA.Thing == _monolith) pawn.jobs.EndCurrentJob(JobCondition.InterruptForced);
-                }
-                if (_monolithLevel != null && Find.Anomaly.LevelDef != _monolithLevel) Find.Anomaly.SetLevel(_monolithLevel, silent: true);
-                _monolith = null;
-                _monolithLevel = null;
-            },
+            Setup = SetupMonolith,
+            Cleanup = CleanupMonolith,
             Measure = map => new()
             {
                 ["sent"] = map.mapPawns.FreeColonistsSpawned.Count(SentToMonolith),
                 ["level"] = ModsConfig.AnomalyActive ? Find.Anomaly.Level : 0
             },
             Check = (before, after, _) => Delta(before, after, "sent") >= 1 || Delta(before, after, "level") > 0 ? null : "no colonist was sent to the monolith",
-            Solve = world =>
-            {
-                string activate = Find.Anomaly.LevelDef.activateGizmoText.CapitalizeFirst() + "...";
-                GizmoInfo gizmo = world.GetGizmos(_monolith.thingIDNumber)?.FirstOrDefault(g => g.Label == activate);
-                Pawn pawn = Find.CurrentMap.mapPawns.FreeColonistsSpawned.First(p => !p.Downed);
-                return gizmo == null
-                    ? CommandResult.Fail("no button " + activate + ": " + string.Join(", ", world.GetGizmos(_monolith.thingIDNumber)?.Select(g => g.Label) ?? []))
-                    : world.UseGizmo(_monolith.thingIDNumber, gizmo.Number, gizmo.Label, MapTarget.OfThing(pawn.thingIDNumber));
-            }
+            Solve = SolveMonolith
         };
+
+    private static string SetupMonolith(Map map)
+    {
+        if (!ModsConfig.AnomalyActive) return "Anomaly is not active";
+        _monolith = Find.Anomaly.monolith;
+        if (_monolith == null || _monolith.Map != map) return "no void monolith on this map";
+        if (!Find.Anomaly.LevelDef.advanceThroughActivation) return "the monolith cannot be activated at level " + Find.Anomaly.LevelDef.defName;
+        _monolithLevel = Find.Anomaly.LevelDef;
+        return null;
+    }
+
+    private static void CleanupMonolith(Map map)
+    {
+        CloseNodeTrees();
+        foreach (Pawn pawn in map.mapPawns.FreeColonistsSpawned.Where(SentToMonolith).ToList())
+        {
+            pawn.jobs.ClearQueuedJobs();
+            if (pawn.CurJob?.targetA.Thing == _monolith) pawn.jobs.EndCurrentJob(JobCondition.InterruptForced);
+        }
+        if (_monolithLevel != null && Find.Anomaly.LevelDef != _monolithLevel) Find.Anomaly.SetLevel(_monolithLevel, silent: true);
+        _monolith = null;
+        _monolithLevel = null;
+    }
+
+    private static CommandResult SolveMonolith(IGameWorld world)
+    {
+        string activate = Find.Anomaly.LevelDef.activateGizmoText.CapitalizeFirst() + "...";
+        GizmoInfo gizmo = world.GetGizmos(_monolith.thingIDNumber)?.FirstOrDefault(g => g.Label == activate);
+        Pawn pawn = Find.CurrentMap.mapPawns.FreeColonistsSpawned.First(p => !p.Downed);
+        return gizmo == null
+            ? CommandResult.Fail("no button " + activate + ": " + string.Join(", ", world.GetGizmos(_monolith.thingIDNumber)?.Select(g => g.Label) ?? []))
+            : world.UseGizmo(_monolith.thingIDNumber, gizmo.Number, gizmo.Label, MapTarget.OfThing(pawn.thingIDNumber));
+    }
 
     private static bool SentToMonolith(Pawn pawn) =>
         _monolith != null && Jobs(pawn).Any(j => (j.def == JobDefOf.InvestigateMonolith || j.def == JobDefOf.ActivateMonolith) && j.targetA.Thing == _monolith);

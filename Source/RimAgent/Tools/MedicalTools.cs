@@ -52,18 +52,25 @@ public sealed class MedicalTools
         string? blocked = ToolText.Blocked(_gate, $"would set {pawn.Value.Name}'s {summary}.");
         if (blocked != null) return blocked;
 
+        string? error = ApplyMedicalCare(pawn.Value.Id, care, selfTend);
+        if (error != null) return error;
+
+        return $"Set {pawn.Value.Name}'s {summary}.";
+    }
+
+    private string? ApplyMedicalCare(int pawnId, DefInfo? care, bool? selfTend)
+    {
         if (care != null)
         {
-            CommandResult result = _world.SetMedicalCare(pawn.Value.Id, care.DefName);
+            CommandResult result = _world.SetMedicalCare(pawnId, care.DefName);
             if (!result.Success) return ToolText.Error(result.Message);
         }
         if (selfTend.HasValue)
         {
-            CommandResult tendResult = _world.SetSelfTend(pawn.Value.Id, selfTend.Value);
+            CommandResult tendResult = _world.SetSelfTend(pawnId, selfTend.Value);
             if (!tendResult.Success) return ToolText.Error(tendResult.Message);
         }
-
-        return $"Set {pawn.Value.Name}'s {summary}.";
+        return null;
     }
 
     [AgentTool("get_health", ToolCategory.Medical, ToolRisk.Query)]

@@ -369,7 +369,7 @@ public partial class RimAgentGameComponent
             float foodDays = res.TotalHumanEdibleNutrition / Math.Max(1, o.ColonistCount * 1.6f);
             string project = research.Current == null
                 ? "none"
-                : string.Create(CultureInfo.InvariantCulture, $"{research.Current.Label} ({ToolText.Pct(research.Current.ProgressPercent)})");
+                : $"{research.Current.Label} ({ToolText.Pct(research.Current.ProgressPercent)})";
             return string.Create(CultureInfo.InvariantCulture,
                 $"Colony snapshot: Year {o.Year} {o.Season} day {o.DayOfSeason} | Colonists: {o.ColonistCount} (armed: {armed}) | Turrets: {turrets} | Wealth: {ToolText.Num(o.Wealth)} | Food runway: ~{foodDays:F1} days | Research: {project}.");
         }

@@ -19,12 +19,11 @@ internal sealed partial class RimWorldGameWorld
     public CombatSituation GetCombatSituation(IReadOnlyList<CombatPost> posts)
     {
         Map map = Map;
-        List<Pawn> enemies = map.mapPawns.AllPawnsSpawned
-            .Where(p => !p.Dead && !p.Downed && p.HostileTo(Faction.OfPlayer) && !p.Fogged())
-            .ToList();
+        List<Pawn> enemies = [.. map.mapPawns.AllPawnsSpawned
+            .Where(p => !p.Dead && !p.Downed && p.HostileTo(Faction.OfPlayer) && !p.Fogged())];
         var situation = new CombatSituation
         {
-            Enemies = enemies.Select(p => new ThreatInfo
+            Enemies = [.. enemies.Select(p => new ThreatInfo
             {
                 Id = p.thingIDNumber,
                 Label = p.LabelShort,
@@ -32,7 +31,7 @@ internal sealed partial class RimWorldGameWorld
                 Faction = p.Faction?.Name ?? string.Empty,
                 X = p.Position.x,
                 Z = p.Position.z
-            }).ToList()
+            })]
         };
 
         var taken = new HashSet<IntVec3>();
@@ -52,9 +51,45 @@ internal sealed partial class RimWorldGameWorld
         Verb? verb = pawn.equipment?.PrimaryEq?.PrimaryVerb;
         bool ranged = pawn.equipment?.Primary?.def.IsRangedWeapon == true && verb != null;
         float range = ranged ? verb!.verbProps.range : 1.5f;
+        Combatant combatant = BuildCombatantBase(pawn, ranged, range);
+        if (pawn.Downed || !pawn.Drafted || enemies.Count == 0) return combatant;
+
+        List<Pawn> nearby = [.. enemies.OrderBy(e => e.Position.DistanceToSquared(pawn.Position)).Take(CombatMaxEnemies)];
+        CombatOption hold = EvaluateCell(pawn.Position, pawn.Position, nearby, range, map);
+        hold.Key = "hold";
+        hold.Kind = CombatOptionKind.Hold;
+        var options = new List<CombatOption> { hold };
+        taken.Add(pawn.Position);
+
+        var anchor = new IntVec3(post.AnchorX, 0, post.AnchorZ);
+        float postRadiusSq = post.Radius * post.Radius;
+        List<CombatOption> allCandidates = [.. GenRadial.RadialCellsAround(pawn.Position, CombatSearchRadius, useCenter: false)
+            .Where(c => c.InBounds(map) && c.Standable(map) && !taken.Contains(c)
+                && c.DistanceToSquared(anchor) <= postRadiusSq
+                && (c.GetFirstPawn(map) is not { } other || other == pawn))
+            .Select(c => EvaluateCell(c, pawn.Position, nearby, range, map))];
+        List<CombatOption> scored = [.. allCandidates
+            .OrderByDescending(o => CandidateScore(o, ranged))
+            .Take(CombatReachChecks)
+            .Where(o => pawn.CanReach(new IntVec3(o.X, 0, o.Z), PathEndMode.OnCell, Danger.Deadly))];
+
+        AddMoveOptions(options, scored);
+        AddFallBackOption(options, pawn, hold, scored, allCandidates, ranged);
+        if (!ranged) AddMeleeEngageOption(options, pawn, nearby);
+
+        foreach (CombatOption o in options.Where(o => o.Kind is CombatOptionKind.Move or CombatOptionKind.FallBack))
+        {
+            taken.Add(new IntVec3(o.X, 0, o.Z));
+        }
+        combatant.Options = options;
+        return combatant;
+    }
+
+    private static Combatant BuildCombatantBase(Pawn pawn, bool ranged, float range)
+    {
         Job? job = pawn.CurJob;
         bool forcedMove = job != null && job.playerForced && job.def == JobDefOf.Goto;
-        var combatant = new Combatant
+        return new Combatant
         {
             PawnId = pawn.thingIDNumber,
             Name = pawn.LabelShort,
@@ -71,39 +106,30 @@ internal sealed partial class RimWorldGameWorld
             ForcedX = forcedMove ? job!.targetA.Cell.x : null,
             ForcedZ = forcedMove ? job!.targetA.Cell.z : null
         };
-        if (pawn.Downed || !pawn.Drafted || enemies.Count == 0) return combatant;
+    }
 
-        List<Pawn> nearby = enemies.OrderBy(e => e.Position.DistanceToSquared(pawn.Position)).Take(CombatMaxEnemies).ToList();
-        var options = new List<CombatOption>();
-        CombatOption hold = EvaluateCell(pawn.Position, pawn.Position, nearby, range, map);
-        hold.Key = "hold";
-        hold.Kind = CombatOptionKind.Hold;
-        options.Add(hold);
-        taken.Add(pawn.Position);
-
-        var anchor = new IntVec3(post.AnchorX, 0, post.AnchorZ);
-        float postRadiusSq = post.Radius * post.Radius;
-        List<CombatOption> allCandidates = GenRadial.RadialCellsAround(pawn.Position, CombatSearchRadius, useCenter: false)
-            .Where(c => c.InBounds(map) && c.Standable(map) && !taken.Contains(c)
-                && c.DistanceToSquared(anchor) <= postRadiusSq
-                && (c.GetFirstPawn(map) is not { } other || other == pawn))
-            .Select(c => EvaluateCell(c, pawn.Position, nearby, range, map))
-            .ToList();
-        List<CombatOption> scored = allCandidates
-            .OrderByDescending(o => CandidateScore(o, ranged))
-            .Take(CombatReachChecks)
-            .Where(o => pawn.CanReach(new IntVec3(o.X, 0, o.Z), PathEndMode.OnCell, Danger.Deadly))
-            .ToList();
-
+    private static void AddMoveOptions(List<CombatOption> options, List<CombatOption> scored)
+    {
+        int moveCount = 0;
         foreach (CombatOption move in scored)
         {
-            if (options.Count(o => o.Kind == CombatOptionKind.Move) >= CombatMoveOptions) break;
-            if (options.Any(o => Math.Abs(o.X - move.X) + Math.Abs(o.Z - move.Z) < CombatMinSpacing)) continue;
-            move.Key = "move_" + (char)('a' + options.Count(o => o.Kind == CombatOptionKind.Move));
+            if (moveCount >= CombatMoveOptions) break;
+            if (options.Exists(o => Math.Abs(o.X - move.X) + Math.Abs(o.Z - move.Z) < CombatMinSpacing)) continue;
+            move.Key = "move_" + (char)('a' + moveCount);
             move.Kind = CombatOptionKind.Move;
             options.Add(move);
+            moveCount++;
         }
+    }
 
+    private static void AddFallBackOption(
+        List<CombatOption> options,
+        Pawn pawn,
+        CombatOption hold,
+        List<CombatOption> scored,
+        List<CombatOption> allCandidates,
+        bool ranged)
+    {
         CombatOption? fallBack = scored
             .Where(o => o.NearestEnemy > hold.NearestEnemy + 2f && !options.Contains(o))
             .OrderByDescending(o => o.Cover).ThenByDescending(o => o.NearestEnemy)
@@ -117,38 +143,27 @@ internal sealed partial class RimWorldGameWorld
                 .Take(4)
                 .FirstOrDefault(o => pawn.CanReach(new IntVec3(o.X, 0, o.Z), PathEndMode.OnCell, Danger.Deadly));
         }
-        if (fallBack != null)
-        {
-            fallBack.Key = "fall_back";
-            fallBack.Kind = CombatOptionKind.FallBack;
-            options.Add(fallBack);
-        }
+        if (fallBack == null) return;
+        fallBack.Key = "fall_back";
+        fallBack.Kind = CombatOptionKind.FallBack;
+        options.Add(fallBack);
+    }
 
-        if (!ranged)
+    private static void AddMeleeEngageOption(List<CombatOption> options, Pawn pawn, List<Pawn> nearby)
+    {
+        Pawn? target = nearby.FirstOrDefault(e => pawn.CanReach(e, PathEndMode.Touch, Danger.Deadly));
+        if (target == null) return;
+        options.Add(new CombatOption
         {
-            Pawn? target = nearby.FirstOrDefault(e => pawn.CanReach(e, PathEndMode.Touch, Danger.Deadly));
-            if (target != null)
-            {
-                options.Add(new CombatOption
-                {
-                    Key = "engage",
-                    Kind = CombatOptionKind.Engage,
-                    TargetId = target.thingIDNumber,
-                    TargetLabel = target.LabelShort,
-                    X = target.Position.x,
-                    Z = target.Position.z,
-                    NearestEnemy = 0f,
-                    Travel = target.Position.DistanceTo(pawn.Position)
-                });
-            }
-        }
-
-        foreach (CombatOption o in options.Where(o => o.Kind is CombatOptionKind.Move or CombatOptionKind.FallBack))
-        {
-            taken.Add(new IntVec3(o.X, 0, o.Z));
-        }
-        combatant.Options = options;
-        return combatant;
+            Key = "engage",
+            Kind = CombatOptionKind.Engage,
+            TargetId = target.thingIDNumber,
+            TargetLabel = target.LabelShort,
+            X = target.Position.x,
+            Z = target.Position.z,
+            NearestEnemy = 0f,
+            Travel = target.Position.DistanceTo(pawn.Position)
+        });
     }
 
     private static CombatOption EvaluateCell(IntVec3 cell, IntVec3 from, List<Pawn> enemies, float range, Map map)

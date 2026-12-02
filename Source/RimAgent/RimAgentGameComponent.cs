@@ -165,7 +165,7 @@ public partial class RimAgentGameComponent : GameComponent
 
     private static void OnProcessExit(object? sender, EventArgs e)
     {
-        RimAgentGameComponent? live = Interlocked.Exchange(ref _live, null);
+        RimAgentGameComponent? live = Interlocked.Exchange(ref _live, value: null);
         live?.Teardown();
         A2A.A2AServerController.Shutdown();
         if (SharedLedger.IsValueCreated)

@@ -67,7 +67,7 @@ public sealed class AutoTimeSpeed
         {
             _backoffUntil = now + PlayerBackoff;
             _lastSet = null;
-            _ledger?.Label(_appliedDecision, false, "player");
+            _ledger?.Label(_appliedDecision, outcome: false, "player");
             _appliedDecision = null;
         }
 
@@ -144,7 +144,7 @@ public sealed class AutoTimeSpeed
     {
         if (_answered is not { } answered || !Same(answered.Speed, want)) return;
         _answered = null;
-        _ledger?.Label(_appliedDecision, true, "player");
+        _ledger?.Label(_appliedDecision, outcome: true, "player");
         _appliedDecision = answered.Id;
     }
 

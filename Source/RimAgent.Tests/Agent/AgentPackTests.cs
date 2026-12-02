@@ -48,10 +48,10 @@ public class AgentPackTests
     [Test]
     public async Task LoadsPlayerNotesAndSkills()
     {
-        File.WriteAllText(Path.Combine(_root, "AGENTS.md"), "  Play tall, not wide.  ");
+        await File.WriteAllTextAsync(Path.Combine(_root, "AGENTS.md"), "  Play tall, not wide.  ");
         string dir = Path.Combine(_root, "Skills", "raid-defense");
         Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "SKILL.md"),
+        await File.WriteAllTextAsync(Path.Combine(dir, "SKILL.md"),
             "---\nname: raid-defense\ndescription: fight raids --- fast\n---\n# Drill\nDraft all.");
 
         AgentPack pack = AgentPackLoader.Load(_root);

@@ -127,7 +127,7 @@ public class SlashCommandsTests
     {
         var store = new FakeGoalStore();
         int discarded = 0;
-        static string Tr(string key, object[] args) => args.Length == 0 ? key : key + ":" + string.Join("|", args.Select(a => string.Format(CultureInfo.InvariantCulture, "{0}", a)));
+        static string Tr(string key, object[] args) => args.Length == 0 ? key : key + ":" + string.Join('|', args.Select(a => string.Format(CultureInfo.InvariantCulture, "{0}", a)));
 
         Assert.That(GoalCommandHandler.Execute(store, "", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Empty"));
         Assert.That(GoalCommandHandler.Execute(store, "build hospital", () => false, () => discarded++, Tr), Is.EqualTo("RimAgent.Goal.Added:1|build hospital"));

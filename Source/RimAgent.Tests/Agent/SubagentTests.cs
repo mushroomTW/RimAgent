@@ -17,8 +17,11 @@ namespace RimAgent.Tests;
 
 /// <summary>子代理委派（delegate_task）與模型槽（子代理、分類器、/compact 摘要）。</summary>
 [TestFixture]
-public class SubagentTests
+public partial class SubagentTests
 {
+    [System.Text.RegularExpressions.GeneratedRegex(@"\d+")]
+    private static partial System.Text.RegularExpressions.Regex DigitsRegex { get; }
+
     private FakeGameWorld _world;
 
     private static readonly AgentSubagent Scout = new()
@@ -697,7 +700,7 @@ public class SubagentTests
         private static int TaskId(List<ChatMessage> messages)
         {
             string started = messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().First().Result?.ToString() ?? string.Empty;
-            return int.Parse(System.Text.RegularExpressions.Regex.Match(started, @"\d+").Value, System.Globalization.CultureInfo.InvariantCulture);
+            return int.Parse(DigitsRegex.Match(started).Value, System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static ChatResponse Call(string name, Dictionary<string, object> args) =>

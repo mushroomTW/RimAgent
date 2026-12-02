@@ -31,9 +31,9 @@ public class DecisionLedgerTests
         string a = ledger.Record("triage", "needs_action", 0.9, 0.3, acted: true);
         string b = ledger.Record("triage", "needs_action", 0.6, 0.3, acted: true);
         ledger.Record("triage", "needs_action", 0.1, 0.3, acted: false);
-        ledger.Label(a, false, "model");
-        ledger.Label(a, true, "player");
-        ledger.Label(b, false, "model");
+        ledger.Label(a, outcome: false, "model");
+        ledger.Label(a, outcome: true, "player");
+        ledger.Label(b, outcome: false, "model");
 
         CalibrationRow row = ledger.Summarize().Single();
         Assert.That(row.Count, Is.EqualTo(3));
@@ -48,7 +48,7 @@ public class DecisionLedgerTests
     {
         using var ledger = new DecisionLedger(() => _folder);
         string id = ledger.Record("goal_audit", "all_done", 0.7, 0.5, acted: true);
-        ledger.Label(id, true, "player");
+        ledger.Label(id, outcome: true, "player");
         ledger.Dispose();
         File.AppendAllText(Path.Combine(_folder, DecisionLedger.FileName), "{\"t\":\"decision\",\"id\":\"x\",\"si");
 

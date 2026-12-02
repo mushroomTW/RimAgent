@@ -24,6 +24,7 @@ public sealed class SubagentTools
 {
     public const string ToolName = "delegate_task";
     public const string BackgroundStartToolName = "background_agents_start_task";
+    private const string SubagentPrefix = "subagent ";
     private static readonly TimeSpan BackgroundWaitTimeout = TimeSpan.FromMinutes(2);
 
     private const string BackgroundInstructions =
@@ -203,7 +204,7 @@ public sealed class SubagentTools
         }
         if (subagent.ReadOnly)
         {
-            return RecordFailure(entry, ToolText.Error("subagent " + subagent.Name + " is read-only and runs in the background: use " + BackgroundStartToolName + " instead."));
+            return RecordFailure(entry, ToolText.Error(SubagentPrefix + subagent.Name + " is read-only and runs in the background: use " + BackgroundStartToolName + " instead."));
         }
         string? error = Validate(briefs);
         if (error != null) return RecordFailure(entry, error);
@@ -211,7 +212,7 @@ public sealed class SubagentTools
         IList<AITool> tools = _registry.SelectForSubagent(_permissions(), subagent.Categories, subagent.ReadOnly);
         if (tools.Count == 0)
         {
-            return RecordFailure(entry, ToolText.Error("subagent " + subagent.Name + " has no tools allowed under the player's current permissions."));
+            return RecordFailure(entry, ToolText.Error(SubagentPrefix + subagent.Name + " has no tools allowed under the player's current permissions."));
         }
         // 自主模式的額度用完就不起子代理：它們只會拿到「額度用完」的錯誤，白燒模型呼叫。
         int? remaining = _remainingBudget?.Invoke();
@@ -291,7 +292,7 @@ public sealed class SubagentTools
                 _transcript.SwapCurrentAgent(previousAgent);
             }
             if (response.WereToolsStripped())
-                return ToolText.Error("subagent " + subagent.Name + " could not use tools because the selected provider does not support tool calling; its report was discarded.");
+                return ToolText.Error(SubagentPrefix + subagent.Name + " could not use tools because the selected provider does not support tool calling; its report was discarded.");
             string report = ColonyAgentSession.FinalAssistantText(response.Messages, response.Text);
             bool hitStepLimit = ColonyAgentSession.HitStepLimit(response.Messages, steps);
             if (hitStepLimit) report = ColonyAgentSession.StripToolCallMarkup(report);
@@ -306,7 +307,7 @@ public sealed class SubagentTools
         catch (Exception ex)
         {
             // 一個任務失敗不拖垮同批的其他任務；主 Agent 看得到哪個失敗、為什麼。
-            return ToolText.Error("subagent " + subagent.Name + " failed: " + ex.Message);
+            return ToolText.Error(SubagentPrefix + subagent.Name + " failed: " + ex.Message);
         }
     }
 

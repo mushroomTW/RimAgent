@@ -387,7 +387,7 @@ public partial class RimAgentGameComponent : IGoalStore
     /// <summary>判成完成的目標，玩家一天內又加回同一句就算判錯；過了一天沒加回才算判對（下一次稽核或加目標時結算）。</summary>
     private void RecordGoalAudit(string objective, GoalAuditResult audit, bool completed)
     {
-        ResolveGoalAuditLabel(null);
+        ResolveGoalAuditLabel(addedGoal: null);
         string? id = Ledger.Record("goal_audit", "all_done", audit.AllDoneProbability, GoalProgress.AuditThreshold, completed);
         if (completed && id != null) _goalAuditPending = (objective, id, CurrentTick() ?? 0);
     }
@@ -398,12 +398,12 @@ public partial class RimAgentGameComponent : IGoalStore
         // 先看時限：過了一天才又加回同一句，是新的工作，不是當初判錯。
         if ((CurrentTick() ?? pending.Tick) - pending.Tick >= RimWorld.GenDate.TicksPerDay)
         {
-            Ledger.Label(pending.DecisionId, true, "player");
+            Ledger.Label(pending.DecisionId, outcome: true, "player");
             _goalAuditPending = null;
         }
         else if (addedGoal != null && string.Equals(addedGoal, pending.Objective, StringComparison.OrdinalIgnoreCase))
         {
-            Ledger.Label(pending.DecisionId, false, "player");
+            Ledger.Label(pending.DecisionId, outcome: false, "player");
             _goalAuditPending = null;
         }
     }

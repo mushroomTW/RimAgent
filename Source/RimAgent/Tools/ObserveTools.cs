@@ -53,22 +53,27 @@ public sealed class ObserveTools
         var sb = new StringBuilder();
         foreach (ColonistInfo c in colonists)
         {
-            sb.Append(ToolText.Colonist(c)).Append(" (").Append(c.FullName).Append("), age ").Append(c.Age)
-              .Append(", at ").Append(ToolText.Cell(c.X, c.Z))
-              .Append(", health ").Append(ToolText.Pct(c.HealthPercent));
-            if (c.Downed) sb.Append(" DOWNED");
-            if (!string.IsNullOrEmpty(c.RoyalStatus)) sb.Append(", ").Append(c.RoyalStatus);
-            sb.Append(", mood ").Append(ToolText.Pct(c.MoodPercent))
-              .Append(" (break below ").Append(ToolText.Pct(c.MinorBreakThreshold)).Append(')');
-            if (c.InMentalState) sb.Append(", MENTAL STATE: ").Append(c.MentalStateLabel);
-            sb.Append(", doing: ").Append(string.IsNullOrEmpty(c.CurrentActivity) ? "nothing" : c.CurrentActivity)
-              .Append(", drafted: ").Append(c.Drafted ? "yes" : "no");
-            if (!string.IsNullOrEmpty(c.Area)) sb.Append(", area: ").Append(c.Area);
-            if (!string.IsNullOrEmpty(c.Equipment)) sb.Append(", equipped: ").Append(c.Equipment);
-            sb.Append(ToolText.Unreadable(c)).AppendLine();
-            sb.Append("  skills: ").AppendJoin(", ", c.Skills.Select(ToolText.Skill)).AppendLine();
+            AppendColonistSummary(sb, c);
         }
         return sb.ToString().Trim();
+    }
+
+    private static void AppendColonistSummary(StringBuilder sb, ColonistInfo c)
+    {
+        sb.Append(ToolText.Colonist(c)).Append(" (").Append(c.FullName).Append("), age ").Append(c.Age)
+          .Append(", at ").Append(ToolText.Cell(c.X, c.Z))
+          .Append(", health ").Append(ToolText.Pct(c.HealthPercent));
+        if (c.Downed) sb.Append(" DOWNED");
+        if (!string.IsNullOrEmpty(c.RoyalStatus)) sb.Append(", ").Append(c.RoyalStatus);
+        sb.Append(", mood ").Append(ToolText.Pct(c.MoodPercent))
+          .Append(" (break below ").Append(ToolText.Pct(c.MinorBreakThreshold)).Append(')');
+        if (c.InMentalState) sb.Append(", MENTAL STATE: ").Append(c.MentalStateLabel);
+        sb.Append(", doing: ").Append(string.IsNullOrEmpty(c.CurrentActivity) ? "nothing" : c.CurrentActivity)
+          .Append(", drafted: ").Append(c.Drafted ? "yes" : "no");
+        if (!string.IsNullOrEmpty(c.Area)) sb.Append(", area: ").Append(c.Area);
+        if (!string.IsNullOrEmpty(c.Equipment)) sb.Append(", equipped: ").Append(c.Equipment);
+        sb.Append(ToolText.Unreadable(c)).AppendLine();
+        sb.Append("  skills: ").AppendJoin(", ", c.Skills.Select(ToolText.Skill)).AppendLine();
     }
 
     [AgentTool("get_colonist_wellbeing", ToolCategory.Observe, ToolRisk.Query)]

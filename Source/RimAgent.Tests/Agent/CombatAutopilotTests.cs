@@ -106,7 +106,7 @@ public class CombatAutopilotTests
         unknown.Update(0);
         unknown.Update(1);
 
-        Assert.That(_world.Calls.Any(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal)), Is.False);
+        Assert.That(_world.Calls.Exists(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal)), Is.False);
     }
 
     [Test]
@@ -316,7 +316,7 @@ public class CombatAutopilotTests
         autopilot.Release([101]);
         autopilot.Update(1);
 
-        Assert.That(_world.Calls.Any(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal)), Is.False);
+        Assert.That(_world.Calls.Exists(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal)), Is.False);
         Assert.That(ledger.Summarize(), Is.Empty);
     }
 
@@ -327,7 +327,7 @@ public class CombatAutopilotTests
         autopilot.Update(0);
         autopilot.Update(1);
 
-        Assert.That(_world.Calls.Any(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal) || c.StartsWith("OrderHold", StringComparison.Ordinal)), Is.False);
+        Assert.That(_world.Calls.Exists(c => c.StartsWith("OrderMoveTo", StringComparison.Ordinal) || c.StartsWith("OrderHold", StringComparison.Ordinal)), Is.False);
     }
 
     [Test]

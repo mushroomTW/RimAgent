@@ -99,25 +99,49 @@ internal sealed partial class RimWorldGameWorld
         {
             for (int z = rect.MinZ; z <= rect.MaxZ; z++)
             {
-                var cell = new IntVec3(x, 0, z);
-                if (!cell.InBounds(map)) continue;
-                if (add && cell.Fogged(map)) { fogged++; continue; }
-                if (add && areaKind == MapAreaKind.RemoveRoof && cell.GetRoof(map)?.isThickRoof == true) { thickRoof++; continue; }
-                bool had = area[cell];
-                if (had == add) { already++; continue; }
-                area[cell] = add;
-                if (add && areaKind == MapAreaKind.BuildRoof) map.areaManager.NoRoof[cell] = false;
-                else if (add && areaKind == MapAreaKind.RemoveRoof) map.areaManager.BuildRoof[cell] = false;
-                changed++;
+                switch (TryApplyAreaCell(map, area, areaKind, new IntVec3(x, 0, z), add))
+                {
+                    case AreaCellResult.Changed: changed++; break;
+                    case AreaCellResult.Already: already++; break;
+                    case AreaCellResult.Fogged: fogged++; break;
+                    case AreaCellResult.ThickRoof: thickRoof++; break;
+                }
             }
         }
+        return CommandResult.Ok(FormatMapAreaResult(areaKind, rect, add, changed, already, fogged, thickRoof));
+    }
+
+    private enum AreaCellResult
+    {
+        OutOfBounds,
+        Changed,
+        Already,
+        Fogged,
+        ThickRoof
+    }
+
+    private static AreaCellResult TryApplyAreaCell(Map map, Area area, MapAreaKind areaKind, IntVec3 cell, bool add)
+    {
+        if (!cell.InBounds(map)) return AreaCellResult.OutOfBounds;
+        if (add && cell.Fogged(map)) return AreaCellResult.Fogged;
+        if (add && areaKind == MapAreaKind.RemoveRoof && cell.GetRoof(map)?.isThickRoof == true) return AreaCellResult.ThickRoof;
+        if (area[cell] == add) return AreaCellResult.Already;
+
+        area[cell] = add;
+        if (add && areaKind == MapAreaKind.BuildRoof) map.areaManager.NoRoof[cell] = false;
+        else if (add && areaKind == MapAreaKind.RemoveRoof) map.areaManager.BuildRoof[cell] = false;
+        return AreaCellResult.Changed;
+    }
+
+    private static string FormatMapAreaResult(MapAreaKind areaKind, CellRectSpec rect, bool add, int changed, int already, int fogged, int thickRoof)
+    {
         var notes = new List<string>();
         if (already > 0) notes.Add(string.Create(CultureInfo.InvariantCulture, $"{already} unchanged"));
         if (fogged > 0) notes.Add(string.Create(CultureInfo.InvariantCulture, $"{fogged} fogged"));
         if (thickRoof > 0) notes.Add(string.Create(CultureInfo.InvariantCulture, $"{thickRoof} thick mountain roof (cannot be removed)"));
         string verb = add ? "Marked" : "Cleared";
         string suffix = notes.Count == 0 ? "." : $" ({string.Join(", ", notes)}).";
-        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"{verb} {changed} cell(s) for {areaKind.ToApiName()} in {rect}{suffix}"));
+        return string.Create(CultureInfo.InvariantCulture, $"{verb} {changed} cell(s) for {areaKind.ToApiName()} in {rect}{suffix}");
     }
 
     public CommandResult TryPlaceBlueprint(string buildableDefName, int x, int z, int rotation, string stuffDefName, bool checkOnly = false)

@@ -77,16 +77,22 @@ public sealed class ZoneTools
         Result<CellRectSpec> rect = TargetResolver.ResolveRect(x1, z1, x2, z2, _world.GetMapBounds());
         if (!rect.Success) return rect.Error;
 
-        if (canonical == "AllowedArea")
-        {
-            string areaLabel = (name ?? string.Empty).Trim();
-            string labelNote = areaLabel.Length > 0 ? $" \"{areaLabel}\"" : string.Empty;
-            string? blockedArea = ToolText.Blocked(_gate, $"would create or expand allowed area{labelNote} over {rect.Value}.");
-            if (blockedArea != null) return blockedArea;
-            CommandResult areaResult = _world.AddAllowedArea(areaLabel, rect.Value);
-            return areaResult.Success ? areaResult.Message : ToolText.Error(areaResult.Message);
-        }
+        if (canonical == "AllowedArea") return AddAllowedArea(name, rect.Value);
+        return AddStockpileOrGrowing(canonical, plant, rect.Value);
+    }
 
+    private string AddAllowedArea(string name, CellRectSpec rect)
+    {
+        string areaLabel = (name ?? string.Empty).Trim();
+        string labelNote = areaLabel.Length > 0 ? $" \"{areaLabel}\"" : string.Empty;
+        string? blockedArea = ToolText.Blocked(_gate, $"would create or expand allowed area{labelNote} over {rect}.");
+        if (blockedArea != null) return blockedArea;
+        CommandResult areaResult = _world.AddAllowedArea(areaLabel, rect);
+        return areaResult.Success ? areaResult.Message : ToolText.Error(areaResult.Message);
+    }
+
+    private string AddStockpileOrGrowing(string canonical, string plant, CellRectSpec rect)
+    {
         string plantDef = string.Empty;
         if (!string.IsNullOrWhiteSpace(plant))
         {
@@ -96,12 +102,11 @@ public sealed class ZoneTools
         }
 
         string growing = plantDef.Length > 0 ? $" growing {plantDef}" : string.Empty;
-        string? blocked = ToolText.Blocked(_gate, $"would add a {canonical.ToLowerInvariant()} zone over {rect.Value}{growing}.");
+        string? blocked = ToolText.Blocked(_gate, $"would add a {canonical.ToLowerInvariant()} zone over {rect}{growing}.");
         if (blocked != null) return blocked;
 
-        CommandResult result = _world.AddZone(canonical, rect.Value, plantDef);
-        if (!result.Success) return ToolText.Error(result.Message);
-        return result.Message;
+        CommandResult result = _world.AddZone(canonical, rect, plantDef);
+        return result.Success ? result.Message : ToolText.Error(result.Message);
     }
 
     [AgentTool("delete_zone", ToolCategory.Zone, ToolRisk.Confirm)]
@@ -168,7 +173,10 @@ public sealed class ZoneTools
         if (string.Equals(needle, "stockpile", StringComparison.OrdinalIgnoreCase)) return "Stockpile";
         if (string.Equals(needle, "growing", StringComparison.OrdinalIgnoreCase)) return "Growing";
         if (string.Equals(needle, "allowed_area", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(needle, "area", StringComparison.OrdinalIgnoreCase)) return "AllowedArea";
+            || string.Equals(needle, "area", StringComparison.OrdinalIgnoreCase))
+        {
+            return "AllowedArea";
+        }
         return null;
     }
 

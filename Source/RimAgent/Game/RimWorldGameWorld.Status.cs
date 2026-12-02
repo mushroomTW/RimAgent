@@ -35,8 +35,11 @@ internal sealed partial class RimWorldGameWorld
         };
     }
 
-    private struct ColonistSignalsAccumulator
+    private struct SignalsAccumulator
     {
+        public int HostileCount;
+        public float FoodNutrition;
+        public int Fires;
         public int ColonistCount;
         public int NearMentalBreak;
         public int DownedOrBleeding;
@@ -79,46 +82,25 @@ internal sealed partial class RimWorldGameWorld
     internal static Agent.AutonomousSignals GetAutonomousSignals()
     {
         List<Map>? maps = Find.Maps;
-        int hostileCount = 0;
-        float foodNutrition = 0f;
-        int fireCount = 0;
-        var accumulator = new ColonistSignalsAccumulator();
+        var accumulator = new SignalsAccumulator();
         List<(string Label, bool Critical)> alerts = [.. ActiveAlerts().Select(a => (a.Label, a.Priority == AlertPriority.Critical))];
         var mapIncidents = new List<string>();
 
         if (maps != null)
         {
-            bool multiMap = maps.Count > 1;
-            for (int m = 0; m < maps.Count; m++)
-            {
-                int prevHostiles = hostileCount, prevFires = fireCount, prevEmergencies = accumulator.DownedOrBleeding;
-                AccumulateMapSignals(maps[m], ref hostileCount, ref foodNutrition, ref fireCount, ref accumulator);
-                if (multiMap && maps[m] is { } map)
-                {
-                    int dh = hostileCount - prevHostiles, df = fireCount - prevFires, de = accumulator.DownedOrBleeding - prevEmergencies;
-                    if (dh > 0 || df > 0 || de > 0)
-                    {
-                        string label = map.Parent?.LabelCap ?? ("Map " + map.uniqueID.ToString(CultureInfo.InvariantCulture));
-                        var issues = new List<string>();
-                        if (dh > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{dh} hostiles"));
-                        if (df > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{df} fires"));
-                        if (de > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{de} medical emergencies"));
-                        mapIncidents.Add(string.Create(CultureInfo.InvariantCulture, $"[{map.uniqueID}] {label}: {string.Join(", ", issues)}"));
-                    }
-                }
-            }
+            CollectAllMapSignals(maps, ref accumulator, mapIncidents);
         }
 
         CollectCaravanSignals(alerts, ref accumulator);
 
         return new Agent.AutonomousSignals
         {
-            HostileCount = hostileCount,
+            HostileCount = accumulator.HostileCount,
             NearMentalBreakCount = accumulator.NearMentalBreak,
-            FoodNutrition = foodNutrition,
+            FoodNutrition = accumulator.FoodNutrition,
             ColonistCount = accumulator.ColonistCount,
             DownedOrBleedingCount = accumulator.DownedOrBleeding,
-            FireCount = fireCount,
+            FireCount = accumulator.Fires,
             AlertCount = alerts.Count(a => !a.Critical),
             CriticalAlertCount = alerts.Count(a => a.Critical),
             Alerts = string.Join("; ", alerts.Select(a => (a.Critical ? "[Critical] " : string.Empty) + a.Label)),
@@ -126,7 +108,35 @@ internal sealed partial class RimWorldGameWorld
         };
     }
 
-    private static void CollectCaravanSignals(List<(string Label, bool Critical)> alerts, ref ColonistSignalsAccumulator accumulator)
+    private static void CollectAllMapSignals(
+        List<Map> maps,
+        ref SignalsAccumulator accumulator,
+        List<string> mapIncidents)
+    {
+        bool multiMap = maps.Count > 1;
+        for (int m = 0; m < maps.Count; m++)
+        {
+            int prevHostiles = accumulator.HostileCount, prevFires = accumulator.Fires, prevEmergencies = accumulator.DownedOrBleeding;
+            AccumulateMapSignals(maps[m], ref accumulator);
+            if (!multiMap || maps[m] is not { } map) continue;
+
+            string? incident = FormatMapIncident(map, accumulator.HostileCount - prevHostiles, accumulator.Fires - prevFires, accumulator.DownedOrBleeding - prevEmergencies);
+            if (incident != null) mapIncidents.Add(incident);
+        }
+    }
+
+    private static string? FormatMapIncident(Map map, int hostiles, int fires, int emergencies)
+    {
+        if (hostiles <= 0 && fires <= 0 && emergencies <= 0) return null;
+        string label = map.Parent?.LabelCap ?? ("Map " + map.uniqueID.ToString(CultureInfo.InvariantCulture));
+        var issues = new List<string>();
+        if (hostiles > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{hostiles} hostiles"));
+        if (fires > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{fires} fires"));
+        if (emergencies > 0) issues.Add(string.Create(CultureInfo.InvariantCulture, $"{emergencies} medical emergencies"));
+        return string.Create(CultureInfo.InvariantCulture, $"[{map.uniqueID}] {label}: {string.Join(", ", issues)}");
+    }
+
+    private static void CollectCaravanSignals(List<(string Label, bool Critical)> alerts, ref SignalsAccumulator accumulator)
     {
         WorldObjectsHolder? holder = Find.WorldObjects;
         List<Caravan>? caravans = holder?.Caravans;
@@ -159,7 +169,7 @@ internal sealed partial class RimWorldGameWorld
         }
     }
 
-    private static void CollectCaravanPawnSignals(Caravan caravan, List<(string Label, bool Critical)> alerts, ref ColonistSignalsAccumulator accumulator)
+    private static void CollectCaravanPawnSignals(Caravan caravan, List<(string Label, bool Critical)> alerts, ref SignalsAccumulator accumulator)
     {
         List<Pawn>? pawns = caravan.PawnsListForReading;
         if (pawns == null) return;
@@ -183,14 +193,14 @@ internal sealed partial class RimWorldGameWorld
         }
     }
 
-    private static void AccumulateMapSignals(Map? map, ref int hostileCount, ref float foodNutrition, ref int fireCount, ref ColonistSignalsAccumulator accumulator)
+    private static void AccumulateMapSignals(Map? map, ref SignalsAccumulator accumulator)
     {
         if (map == null) return;
         // 地圖層的讀數不包 try：讀一半就把食物當 0 會造成假警報，寧可整次作廢。
         // 會跑到其他模組程式的攻擊目標已在 CountHostiles 裡逐個隔離。
-        hostileCount += CountHostiles(map);
-        foodNutrition += map.resourceCounter.TotalHumanEdibleNutrition;
-        fireCount += FireCount(map);
+        accumulator.HostileCount += CountHostiles(map);
+        accumulator.FoodNutrition += map.resourceCounter.TotalHumanEdibleNutrition;
+        accumulator.Fires += FireCount(map);
         accumulator.AccumulateColonists(map.mapPawns.FreeColonistsSpawned);
     }
 
