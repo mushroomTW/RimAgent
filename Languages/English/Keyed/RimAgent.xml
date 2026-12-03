@@ -191,6 +191,11 @@
   <RimAgent.Reasoning.Routing>Auto</RimAgent.Reasoning.Routing>
   <RimAgent.Reasoning.RoutingTip>Use the decision model to classify each instruction into a task category and run it with that category's reasoning effort. The model stays the one selected in the model menu.</RimAgent.Reasoning.RoutingTip>
   <RimAgent.Slash.Goal>Persistent goals (view, add, draft, pause, resume, clear; edit and remove in the goal bar above the input box)</RimAgent.Slash.Goal>
+  <RimAgent.Slash.Goal.Usage>Type text to add a goal; press Enter on an empty argument to view goals; Tab picks a subcommand</RimAgent.Slash.Goal.Usage>
+  <RimAgent.Slash.Goal.Pause>Pause goal pursuit</RimAgent.Slash.Goal.Pause>
+  <RimAgent.Slash.Goal.Resume>Resume a paused goal</RimAgent.Slash.Goal.Resume>
+  <RimAgent.Slash.Goal.Clear>Remove all goals</RimAgent.Slash.Goal.Clear>
+  <RimAgent.Slash.Goal.Draft>Describe what you want and let the agent draft a goal</RimAgent.Slash.Goal.Draft>
   <RimAgent.Slash.Clear>Clear the conversation</RimAgent.Slash.Clear>
   <RimAgent.Slash.Compact>Compact context (summarize older history)</RimAgent.Slash.Compact>
   <RimAgent.Slash.Stop>Stop the running instruction</RimAgent.Slash.Stop>

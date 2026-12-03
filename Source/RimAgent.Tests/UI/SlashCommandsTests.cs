@@ -57,6 +57,19 @@ public class SlashCommandsTests
     }
 
     [Test]
+    public void MatchSubcommandsGuidesArgumentsAfterCommandName()
+    {
+        Assert.That(SlashCommands.MatchSubcommands("/goal ").Select(c => c.Name), Is.EqualTo(["pause", "resume", "clear", "draft"]));
+        Assert.That(SlashCommands.MatchSubcommands("/GOAL p").Select(c => c.Name), Is.EqualTo(["pause"]));
+        Assert.That(SlashCommands.MatchSubcommands("/goal build"), Is.Empty, "輸入目標文字時收起選單");
+        Assert.That(SlashCommands.MatchSubcommands("/goal draft "), Is.Empty, "子指令名稱已定");
+        Assert.That(SlashCommands.MatchSubcommands("/goal"), Is.Empty);
+        Assert.That(SlashCommands.MatchSubcommands("/clear "), Is.Empty);
+        Assert.That(SlashCommands.TryGetSubcommandToken("/goal re", out SlashCommand parent, out string prefix), Is.True);
+        Assert.That((parent, prefix), Is.EqualTo((SlashCommands.Goal, "re")));
+    }
+
+    [Test]
     public void TryParseSeparatesNameAndArgs()
     {
         Assert.That(SlashCommands.TryParse("  /goal   research electricity ", out SlashCommand command, out string args), Is.True);

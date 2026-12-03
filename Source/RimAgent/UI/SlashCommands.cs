@@ -10,12 +10,14 @@ public sealed class SlashCommand
     public string Name { get; }
     public bool TakesArgs { get; }
     public string DescriptionKey { get; }
+    public IReadOnlyList<SlashCommand> Subcommands { get; }
 
-    public SlashCommand(string name, bool takesArgs, string descriptionKey)
+    public SlashCommand(string name, bool takesArgs, string descriptionKey, IReadOnlyList<SlashCommand>? subcommands = null)
     {
         Name = name;
         TakesArgs = takesArgs;
         DescriptionKey = descriptionKey;
+        Subcommands = subcommands ?? [];
     }
 }
 
@@ -33,7 +35,13 @@ public enum GoalAction
 /// <summary>純字串邏輯，不得碰 Verse（供單元測試）。</summary>
 public static class SlashCommands
 {
-    public static readonly SlashCommand Goal = new("goal", takesArgs: true, "RimAgent.Slash.Goal");
+    public static readonly SlashCommand Goal = new("goal", takesArgs: true, "RimAgent.Slash.Goal",
+    [
+        new("pause", takesArgs: false, "RimAgent.Slash.Goal.Pause"),
+        new("resume", takesArgs: false, "RimAgent.Slash.Goal.Resume"),
+        new("clear", takesArgs: false, "RimAgent.Slash.Goal.Clear"),
+        new("draft", takesArgs: true, "RimAgent.Slash.Goal.Draft")
+    ]);
     public static readonly SlashCommand Clear = new("clear", takesArgs: false, "RimAgent.Slash.Clear");
     public static readonly SlashCommand Compact = new("compact", takesArgs: false, "RimAgent.Slash.Compact");
     public static readonly SlashCommand Stop = new("stop", takesArgs: false, "RimAgent.Slash.Stop");
@@ -51,6 +59,27 @@ public static class SlashCommands
         if (!IsTypingName(input)) return [];
         string prefix = input.Substring(1);
         return [.. All.Where(c => c.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    public static bool TryGetSubcommandToken(string? input, [NotNullWhen(true)] out SlashCommand? parent, out string prefix)
+    {
+        parent = null;
+        prefix = string.Empty;
+        if (string.IsNullOrEmpty(input) || input[0] != '/') return false;
+        int space = input.IndexOf(' ', StringComparison.Ordinal);
+        if (space < 0) return false;
+        string rest = input.Substring(space + 1);
+        if (rest.IndexOfAny([' ', '\t', '\r', '\n']) >= 0) return false;
+        string name = input.Substring(1, space - 1);
+        parent = All.FirstOrDefault(c => c.Subcommands.Count > 0 && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+        prefix = rest;
+        return parent != null;
+    }
+
+    public static List<SlashCommand> MatchSubcommands(string? input)
+    {
+        if (!TryGetSubcommandToken(input, out SlashCommand? parent, out string prefix)) return [];
+        return [.. parent.Subcommands.Where(c => c.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))];
     }
 
     public static bool TryParse(string? input, out SlashCommand? command, out string args)

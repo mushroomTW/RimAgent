@@ -191,6 +191,11 @@
   <RimAgent.Reasoning.Routing>自動</RimAgent.Reasoning.Routing>
   <RimAgent.Reasoning.RoutingTip>由決策模型將每句指令分類至任務類別，並以該類別設定的思考強度執行；模型維持模型選單所選的那一個。</RimAgent.Reasoning.RoutingTip>
   <RimAgent.Slash.Goal>持續目標（檢視、新增、draft 起草、pause、resume、clear；編輯與刪除在輸入框上方的目標列）</RimAgent.Slash.Goal>
+  <RimAgent.Slash.Goal.Usage>直接輸入文字新增目標；不帶參數按 Enter 檢視目標；Tab 選子指令</RimAgent.Slash.Goal.Usage>
+  <RimAgent.Slash.Goal.Pause>暫停追蹤目標</RimAgent.Slash.Goal.Pause>
+  <RimAgent.Slash.Goal.Resume>繼續已暫停的目標</RimAgent.Slash.Goal.Resume>
+  <RimAgent.Slash.Goal.Clear>清除所有目標</RimAgent.Slash.Goal.Clear>
+  <RimAgent.Slash.Goal.Draft>描述想做的事，由 Agent 起草目標</RimAgent.Slash.Goal.Draft>
   <RimAgent.Slash.Clear>清除對話</RimAgent.Slash.Clear>
   <RimAgent.Slash.Compact>壓縮上下文（摘要折疊較舊的對話）</RimAgent.Slash.Compact>
   <RimAgent.Slash.Stop>停止執行中的指令</RimAgent.Slash.Stop>

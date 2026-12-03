@@ -26,7 +26,7 @@ public partial class Window_Agent
 
         // 目標列的編輯框是多行輸入，Enter 屬於它，不能順便送出主輸入框。
         bool enterPressed = GUI.GetNameOfFocusedControl() != GoalEditControlName &&
-                            !HandleHistoryKeys() && !HandleSlashKeys(session) && !HandleSkillKeys() &&
+                            !HandleHistoryKeys() && !HandleSlashKeys(session) && !HandleSubcommandKeys(session) && !HandleSkillKeys() &&
                             Event.current.type == EventType.KeyDown &&
                             (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
 
@@ -170,7 +170,7 @@ public partial class Window_Agent
         KeyCode key = Event.current.keyCode;
         if (key != KeyCode.UpArrow && key != KeyCode.DownArrow) return false;
         if (GUI.GetNameOfFocusedControl() != InputControlName) return false;
-        if (_historyIndex < 0 && (SlashCommands.Match(_input).Count > 0 || SkillMatches().Count > 0)) return false;
+        if (_historyIndex < 0 && (SlashCommands.Match(_input).Count > 0 || SlashCommands.MatchSubcommands(_input).Count > 0 || SkillMatches().Count > 0)) return false;
 
         if (key == KeyCode.UpArrow)
         {
@@ -246,6 +246,48 @@ public partial class Window_Agent
         }
         Event.current.Use();
         return true;
+    }
+
+    private bool HandleSubcommandKeys(ColonyAgentSession session)
+    {
+        if (Event.current.type != EventType.KeyDown) return false;
+        if (!SlashCommands.TryGetSubcommandToken(_input, out SlashCommand? parent, out string prefix)) return false;
+        List<SlashCommand> matches = SlashCommands.MatchSubcommands(_input);
+        if (matches.Count == 0) return false;
+        _slashIndex = Mathf.Clamp(_slashIndex, 0, matches.Count - 1);
+        switch (Event.current.keyCode)
+        {
+            case KeyCode.UpArrow:
+                _slashIndex = (_slashIndex + matches.Count - 1) % matches.Count;
+                break;
+            case KeyCode.DownArrow:
+                _slashIndex = (_slashIndex + 1) % matches.Count;
+                break;
+            case KeyCode.Return:
+            case KeyCode.KeypadEnter:
+                // 只打 "/goal " 就按 Enter 是檢視目標，不能被選單吃掉。
+                if (prefix.Length == 0 || string.Equals(prefix, matches[_slashIndex].Name, StringComparison.OrdinalIgnoreCase)) return false;
+                AcceptSubcommand(session, parent, matches[_slashIndex]);
+                break;
+            case KeyCode.Tab:
+                AcceptSubcommand(session, parent, matches[_slashIndex]);
+                break;
+            default:
+                return false;
+        }
+        Event.current.Use();
+        return true;
+    }
+
+    private void AcceptSubcommand(ColonyAgentSession session, SlashCommand parent, SlashCommand subcommand)
+    {
+        if (subcommand.TakesArgs)
+        {
+            SetInput("/" + parent.Name + " " + subcommand.Name + " ");
+            return;
+        }
+        _input = string.Empty;
+        RunSlash(session, parent, subcommand.Name);
     }
 
     private List<string> SkillMatches()
@@ -361,24 +403,44 @@ public partial class Window_Agent
     private void DrawSlashPopup(Rect bottom, ColonyAgentSession session)
     {
         List<SlashCommand> matches = SlashCommands.Match(_input);
+        if (matches.Count > 0)
+        {
+            DrawCommandPopup(bottom, matches, "/", null, command => AcceptSlash(session, command));
+            return;
+        }
+        if (!SlashCommands.TryGetSubcommandToken(_input, out SlashCommand? parent, out string prefix)) return;
+        matches = SlashCommands.MatchSubcommands(_input);
         if (matches.Count == 0) return;
+        string? usage = prefix.Length == 0 ? (parent.DescriptionKey + ".Usage").Translate().ToString() : null;
+        DrawCommandPopup(bottom, matches, string.Empty, usage, command => AcceptSubcommand(session, parent, command));
+    }
+
+    private void DrawCommandPopup(Rect bottom, List<SlashCommand> matches, string namePrefix, string? usage, Action<SlashCommand> accept)
+    {
         _slashIndex = Mathf.Clamp(_slashIndex, 0, matches.Count - 1);
 
-        float height = matches.Count * SlashRowHeight + 8f;
+        int usageRows = usage == null ? 0 : 1;
+        float height = (matches.Count + usageRows) * SlashRowHeight + 8f;
         var popup = new Rect(bottom.x, bottom.y - height - 4f, Mathf.Min(SlashPopupWidth, bottom.width), height);
 
         DrawRoundedBox(popup, BgColor, BorderColor, WindowRadius);
 
         Text.Anchor = TextAnchor.MiddleLeft;
         Text.WordWrap = false;
+        if (usage != null)
+        {
+            GUI.color = ToolTextColor;
+            Widgets.Label(new Rect(popup.x + 10f, popup.y + 4f, popup.width - 20f, SlashRowHeight), usage.Truncate(popup.width - 20f));
+            GUI.color = Color.white;
+        }
         for (int i = 0; i < matches.Count; i++)
         {
             SlashCommand command = matches[i];
-            var row = new Rect(popup.x + 4f, popup.y + 4f + i * SlashRowHeight, popup.width - 8f, SlashRowHeight);
+            var row = new Rect(popup.x + 4f, popup.y + 4f + (i + usageRows) * SlashRowHeight, popup.width - 8f, SlashRowHeight);
             Widgets.DrawHighlightIfMouseover(row);
             if (i == _slashIndex) Widgets.DrawHighlightSelected(row);
 
-            string name = "/" + command.Name;
+            string name = namePrefix + command.Name;
             float nameWidth = Text.CalcSize(name).x;
             GUI.color = ToolActionColor;
             Widgets.Label(new Rect(row.x + 6f, row.y, nameWidth, row.height), name);
@@ -388,7 +450,7 @@ public partial class Window_Agent
             Widgets.Label(descRect, command.DescriptionKey.Translate().ToString().Truncate(descRect.width));
             GUI.color = Color.white;
 
-            if (Widgets.ButtonInvisible(row)) AcceptSlash(session, command);
+            if (Widgets.ButtonInvisible(row)) accept(command);
         }
         Text.WordWrap = true;
         Text.Anchor = TextAnchor.UpperLeft;
