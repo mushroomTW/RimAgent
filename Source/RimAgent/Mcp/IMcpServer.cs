@@ -19,6 +19,14 @@ public sealed class McpServerTool
     public string InputSchema { get; }
 }
 
+public sealed record McpServerListing(string Name, string State, IReadOnlyList<McpServerTool> Tools, string? Error)
+{
+    public const string Disabled = "disabled";
+    public const string Running = "running";
+    public const string Idle = "idle";
+    public const string Failed = "failed";
+}
+
 public interface IMcpServer : IDisposable
 {
     string Name { get; }

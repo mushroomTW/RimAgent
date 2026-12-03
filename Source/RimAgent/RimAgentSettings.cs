@@ -125,12 +125,12 @@ public class RimAgentSettings : ModSettings
 
     public float windowRectX = -1f;
     public float windowRectY = -1f;
-    public float windowRectWidth = 620f;
-    public float windowRectHeight = 460f;
+    public float windowRectWidth = DefaultWindowWidth;
+    public float windowRectHeight = DefaultWindowHeight;
 #pragma warning restore S1104
 
-    public const float DefaultWindowWidth = 620f;
-    public const float DefaultWindowHeight = 460f;
+    public const float DefaultWindowWidth = 900f;
+    public const float DefaultWindowHeight = 560f;
     public const float MinWindowWidth = 360f;
     public const float MinWindowHeight = 320f;
 
@@ -334,8 +334,8 @@ public class RimAgentSettings : ModSettings
         Scribe_Values.Look(ref recordRuns, "recordRuns", defaultValue: false);
         Scribe_Values.Look(ref windowRectX, "windowRectX", -1f);
         Scribe_Values.Look(ref windowRectY, "windowRectY", -1f);
-        Scribe_Values.Look(ref windowRectWidth, "windowRectWidth", 620f);
-        Scribe_Values.Look(ref windowRectHeight, "windowRectHeight", 460f);
+        Scribe_Values.Look(ref windowRectWidth, "windowRectWidth", DefaultWindowWidth);
+        Scribe_Values.Look(ref windowRectHeight, "windowRectHeight", DefaultWindowHeight);
         // 壞存檔可能帶著範圍外的值：讀回後夾取，免得自動壓縮永不觸發或過度積極。
         a2aPort = UnityEngine.Mathf.Clamp(a2aPort, MinA2APort, MaxA2APort);
         instructionTokenLimitK = UnityEngine.Mathf.Clamp(instructionTokenLimitK, 0, MaxInstructionTokenLimitK);

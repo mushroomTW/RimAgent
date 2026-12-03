@@ -198,7 +198,7 @@ public sealed partial class ColonyAgentSession
     private (ChatClientAgent Agent, LoopAgent Runner) CreateAgentAndRunner(IChatClient invokingClient)
     {
         ChatClientAgent agent = CreateAgent(invokingClient, new ToolWrappingContextProvider(
-            () => _background, WrapBackgroundTool, [nameof(BackgroundAgentsProvider), nameof(BackgroundAgentsProvider) + "_Runtime"]));
+            () => _background, WrapBackgroundTool, [nameof(BackgroundAgentsProvider), nameof(BackgroundAgentsProvider) + "_Runtime"]), CreateTodoContext());
         var runner = new LoopAgent(agent, new DelegateLoopEvaluator(WaitForBackgroundTasksAsync), new LoopAgentOptions
         {
             MaxIterations = 1 + MaxBackgroundWaitRounds,
@@ -322,13 +322,13 @@ public sealed partial class ColonyAgentSession
     }
 
     /// <summary>建構時不綁 tools（每輪經 RunOptions 傳，權限變更下一句生效）。提示詞只走 run 層 Instructions：AF 1.28 的 ChatClientAgent 會把 agent 層與 run 層 Instructions 以換行串接而非覆寫，agent 層再放保底前情會讓它每句重複一次。</summary>
-    private static ChatClientAgent CreateAgent(IChatClient invokingClient, AIContextProvider background)
+    private static ChatClientAgent CreateAgent(IChatClient invokingClient, AIContextProvider background, AIContextProvider todos)
     {
         return new ChatClientAgent(invokingClient, new ChatClientAgentOptions
         {
             Name = "ColonyAgent",
             UseProvidedChatClientAsIs = true,
-            AIContextProviders = [background]
+            AIContextProviders = [background, todos]
         });
     }
 

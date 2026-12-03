@@ -123,11 +123,11 @@
   <RimAgent.Settings.ModelRolesHeader>不同工作用哪個 AI</RimAgent.Settings.ModelRolesHeader>
   <RimAgent.Settings.SubagentModel>派出去的小幫手：</RimAgent.Settings.SubagentModel>
   <RimAgent.Settings.SubagentModelTip>沒有在下方個別指定模型的子代理使用的模型與思考強度。AGENT.md 寫了 reasoning 的子代理以它為準。</RimAgent.Settings.SubagentModelTip>
-  <RimAgent.Settings.Mode.Confirm>確認</RimAgent.Settings.Mode.Confirm>
+  <RimAgent.Settings.Mode.Confirm>確認模式</RimAgent.Settings.Mode.Confirm>
   <RimAgent.Settings.Mode.ConfirmDesc>每個指令都需要確認：任何會改變遊戲的操作先預覽、等你按確認；查詢直接執行。</RimAgent.Settings.Mode.ConfirmDesc>
-  <RimAgent.Settings.Mode.Execute>執行</RimAgent.Settings.Mode.Execute>
+  <RimAgent.Settings.Mode.Execute>執行模式</RimAgent.Settings.Mode.Execute>
   <RimAgent.Settings.Mode.ExecuteDesc>一般操作直接執行，重大操作先確認。主動照顧的重大操作依模組設定決定是否確認。</RimAgent.Settings.Mode.ExecuteDesc>
-  <RimAgent.Settings.Mode.Auto>自動</RimAgent.Settings.Mode.Auto>
+  <RimAgent.Settings.Mode.Auto>自動模式</RimAgent.Settings.Mode.Auto>
   <RimAgent.Settings.Mode.AutoDesc>另起一次模型呼叫判定每個動作（含 MCP 工具）兩件事：動作本身的風險，以及你這句話有沒有要求它。只有低風險且你要求的才直接執行，其餘等你確認。每個動作多一次請求。</RimAgent.Settings.Mode.AutoDesc>
   <RimAgent.Settings.ClassifierModel>判斷危不危險：</RimAgent.Settings.ClassifierModel>
   <RimAgent.Settings.ClassifierModelTip>自動模式判定風險時使用的模型與思考強度。</RimAgent.Settings.ClassifierModelTip>
@@ -190,6 +190,7 @@
   <RimAgent.Reasoning.High>高</RimAgent.Reasoning.High>
   <RimAgent.Reasoning.Routing>自動</RimAgent.Reasoning.Routing>
   <RimAgent.Reasoning.RoutingTip>由決策模型將每句指令分類至任務類別，並以該類別設定的思考強度執行；模型維持模型選單所選的那一個。</RimAgent.Reasoning.RoutingTip>
+  <RimAgent.Reasoning.ResetTip>恢復預設強度（交給模型自己決定）</RimAgent.Reasoning.ResetTip>
   <RimAgent.Slash.Goal>持續目標（檢視、新增、draft 起草、pause、resume、clear；編輯與刪除在輸入框上方的目標列）</RimAgent.Slash.Goal>
   <RimAgent.Slash.Goal.Usage>直接輸入文字新增目標；不帶參數按 Enter 檢視目標；Tab 選子指令</RimAgent.Slash.Goal.Usage>
   <RimAgent.Slash.Goal.Pause>暫停追蹤目標</RimAgent.Slash.Goal.Pause>
@@ -373,4 +374,54 @@
   <RimAgent.Skill.seasonal-prep.Desc>即將入冬或入夏、寒流、熱浪、危險氣溫、毒塵或火山冬天：檢查糧食、保暖、燃料與衣物並補足缺口。</RimAgent.Skill.seasonal-prep.Desc>
   <RimAgent.Skill.work-assignment.Label>工作分配</RimAgent.Skill.work-assignment.Label>
   <RimAgent.Skill.work-assignment.Desc>工作優先級或作息、新殖民者加入、沒人做的工作：依覆蓋率、技能與熱情分配工作。</RimAgent.Skill.work-assignment.Desc>
+  <RimAgent.Nav.Home>對話</RimAgent.Nav.Home>
+  <RimAgent.Nav.Skills>技能目錄</RimAgent.Nav.Skills>
+  <RimAgent.Nav.Memory>記憶</RimAgent.Nav.Memory>
+  <RimAgent.Nav.Mcp>MCP 與工具</RimAgent.Nav.Mcp>
+  <RimAgent.Nav.Settings>RimAgent 設定</RimAgent.Nav.Settings>
+  <RimAgent.Hero.Title>今天想讓殖民地做什麼？</RimAgent.Hero.Title>
+  <RimAgent.Hero.Suggest1>冬天前存夠糧食</RimAgent.Hero.Suggest1>
+  <RimAgent.Hero.Suggest2>檢查誰心情快崩潰</RimAgent.Hero.Suggest2>
+  <RimAgent.Hero.Suggest3>規劃防禦工事</RimAgent.Hero.Suggest3>
+  <RimAgent.Hero.Suggest4>/goal </RimAgent.Hero.Suggest4>
+  <RimAgent.Tabs.JumpTip>切換到 {0}</RimAgent.Tabs.JumpTip>
+  <RimAgent.Plan.Title>目標與計畫</RimAgent.Plan.Title>
+  <RimAgent.Plan.CloseTip>收起側邊欄</RimAgent.Plan.CloseTip>
+  <RimAgent.Plan.Goals>目標</RimAgent.Plan.Goals>
+  <RimAgent.Plan.NoGoal>尚無目標。輸入 /goal 加上想達成的事。</RimAgent.Plan.NoGoal>
+  <RimAgent.Plan.Pause>暫停目標</RimAgent.Plan.Pause>
+  <RimAgent.Plan.Resume>繼續目標</RimAgent.Plan.Resume>
+  <RimAgent.Plan.Steps>步驟</RimAgent.Plan.Steps>
+  <RimAgent.Plan.NoSteps>多步驟任務時，Agent 會在這裡列出步驟。</RimAgent.Plan.NoSteps>
+  <RimAgent.Plan.RecentTools>最近工具呼叫</RimAgent.Plan.RecentTools>
+  <RimAgent.Plan.NoTools>還沒有工具呼叫。</RimAgent.Plan.NoTools>
+  <RimAgent.Plan.StepCount>{0} / {1} 步</RimAgent.Plan.StepCount>
+  <RimAgent.Plan.AddGoal>新增目標</RimAgent.Plan.AddGoal>
+  <RimAgent.Plan.OpenTip>打開目標與計畫</RimAgent.Plan.OpenTip>
+  <RimAgent.Status.Paused>遊戲已暫停</RimAgent.Status.Paused>
+  <RimAgent.Status.Running>遊戲進行中</RimAgent.Status.Running>
+  <RimAgent.Page.Loading>讀取中…</RimAgent.Page.Loading>
+  <RimAgent.Page.Skills.Title>技能目錄</RimAgent.Page.Skills.Title>
+  <RimAgent.Page.Skills.Desc>Agent 遇到相關任務會自己讀取這些技能；點一項看內容，按「使用」可以在下一句指定它。</RimAgent.Page.Skills.Desc>
+  <RimAgent.Page.Skills.Empty>擴充包裡沒有技能。</RimAgent.Page.Skills.Empty>
+  <RimAgent.Page.Skills.Use>使用</RimAgent.Page.Skills.Use>
+  <RimAgent.Page.Memory.Title>記憶</RimAgent.Page.Memory.Title>
+  <RimAgent.Page.Memory.Desc>Agent 遊玩時記下的筆記。本存檔的跟著存檔走，全域記憶所有存檔共用。</RimAgent.Page.Memory.Desc>
+  <RimAgent.Page.Memory.Save>本存檔</RimAgent.Page.Memory.Save>
+  <RimAgent.Page.Memory.Global>全域</RimAgent.Page.Memory.Global>
+  <RimAgent.Page.Memory.Empty>還沒有記憶。</RimAgent.Page.Memory.Empty>
+  <RimAgent.Page.Mcp.Title>MCP 與工具</RimAgent.Page.Mcp.Title>
+  <RimAgent.Page.Mcp.Desc>在 AgentPack/MCP/servers.json 設定的 MCP 伺服器；Agent 可以呼叫它們提供的工具。</RimAgent.Page.Mcp.Desc>
+  <RimAgent.Page.Mcp.Empty>還沒有設定 MCP 伺服器。</RimAgent.Page.Mcp.Empty>
+  <RimAgent.Page.Mcp.Unavailable>MCP 無法使用：{0}</RimAgent.Page.Mcp.Unavailable>
+  <RimAgent.Page.Mcp.Load>連線並列出工具</RimAgent.Page.Mcp.Load>
+  <RimAgent.Page.Mcp.Loading>連線中…</RimAgent.Page.Mcp.Loading>
+  <RimAgent.Page.Mcp.NotAllowed>權限設定沒有允許 MCP，開啟後才能連線。</RimAgent.Page.Mcp.NotAllowed>
+  <RimAgent.Page.Mcp.NotLoaded>還沒連線。按上方按鈕取得工具清單。</RimAgent.Page.Mcp.NotLoaded>
+  <RimAgent.Page.Mcp.NoTools>這個伺服器沒有提供工具。</RimAgent.Page.Mcp.NoTools>
+  <RimAgent.Page.Mcp.ToolCount>{0} 個工具</RimAgent.Page.Mcp.ToolCount>
+  <RimAgent.Page.Mcp.State.running>已連線</RimAgent.Page.Mcp.State.running>
+  <RimAgent.Page.Mcp.State.idle>未連線</RimAgent.Page.Mcp.State.idle>
+  <RimAgent.Page.Mcp.State.disabled>已停用</RimAgent.Page.Mcp.State.disabled>
+  <RimAgent.Page.Mcp.State.failed>連線失敗</RimAgent.Page.Mcp.State.failed>
 </LanguageData>

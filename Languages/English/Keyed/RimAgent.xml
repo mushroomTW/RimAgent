@@ -123,11 +123,11 @@
   <RimAgent.Settings.ModelRolesHeader>Which AI does which job</RimAgent.Settings.ModelRolesHeader>
   <RimAgent.Settings.SubagentModel>Helpers sent out:</RimAgent.Settings.SubagentModel>
   <RimAgent.Settings.SubagentModelTip>Model and reasoning used by subagents that have no model of their own below. A subagent whose AGENT.md sets reasoning keeps that reasoning.</RimAgent.Settings.SubagentModelTip>
-  <RimAgent.Settings.Mode.Confirm>Confirm</RimAgent.Settings.Mode.Confirm>
+  <RimAgent.Settings.Mode.Confirm>Confirm mode</RimAgent.Settings.Mode.Confirm>
   <RimAgent.Settings.Mode.ConfirmDesc>Every command requires confirmation: any state-changing action is previewed and waits for your Confirm; queries run directly.</RimAgent.Settings.Mode.ConfirmDesc>
-  <RimAgent.Settings.Mode.Execute>Execute</RimAgent.Settings.Mode.Execute>
+  <RimAgent.Settings.Mode.Execute>Execute mode</RimAgent.Settings.Mode.Execute>
   <RimAgent.Settings.Mode.ExecuteDesc>Routine actions run directly; major actions require confirmation. A separate setting controls confirmation during proactive care.</RimAgent.Settings.Mode.ExecuteDesc>
-  <RimAgent.Settings.Mode.Auto>Auto</RimAgent.Settings.Mode.Auto>
+  <RimAgent.Settings.Mode.Auto>Auto mode</RimAgent.Settings.Mode.Auto>
   <RimAgent.Settings.Mode.AutoDesc>A second model call judges each action (including MCP tools) on two axes: how risky it is, and whether your instruction asked for it. Only low-risk actions you asked for run directly; the rest wait for your Confirm. One extra request per action.</RimAgent.Settings.Mode.AutoDesc>
   <RimAgent.Settings.ClassifierModel>Judging risk:</RimAgent.Settings.ClassifierModel>
   <RimAgent.Settings.ClassifierModelTip>Model and reasoning used by Auto mode for risk classification.</RimAgent.Settings.ClassifierModelTip>
@@ -190,6 +190,7 @@
   <RimAgent.Reasoning.High>High</RimAgent.Reasoning.High>
   <RimAgent.Reasoning.Routing>Auto</RimAgent.Reasoning.Routing>
   <RimAgent.Reasoning.RoutingTip>Use the decision model to classify each instruction into a task category and run it with that category's reasoning effort. The model stays the one selected in the model menu.</RimAgent.Reasoning.RoutingTip>
+  <RimAgent.Reasoning.ResetTip>Reset to the default effort (let the model decide)</RimAgent.Reasoning.ResetTip>
   <RimAgent.Slash.Goal>Persistent goals (view, add, draft, pause, resume, clear; edit and remove in the goal bar above the input box)</RimAgent.Slash.Goal>
   <RimAgent.Slash.Goal.Usage>Type text to add a goal; press Enter on an empty argument to view goals; Tab picks a subcommand</RimAgent.Slash.Goal.Usage>
   <RimAgent.Slash.Goal.Pause>Pause goal pursuit</RimAgent.Slash.Goal.Pause>
@@ -373,4 +374,54 @@
   <RimAgent.Skill.seasonal-prep.Desc>Coming winter or summer, cold snaps, heat waves, toxic fallout: checks food, heat, fuel and clothing for the season.</RimAgent.Skill.seasonal-prep.Desc>
   <RimAgent.Skill.work-assignment.Label>Work assignment</RimAgent.Skill.work-assignment.Label>
   <RimAgent.Skill.work-assignment.Desc>Work priorities or schedules, a new colonist, a job nobody does: assigns jobs by coverage, skill and passion.</RimAgent.Skill.work-assignment.Desc>
+  <RimAgent.Nav.Home>Chat</RimAgent.Nav.Home>
+  <RimAgent.Nav.Skills>Skill library</RimAgent.Nav.Skills>
+  <RimAgent.Nav.Memory>Memory</RimAgent.Nav.Memory>
+  <RimAgent.Nav.Mcp>MCP &amp; tools</RimAgent.Nav.Mcp>
+  <RimAgent.Nav.Settings>RimAgent settings</RimAgent.Nav.Settings>
+  <RimAgent.Hero.Title>What should the colony do today?</RimAgent.Hero.Title>
+  <RimAgent.Hero.Suggest1>Stock enough food before winter</RimAgent.Hero.Suggest1>
+  <RimAgent.Hero.Suggest2>Check who is close to a mental break</RimAgent.Hero.Suggest2>
+  <RimAgent.Hero.Suggest3>Plan the defenses</RimAgent.Hero.Suggest3>
+  <RimAgent.Hero.Suggest4>/goal </RimAgent.Hero.Suggest4>
+  <RimAgent.Tabs.JumpTip>Jump to {0}</RimAgent.Tabs.JumpTip>
+  <RimAgent.Plan.Title>Goals and plan</RimAgent.Plan.Title>
+  <RimAgent.Plan.CloseTip>Hide the sidebar</RimAgent.Plan.CloseTip>
+  <RimAgent.Plan.Goals>GOALS</RimAgent.Plan.Goals>
+  <RimAgent.Plan.NoGoal>No goal yet. Type /goal followed by what you want.</RimAgent.Plan.NoGoal>
+  <RimAgent.Plan.Pause>Pause goal</RimAgent.Plan.Pause>
+  <RimAgent.Plan.Resume>Resume goal</RimAgent.Plan.Resume>
+  <RimAgent.Plan.Steps>STEPS</RimAgent.Plan.Steps>
+  <RimAgent.Plan.NoSteps>For multi-step tasks the agent lists its steps here.</RimAgent.Plan.NoSteps>
+  <RimAgent.Plan.RecentTools>RECENT TOOL CALLS</RimAgent.Plan.RecentTools>
+  <RimAgent.Plan.NoTools>No tool calls yet.</RimAgent.Plan.NoTools>
+  <RimAgent.Plan.StepCount>{0} / {1} steps</RimAgent.Plan.StepCount>
+  <RimAgent.Plan.AddGoal>Add goal</RimAgent.Plan.AddGoal>
+  <RimAgent.Plan.OpenTip>Open goals &amp; plan</RimAgent.Plan.OpenTip>
+  <RimAgent.Status.Paused>Game paused</RimAgent.Status.Paused>
+  <RimAgent.Status.Running>Game running</RimAgent.Status.Running>
+  <RimAgent.Page.Loading>Loading…</RimAgent.Page.Loading>
+  <RimAgent.Page.Skills.Title>Skill library</RimAgent.Page.Skills.Title>
+  <RimAgent.Page.Skills.Desc>The agent reads these skills on its own when a task calls for one. Click a skill to read it, or press Use to name it in your next message.</RimAgent.Page.Skills.Desc>
+  <RimAgent.Page.Skills.Empty>The agent pack has no skills.</RimAgent.Page.Skills.Empty>
+  <RimAgent.Page.Skills.Use>Use</RimAgent.Page.Skills.Use>
+  <RimAgent.Page.Memory.Title>Memory</RimAgent.Page.Memory.Title>
+  <RimAgent.Page.Memory.Desc>Notes the agent wrote while playing. Save memories travel with this save; global memories are shared by every save.</RimAgent.Page.Memory.Desc>
+  <RimAgent.Page.Memory.Save>This save</RimAgent.Page.Memory.Save>
+  <RimAgent.Page.Memory.Global>Global</RimAgent.Page.Memory.Global>
+  <RimAgent.Page.Memory.Empty>No memories yet.</RimAgent.Page.Memory.Empty>
+  <RimAgent.Page.Mcp.Title>MCP &amp; tools</RimAgent.Page.Mcp.Title>
+  <RimAgent.Page.Mcp.Desc>MCP servers set up in AgentPack/MCP/servers.json. The agent can call the tools they provide.</RimAgent.Page.Mcp.Desc>
+  <RimAgent.Page.Mcp.Empty>No MCP servers are set up.</RimAgent.Page.Mcp.Empty>
+  <RimAgent.Page.Mcp.Unavailable>MCP is unavailable: {0}</RimAgent.Page.Mcp.Unavailable>
+  <RimAgent.Page.Mcp.Load>Connect and list tools</RimAgent.Page.Mcp.Load>
+  <RimAgent.Page.Mcp.Loading>Connecting…</RimAgent.Page.Mcp.Loading>
+  <RimAgent.Page.Mcp.NotAllowed>MCP is not allowed in the permission settings. Allow it to connect.</RimAgent.Page.Mcp.NotAllowed>
+  <RimAgent.Page.Mcp.NotLoaded>Not connected yet. Use the button above to fetch the tool list.</RimAgent.Page.Mcp.NotLoaded>
+  <RimAgent.Page.Mcp.NoTools>This server provides no tools.</RimAgent.Page.Mcp.NoTools>
+  <RimAgent.Page.Mcp.ToolCount>{0} tools</RimAgent.Page.Mcp.ToolCount>
+  <RimAgent.Page.Mcp.State.running>Connected</RimAgent.Page.Mcp.State.running>
+  <RimAgent.Page.Mcp.State.idle>Not connected</RimAgent.Page.Mcp.State.idle>
+  <RimAgent.Page.Mcp.State.disabled>Disabled</RimAgent.Page.Mcp.State.disabled>
+  <RimAgent.Page.Mcp.State.failed>Failed</RimAgent.Page.Mcp.State.failed>
 </LanguageData>

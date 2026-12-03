@@ -197,6 +197,7 @@ public sealed partial class ColonyAgentSession
             if (Volatile.Read(ref _session) == null)
             {
                 Volatile.Write(ref _session, await RestoreOrCreateSession(cancellationToken));
+                await RefreshTodosAsync(cancellationToken).ConfigureAwait(false);
             }
 
             AgentResponse response = await RunWithRetryOnContextTooLongAsync(
@@ -394,6 +395,7 @@ public sealed partial class ColonyAgentSession
                 }
             }
             Volatile.Write(ref _session, await _agent.CreateSessionAsync(cancellationToken).ConfigureAwait(false));
+            await RefreshTodosAsync(cancellationToken).ConfigureAwait(false);
             AgentResponse cleared = await RetryAsync("cleared").ConfigureAwait(false);
             DecisionReports.RemoveFirst(reportCount);
             _lastRunMode = runMode;
@@ -568,6 +570,7 @@ public sealed partial class ColonyAgentSession
             _router.Reset();
             // 丟棄 AF session（含歷史），下一次 SendAsync 重建；復原堆疊與等待中的確認一併作廢，對話歸零後「上一句」已無所指。
             Volatile.Write(ref _session, null);
+            Volatile.Write(ref _todoSnapshot, []);
             Volatile.Write(ref _serializedSession, null);
             Volatile.Write(ref _saveSnapshot, null);
             _tokenUsage.Reset();

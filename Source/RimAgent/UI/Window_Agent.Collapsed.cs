@@ -19,6 +19,7 @@ public partial class Window_Agent
     {
         RimAgentMod.Settings?.UpdateBounds(windowRect);
         Find.WindowStack.WindowOfType<ContextPanel>()?.Close(doCloseSound: false);
+        Find.WindowStack.WindowOfType<ReasoningPanel>()?.Close(doCloseSound: false);
         _collapsed = true;
         resizeable = false;
         _iconPressed = false;

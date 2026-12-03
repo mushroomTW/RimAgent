@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,14 +41,32 @@ public sealed class McpManager
 
     public string Status()
     {
-        List<McpServerEntry> entries = Entries();
-        if (entries.Count == 0)
+        IReadOnlyList<McpServerListing> servers = ServerStates();
+        if (servers.Count == 0)
         {
             return string.IsNullOrEmpty(_loadError)
                 ? "No MCP servers configured."
                 : "MCP unavailable: " + _loadError;
         }
         var sb = new StringBuilder();
+        foreach (McpServerListing server in servers) sb.Append('[').Append(server.Name).Append("] ").Append(server.State).AppendLine();
+        return sb.ToString().Trim();
+    }
+
+    public string? LoadError
+    {
+        get
+        {
+            Entries();
+            return string.IsNullOrEmpty(_loadError) ? null : _loadError;
+        }
+    }
+
+    /// <summary>只看設定與目前連線，不會啟動 server。</summary>
+    public IReadOnlyList<McpServerListing> ServerStates()
+    {
+        List<McpServerEntry> entries = Entries();
+        var result = new List<McpServerListing>(entries.Count);
         lock (_gate)
         {
             foreach (McpServerEntry entry in entries)
@@ -55,38 +74,54 @@ public sealed class McpManager
                 string state;
                 if (!entry.Enabled)
                 {
-                    state = "disabled";
+                    state = McpServerListing.Disabled;
                 }
                 else if (_clients.ContainsKey(entry.Name))
                 {
-                    state = "running";
+                    state = McpServerListing.Running;
                 }
                 else
                 {
-                    state = "idle";
+                    state = McpServerListing.Idle;
                 }
-                sb.Append('[').Append(entry.Name).Append("] ").Append(state).AppendLine();
+                result.Add(new McpServerListing(entry.Name, state, [], null));
             }
         }
-        return sb.ToString().Trim();
+        return result;
     }
 
     public async Task<string> ListToolsAsync(CancellationToken cancellationToken)
     {
-        SweepIdle();
-        List<McpServerEntry> entries = Entries();
-        if (entries.Count == 0) return Status();
+        if (Entries().Count == 0) return Status();
         var sb = new StringBuilder();
-        foreach (McpServerEntry entry in entries)
+        foreach (McpServerListing server in await ListServersAsync(cancellationToken).ConfigureAwait(false))
         {
-            if (!entry.Enabled) continue;
-            await AppendServerToolsAsync(sb, entry, cancellationToken).ConfigureAwait(false);
+            if (server.Error != null)
+            {
+                sb.Append('[').Append(server.Name).Append("] failed: ").Append(server.Error).AppendLine();
+                continue;
+            }
+            sb.Append('[').Append(server.Name).Append("] ").Append(server.Tools.Count).Append(" tool(s):").AppendLine();
+            foreach (McpServerTool tool in server.Tools)
+            {
+                sb.Append("  - ").Append(tool.Name);
+                if (tool.Description.Length > 0) sb.Append(": ").Append(tool.Description);
+                if (tool.InputSchema.Length > 0) sb.Append(" | schema: ").Append(tool.InputSchema);
+                sb.AppendLine();
+            }
         }
         string text = sb.ToString().Trim();
         return text.Length == 0 ? "No MCP servers enabled." : text;
     }
 
-    private async Task AppendServerToolsAsync(StringBuilder sb, McpServerEntry entry, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<McpServerListing>> ListServersAsync(CancellationToken cancellationToken)
+    {
+        SweepIdle();
+        Task<McpServerListing>[] listings = [.. Entries().Where(e => e.Enabled).Select(e => ListServerAsync(e, cancellationToken))];
+        return await Task.WhenAll(listings).ConfigureAwait(false);
+    }
+
+    private async Task<McpServerListing> ListServerAsync(McpServerEntry entry, CancellationToken cancellationToken)
     {
         IMcpServer? used = null;
         try
@@ -96,14 +131,7 @@ public sealed class McpManager
             used = connection.Item1;
             IList<McpServerTool> tools = connection.Item2
                                           ?? await connection.Item1.ListToolsAsync(cancellationToken).ConfigureAwait(false);
-            sb.Append('[').Append(entry.Name).Append("] ").Append(tools.Count).Append(" tool(s):").AppendLine();
-            foreach (McpServerTool tool in tools)
-            {
-                sb.Append("  - ").Append(tool.Name);
-                if (tool.Description.Length > 0) sb.Append(": ").Append(tool.Description);
-                if (tool.InputSchema.Length > 0) sb.Append(" | schema: ").Append(tool.InputSchema);
-                sb.AppendLine();
-            }
+            return new McpServerListing(entry.Name, McpServerListing.Running, [.. tools], null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -112,9 +140,9 @@ public sealed class McpManager
         }
         catch (Exception ex)
         {
-            sb.Append('[').Append(entry.Name).Append("] failed: ").Append(ex.Message).AppendLine();
             // 連線階段就失敗時 EnsureConnectedAsync 已自行釋放它建的實例；登記中的可能是別人剛連好的，不能動。
             if (used != null) Drop(entry.Name, used);
+            return new McpServerListing(entry.Name, McpServerListing.Failed, [], ex.Message);
         }
     }
 

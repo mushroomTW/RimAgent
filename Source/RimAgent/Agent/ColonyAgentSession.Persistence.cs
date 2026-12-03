@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,6 +45,28 @@ public sealed partial class ColonyAgentSession
         Volatile.Write(ref _session, null);
         _registry.Outputs.Clear();
         UnloadToolPacks();
+        Volatile.Write(ref _todoSnapshot, ReadSavedTodos(normalized));
+    }
+
+    /// <remarks>AF session 要等讀檔後第一句才重建，側邊欄不能等到那時才顯示存檔裡的待辦；同步等待的前提同 <see cref="SerializeSession"/>。</remarks>
+    private IReadOnlyList<TodoSnapshot> ReadSavedTodos(string? serialized)
+    {
+        if (serialized == null) return [];
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(serialized);
+            #pragma warning disable VSTHRD002 // 呼叫端是同步的讀檔流程，只能同步等待；前提見 SerializeSession 的 remarks
+            AgentSession restored = _agent.DeserializeSessionAsync(document.RootElement, jsonSerializerOptions: null, CancellationToken.None)
+                .AsTask().GetAwaiter().GetResult();
+            return [.. _todos.GetAllTodosAsync(restored, CancellationToken.None).GetAwaiter().GetResult()
+                .Select(t => new TodoSnapshot(t.Title, t.IsComplete))];
+            #pragma warning restore VSTHRD002
+        }
+        catch (Exception)
+        {
+            // 還原不了時 RestoreOrCreateSession 會記警告並開新會話，這裡維持空清單即可。
+            return [];
+        }
     }
 
     /// <remarks>

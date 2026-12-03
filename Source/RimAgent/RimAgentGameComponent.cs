@@ -50,6 +50,8 @@ public partial class RimAgentGameComponent : GameComponent
     /// <summary>DLC 啟用狀況；模組清單要重開遊戲才會變，建立會話時在主線程算一次。</summary>
     private string? _expansions;
     private McpManager? _mcp;
+    /// <summary>建立會話時才建；還沒開過對話時是 null。</summary>
+    internal McpManager? Mcp => _mcp;
     private bool _mcpWarmedUp;
     private readonly AutonomousScheduler _scheduler = new();
     private AutonomousScheduler? _loadedScheduler;

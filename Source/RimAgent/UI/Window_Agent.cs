@@ -21,7 +21,6 @@ public partial class Window_Agent : Window
     private const string ColorTagCloseSpace = "</color> ";
 
     private const string InputControlName = "RimAgentFloatingInput";
-    private const float TitleBarHeight = 30f;
     private const float EntryGap = 6f;
     private const float TurnGap = 14f;
     private const float BubbleMaxRatio = 0.8f;
@@ -46,32 +45,32 @@ public partial class Window_Agent : Window
     private const float AvatarBubbleGap = 4f;
     private const float AvatarBubbleMaxWidth = 260f;
     private const float IconClickSlack = 4f;
-    private const float WindowRadius = 10f;
+    private const float WindowRadius = 12f;
     private const float ControlRadius = 6f;
 
-    private static readonly Color BgColor = new(0.04f, 0.06f, 0.08f, 0.88f);
-    private static readonly Color BorderColor = new(0.62f, 0.68f, 0.76f, 0.70f);
-    private static readonly Color TitleColor = new(0.80f, 0.88f, 0.96f);
+    private static readonly Color BgColor = new(0.094f, 0.094f, 0.094f, 0.97f);
+    private static readonly Color BorderColor = new(0.23f, 0.23f, 0.23f);
+    private static readonly Color TitleColor = new(0.925f, 0.925f, 0.925f);
     private static readonly Color CloseButHoverColor = new(1f, 0.35f, 0.35f, 0.3f);
 
     private const string EmergencyHex = "FF5959"; // 亮紅橙：[危險急停]
     private const string PauseHex = "FFC846";     // 金黃：[自動暫停]
     private const string AutoActionHex = "73CCFF"; // 冷青藍：[自動處理]
-    private const string TextHex = "E6EDF5";       // 柔和淺白：內文敘述
-    private const string SubTextHex = "A0B0C0";    // 淺灰藍：次要細節 / 結果
+    private const string TextHex = "ECECEC";       // 柔和淺白：內文敘述
+    private const string SubTextHex = "A8A8A8";    // 淺灰：次要細節 / 結果
     private const string NoticeHex = "FFD670";     // 提示黃
     private const string ReasoningHex = "B9A6E0";  // 淡紫：模型思考
 
-    private static readonly Color ControlBgColor = new(0.08f, 0.11f, 0.15f, 0.75f);
-    private static readonly Color ControlBorderColor = new(0.45f, 0.52f, 0.60f, 0.65f);
-    private static readonly Color ToolActionColor = new(0.48f, 0.82f, 1f);
-    private static readonly Color ToolTextColor = new(0.75f, 0.78f, 0.82f);
+    private static readonly Color ControlBgColor = new(0.188f, 0.188f, 0.188f);
+    private static readonly Color ControlBorderColor = new(0.227f, 0.227f, 0.227f);
+    private static readonly Color ToolActionColor = new(0.62f, 0.70f, 1f);
+    private static readonly Color ToolTextColor = new(0.74f, 0.74f, 0.74f);
     private static readonly Color EmergencyColor = new(1f, 0.35f, 0.35f);
     private static readonly Color PauseColor = new(1f, 0.80f, 0.28f);
     private static readonly Color NoticeColor = new(0.95f, 0.85f, 0.45f);
-    private static readonly Color BubbleColor = new(0.16f, 0.30f, 0.44f, 0.55f);
-    private static readonly Color BubbleBorderColor = new(0.66f, 0.86f, 1f, 0.45f);
-    private static readonly Color DividerColor = new(0.45f, 0.52f, 0.60f, 0.30f);
+    private static readonly Color BubbleColor = new(0.184f, 0.184f, 0.184f);
+    private static readonly Color BubbleBorderColor = new(0.23f, 0.23f, 0.23f);
+    private static readonly Color DividerColor = new(0.149f, 0.149f, 0.149f);
 
     private enum LineKind
     {
@@ -310,6 +309,7 @@ public partial class Window_Agent : Window
     {
         base.PostClose();
         Find.WindowStack.WindowOfType<ContextPanel>()?.Close(doCloseSound: false);
+        Find.WindowStack.WindowOfType<ReasoningPanel>()?.Close(doCloseSound: false);
         // 關窗後不該再讓進行中的對話繼續跑；下一次送出會建立新的 CTS。
         RimAgentGameComponent.GameTornDown -= OnGameTornDown;
         CancelRunCts();
@@ -353,10 +353,28 @@ public partial class Window_Agent : Window
 
         ColonyAgentSession session = component.Session;
 
-        var titleRect = new Rect(inRect.x, inRect.y, inRect.width, TitleBarHeight);
-        DrawTitleBar(titleRect, session);
+        bool sidebarShown = SidebarOpen && SidebarFits(inRect.width);
+        DrawNavRail(new Rect(inRect.x, inRect.y, NavRailWidth, inRect.height));
+        float mainRight = inRect.xMax;
+        if (sidebarShown)
+        {
+            var sidebar = new Rect(inRect.xMax - SidebarWidth, inRect.y, SidebarWidth, inRect.height);
+            DrawSidebar(sidebar, component, session);
+            mainRight = sidebar.x;
+        }
+        var main = Rect.MinMaxRect(inRect.x + NavRailWidth + MainPadX, inRect.y + 10f, mainRight - MainPadX, inRect.yMax - 14f);
 
-        var contentRect = new Rect(inRect.x + 10f, inRect.y + TitleBarHeight + 2f, inRect.width - 20f, inRect.height - TitleBarHeight - 12f);
+        float controlsLeft = DrawWindowControls(inRect.xMax - 10f, inRect.y + 10f, session, sidebarShown);
+        if (_collapsed) return;
+        float pillLeft = DrawStatusPill(sidebarShown ? main.xMax : controlsLeft - 8f, main.y);
+
+        var contentRect = Rect.MinMaxRect(main.x, main.y + HeaderHeight + 8f, main.xMax, main.yMax);
+        if (Page != AgentPage.Chat)
+        {
+            DrawPage(Rect.MinMaxRect(main.x, main.y, main.xMax, main.yMax), component, pillLeft - 12f);
+            DrawResizeHint(inRect);
+            return;
+        }
 
         float top = contentRect.y;
         if (_capabilityWarning != null)
@@ -370,16 +388,22 @@ public partial class Window_Agent : Window
             top += warnHeight + EntryGap;
         }
 
-        var composer = new Rect(contentRect.x, contentRect.yMax - ComposerHeight, contentRect.width, ComposerHeight);
+        float composerWidth = Mathf.Min(contentRect.width, ComposerMaxWidth);
+        float composerX = contentRect.center.x - composerWidth / 2f;
+        var composer = new Rect(composerX, contentRect.yMax - ComposerHeight, composerWidth, ComposerHeight);
         // 目標列比輸入框內縮，像 Codex 一樣貼在框頂；展開的清單最多佔可用高度的六成。
-        float goalWidth = contentRect.width - 16f;
-        float goalHeight = GoalAreaHeight(component.Goals, goalWidth, (composer.y - top) * 0.6f);
-        var goalRect = new Rect(contentRect.x + 8f, composer.y - goalHeight, goalWidth, goalHeight);
+        float goalWidth = composerWidth - 16f;
+        // 側邊欄顯示時目標改在側邊欄管理，輸入框上方不再重複目標列。
+        float goalHeight = sidebarShown ? 0f : GoalAreaHeight(component.Goals, goalWidth, (composer.y - top) * 0.6f);
+        var goalRect = new Rect(composerX + 8f, composer.y - goalHeight, goalWidth, goalHeight);
         float composerTop = goalHeight > 0f ? goalRect.y : composer.y;
-        var transcriptRect = new Rect(contentRect.x, top, contentRect.width, composerTop - top - EntryGap);
-        var popupAnchor = new Rect(contentRect.x, composerTop, contentRect.width, contentRect.yMax - composerTop);
+        var tabsRect = new Rect(composerX, composerTop - MapTabsHeight, composerWidth, MapTabsHeight);
+        var transcriptRect = new Rect(contentRect.x, top, contentRect.width, tabsRect.y - top - EntryGap);
+        var popupAnchor = new Rect(composerX, composerTop, composerWidth, contentRect.yMax - composerTop);
 
-        DrawTranscript(transcriptRect, session);
+        if (session.Transcript.Count == 0) DrawEmptyHero(transcriptRect);
+        else DrawTranscript(transcriptRect, session);
+        DrawMapTabs(tabsRect, composerTop);
         if (goalHeight > 0f) DrawGoalBar(goalRect, component, session);
         DrawComposer(composer, component, session);
         DrawSlashPopup(popupAnchor, session);

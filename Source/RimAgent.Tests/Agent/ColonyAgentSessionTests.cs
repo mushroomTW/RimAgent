@@ -158,7 +158,8 @@ public class ColonyAgentSessionTests
         // 底層收到的是基底 ChatOptions（RimLLMChatOptions 的欄位全在 AdditionalProperties，本就穿透）。
         string first = _client.ReceivedOptions[0].Instructions;
         string second = _client.ReceivedOptions[1].Instructions;
-        Assert.That(first, Is.EqualTo(AgentPromptComposer.FallbackPreamble));
+        // AF TodoProvider 會在後面接上待辦工具說明。
+        Assert.That(first, Does.StartWith(AgentPromptComposer.FallbackPreamble));
         Assert.That(second, Is.EqualTo(first));
         Assert.That(_client.ReceivedOptions[0].AdditionalProperties, Is.Null.Or.Empty);
     }
@@ -1068,7 +1069,7 @@ public class ColonyAgentSessionTests
 
         await session.SendAsync("hi");
 
-        Assert.That(_client.ReceivedOptions[0].Instructions, Is.EqualTo("CUSTOM PROMPT"));
+        Assert.That(_client.ReceivedOptions[0].Instructions, Does.StartWith("CUSTOM PROMPT"));
     }
 
     [Test]

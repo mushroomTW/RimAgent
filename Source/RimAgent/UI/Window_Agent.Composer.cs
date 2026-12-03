@@ -11,9 +11,9 @@ namespace RimAgent.UI;
 
 public partial class Window_Agent
 {
-    private const float ComposerPad = 6f;
+    private const float ComposerPad = 10f;
     private const float InputRowHeight = 30f;
-    private const float ControlsRowHeight = 24f;
+    private const float ControlsRowHeight = 32f;
     private const float GoalBarHeight = 26f;
     private const float GoalIconSize = 16f;
     private const float GoalNumberWidth = 22f;
@@ -21,10 +21,10 @@ public partial class Window_Agent
     private const float GoalEditMinHeight = 72f;
     private const string GoalEditControlName = "RimAgentGoalEdit";
     private const float GoalRowGap = 4f;
-    private const float SendButtonWidth = 56f;
+    private const float SendButtonWidth = 32f;
     private const float ModelLabelMaxWidth = 180f;
 
-    private static readonly Color GoalBarColor = new(0.10f, 0.14f, 0.19f, 0.92f);
+    private static readonly Color GoalBarColor = new(0.149f, 0.149f, 0.149f);
     private static readonly Color DropdownHoverColor = new(1f, 1f, 1f, 0.08f);
 
     private bool _goalsExpanded;
@@ -83,10 +83,10 @@ public partial class Window_Agent
 
     private void DrawComposer(Rect rect, RimAgentGameComponent component, ColonyAgentSession session)
     {
-        DrawRoundedBox(rect, ControlBgColor, ControlBorderColor);
-        var inputRow = new Rect(rect.x + ComposerPad, rect.y + ComposerPad, rect.width - ComposerPad * 2f, InputRowHeight);
-        var controls = new Rect(inputRow.x, inputRow.yMax, inputRow.width, ControlsRowHeight);
-        var sendRect = new Rect(controls.xMax - SendButtonWidth, controls.y + 1f, SendButtonWidth, controls.height - 2f);
+        DrawRoundedBox(rect, ControlBgColor, ControlBorderColor, 18f);
+        var inputRow = new Rect(rect.x + ComposerPad + 4f, rect.y + ComposerPad, rect.width - ComposerPad * 2f - 4f, InputRowHeight);
+        var controls = new Rect(rect.x + ComposerPad, inputRow.yMax, rect.width - ComposerPad * 2f, ControlsRowHeight);
+        var sendRect = new Rect(controls.xMax - SendButtonWidth, controls.y, SendButtonWidth, SendButtonWidth);
         DrawBottomBar(inputRow, sendRect, session);
         DrawComposerControls(new Rect(controls.x, controls.y, controls.width - SendButtonWidth - 6f, controls.height), component, session);
     }
@@ -112,28 +112,7 @@ public partial class Window_Agent
             left = undoRect.xMax + 2f;
         }
 
-        float right = rect.xMax;
-        ReasoningLevel level = settings != null ? settings.reasoning : ReasoningLevel.Auto;
-        bool routing = settings != null && settings.reasoningRouting;
-        string reasoning = _reasoningLabel.Get(routing ? -1 : (int)level,
-            key => key < 0 ? "RimAgent.Reasoning.Routing".Translate().ToString() : ReasoningLabel((ReasoningLevel)key));
-        float reasoningWidth = MeasureTiny(reasoning) + 12f;
-        var reasoningRect = new Rect(right - reasoningWidth, rect.y + 2f, reasoningWidth, rect.height - 4f);
-        if (DrawTextDropdown(reasoningRect, reasoning, "RimAgent.Reasoning.Tip".Translate(), enabled)) OpenReasoningMenu(settings);
-        right = reasoningRect.x - 2f;
-
-        string model = settings != null ? settings.agentModel ?? string.Empty : string.Empty;
-        string modelLabel = _modelLabel.Get(model, ModelShortName);
-        float modelWidth = Mathf.Min(MeasureTiny(modelLabel) + 12f, ModelLabelMaxWidth, Mathf.Max(0f, right - left - 4f));
-        var modelRect = new Rect(right - modelWidth, rect.y + 2f, modelWidth, rect.height - 4f);
-        Text.Font = GameFont.Tiny;
-        string shownModel = modelLabel.Truncate(modelWidth - 8f);
-        Text.Font = GameFont.Small;
-        if (modelWidth > 24f && DrawTextDropdown(modelRect, shownModel,string.IsNullOrEmpty(model) ? "RimAgent.Model.DefaultTip".Translate().ToString() : model, enabled))
-        {
-            OpenModelMenu(settings);
-        }
-        right = modelRect.x - 2f;
+        float right = DrawModelPill(rect, left, settings, enabled);
 
         if (RimAgentGameComponent.AutonomousEnabled && right - left > 40f)
         {
@@ -147,6 +126,46 @@ public partial class Window_Agent
             Text.Font = GameFont.Small;
         }
     }
+
+    private float DrawModelPill(Rect row, float left, RimAgentSettings? settings, bool enabled)
+    {
+        ReasoningLevel level = settings != null ? settings.reasoning : ReasoningLevel.Auto;
+        bool routing = settings != null && settings.reasoningRouting;
+        string reasoning = _reasoningLabel.Get(routing ? -1 : (int)level,
+            key => key < 0 ? "RimAgent.Reasoning.Routing".Translate().ToString() : ReasoningLabel((ReasoningLevel)key));
+        string model = settings != null ? settings.agentModel ?? string.Empty : string.Empty;
+        string modelLabel = _modelLabel.Get(model, ModelShortName);
+
+        float reasoningWidth = MeasureTiny(reasoning);
+        float modelWidth = Mathf.Min(MeasureTiny(modelLabel), ModelLabelMaxWidth, Mathf.Max(0f, row.xMax - left - reasoningWidth - 40f));
+        float width = modelWidth + reasoningWidth + 30f;
+        var pill = new Rect(row.xMax - width, row.y + 1f, width, row.height - 2f);
+        bool hover = enabled && Mouse.IsOver(pill);
+        bool open = Find.WindowStack.IsOpen<ReasoningPanel>();
+        if (open || hover) DrawRoundedBox(pill, open ? NavActiveColor : DropdownHoverColor, Color.clear, pill.height / 2f);
+
+        Text.Font = GameFont.Tiny;
+        Text.Anchor = TextAnchor.MiddleLeft;
+        GUI.color = FaintTextColor;
+        if (enabled) GUI.color = hover || open ? TitleColor : ToolTextColor;
+        Widgets.Label(new Rect(pill.x + 12f, pill.y + 1f, modelWidth + 2f, pill.height), modelLabel.Truncate(modelWidth + 2f));
+        GUI.color = enabled ? MutedTextColor : FaintTextColor;
+        Widgets.Label(new Rect(pill.xMax - 12f - reasoningWidth - 2f, pill.y + 1f, reasoningWidth + 4f, pill.height), reasoning);
+        GUI.color = Color.white;
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
+        if (hover) TooltipHandler.TipRegion(pill, "RimAgent.Reasoning.Tip".Translate());
+
+        // 彈窗開著時點膠囊：按下就被「點外面關閉」關掉，放開時按鈕才觸發，不擋會立刻又開回來。
+        if (Event.current.type == EventType.MouseDown && Mouse.IsOver(pill)) _pillClosedPanel = ReasoningPanel.ClosedThisFrame;
+        if (enabled && Widgets.ButtonInvisible(pill) && !_pillClosedPanel)
+        {
+            ReasoningPanel.TogglePanel(() => OpenModelMenu(settings), new Vector2(windowRect.x + pill.xMax + 12f, windowRect.y + pill.y - 18f));
+        }
+        return pill.x - 4f;
+    }
+
+    private bool _pillClosedPanel;
 
     private Rect TextDropdownRect(float x, Rect row, string label)
     {
@@ -191,23 +210,6 @@ public partial class Window_Agent
             {
                 tooltip = new TipSignal(ModeDescription(mode))
             });
-        }
-        Find.WindowStack.Add(new FloatMenu(options));
-    }
-
-    private static void OpenReasoningMenu(RimAgentSettings? settings)
-    {
-        var options = new List<FloatMenuOption>();
-        if (DecisionServiceFactory.CanUseDecisionModel())
-        {
-            options.Add(new FloatMenuOption("RimAgent.Reasoning.Routing".Translate(), () => SetReasoningRouting(settings))
-            {
-                tooltip = new TipSignal("RimAgent.Reasoning.RoutingTip".Translate())
-            });
-        }
-        foreach (ReasoningLevel level in Enum.GetValues<ReasoningLevel>())
-        {
-            options.Add(new FloatMenuOption(ReasoningLabel(level), () => SetReasoning(settings, level)));
         }
         Find.WindowStack.Add(new FloatMenu(options));
     }

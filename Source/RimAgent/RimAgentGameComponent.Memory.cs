@@ -35,7 +35,7 @@ public partial class RimAgentGameComponent
         }
     }
 
-    private ScopedMemoryStore Memory
+    internal ScopedMemoryStore Memory
     {
         get
         {

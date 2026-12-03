@@ -43,7 +43,7 @@ public partial class Window_Agent
         bool isSlash = _input.Length > 0 && _input[0] == '/';
         if (session.IsBusy)
         {
-            if (DrawUnifiedButton(buttonRect, "RimAgent.Stop".Translate(), EmergencyColor, EmergencyColor, enabled: true))
+            if (DrawRoundIconButton(buttonRect, StopTex, EmergencyColor, Color.white, "RimAgent.Stop".Translate(), enabled: true))
             {
                 StopRun();
             }
@@ -54,10 +54,28 @@ public partial class Window_Agent
         }
 
         bool enabled = canSend || isSlash;
-        bool clicked = DrawUnifiedButton(buttonRect, "RimAgent.Send".Translate(), ToolActionColor, ToolActionColor, enabled);
+        bool clicked = DrawRoundIconButton(buttonRect, SendTex, ToolActionColor, AccentTextColor, "RimAgent.Send".Translate(), enabled);
         if (!(clicked || enterPressed) || !enabled) return false;
         Send(session);
         return true;
+    }
+
+    private static readonly Texture2D SendTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Send");
+    private static readonly Texture2D StopTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Stop");
+
+    private static bool DrawRoundIconButton(Rect rect, Texture2D icon, Color fill, Color iconColor, string tip, bool enabled)
+    {
+        bool hover = enabled && Mouse.IsOver(rect);
+        Color shown = fill;
+        if (!enabled) shown = ControlBorderColor;
+        else if (hover) shown = Color.Lerp(fill, Color.white, 0.15f);
+        DrawRoundedBox(rect, shown, Color.clear, rect.height / 2f);
+        GUI.color = enabled ? iconColor : FaintTextColor;
+        const float size = 18f;
+        GUI.DrawTexture(new Rect(rect.center.x - size / 2f, rect.center.y - size / 2f, size, size), icon);
+        GUI.color = Color.white;
+        TooltipHandler.TipRegion(rect, tip);
+        return enabled && Widgets.ButtonInvisible(rect);
     }
 
     private void StopRun()
@@ -148,6 +166,7 @@ public partial class Window_Agent
         }
         string before = _input;
         _input = GUI.TextField(innerInputRect, _input ?? string.Empty, GetBareTextFieldStyle());
+        ApplyPendingCaret();
         // 玩家自己改了內容就不算在瀏覽歷史：↓ 不會拿舊草稿蓋掉新字，打 / 也讓方向鍵回到斜線選單。
         if (_input != before) _historyIndex = -1;
 

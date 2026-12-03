@@ -65,7 +65,12 @@ internal sealed class DelayedMcpServer : IMcpServer
     public string Name => "slow";
     public bool Disposed { get; private set; }
     public TaskCompletionSource<IList<McpServerTool>> Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public Task<IList<McpServerTool>> ListToolsAsync(CancellationToken cancellationToken) => Ready.Task;
+    public int ListCalls { get; private set; }
+    public Task<IList<McpServerTool>> ListToolsAsync(CancellationToken cancellationToken)
+    {
+        ListCalls++;
+        return Ready.Task;
+    }
     public Task<string> CallAsync(string tool, string argsJson, CancellationToken cancellationToken) => Task.FromResult("");
     public void Dispose() => Disposed = true;
 }
@@ -219,6 +224,53 @@ public class McpManagerTests
         McpManager manager = ManagerFor("{\"mcpServers\": {\"a\": {\"command\": \"c\"}, \"b\": {\"command\": \"c\", \"disabled\": true}}}");
 
         Assert.That(manager.Status(), Does.Contain("[a] idle").And.Contain("[b] disabled"));
+    }
+
+    [Test]
+    public void ServerStatesDoNotConnect()
+    {
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"a\": {\"command\": \"c\"}, \"b\": {\"command\": \"c\", \"disabled\": true}}}");
+
+        IReadOnlyList<McpServerListing> states = manager.ServerStates();
+
+        Assert.That(states.Select(s => s.Name + ":" + s.State), Is.EquivalentTo(new[] { "a:idle", "b:disabled" }));
+        Assert.That(_created, Is.Zero);
+    }
+
+    [Test]
+    public async Task ListServersReturnsToolsAndFailuresPerServer()
+    {
+        _fake.Returns("fetch", "ok");
+        McpManager manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}, \"off\": {\"command\": \"c\", \"disabled\": true}}}");
+
+        IReadOnlyList<McpServerListing> listed = await manager.ListServersAsync(CancellationToken.None);
+
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].State, Is.EqualTo(McpServerListing.Running));
+        Assert.That(listed[0].Tools.Select(t => t.Name), Is.EqualTo(new[] { "fetch" }));
+
+        _fake.FailList = true;
+        manager.Shutdown();
+        manager = ManagerFor("{\"mcpServers\": {\"web\": {\"command\": \"c\"}}}");
+        listed = await manager.ListServersAsync(CancellationToken.None);
+        Assert.That(listed[0].State, Is.EqualTo(McpServerListing.Failed));
+        Assert.That(listed[0].Error, Does.Contain("list exploded"));
+    }
+
+    [Test]
+    public async Task ListServersConnectsAllServersAtOnce()
+    {
+        string path = Path.Combine(_root, "mcp.json");
+        File.WriteAllText(path, "{\"mcpServers\": {\"a\": {\"command\": \"c\"}, \"b\": {\"command\": \"c\"}}}");
+        var servers = new Dictionary<string, DelayedMcpServer> { ["a"] = new(), ["b"] = new() };
+        var manager = new McpManager(path, entry => servers[entry.Name]);
+
+        Task<IReadOnlyList<McpServerListing>> listing = manager.ListServersAsync(CancellationToken.None);
+
+        Assert.That(servers.Values.Select(s => s.ListCalls), Is.All.EqualTo(1), "第一個 server 還沒回應時第二個就該開始連線");
+        foreach (DelayedMcpServer server in servers.Values) server.Ready.SetResult([]);
+        Assert.That((await listing).Select(l => l.Name), Is.EqualTo(new[] { "a", "b" }));
+        manager.Shutdown();
     }
 
     [Test]

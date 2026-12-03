@@ -23,7 +23,7 @@ public partial class Window_Agent
     {
         if (Event.current.type != EventType.Repaint) return;
         Color old = GUI.color;
-        GUI.color = new Color(DividerColor.r, DividerColor.g, DividerColor.b, 0.55f);
+        GUI.color = ControlBorderColor;
         GUI.DrawTexture(rect, GetGaugeArc(100));
         if (status.LastInputTokens.HasValue && status.ContextWindow is > 0)
         {
@@ -71,81 +71,51 @@ public partial class Window_Agent
         return texture;
     }
 
-    private void DrawTitleBar(Rect titleRect, ColonyAgentSession session)
+    private static readonly Texture2D CloseTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Close");
+    private static readonly Texture2D MinusTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Minus");
+
+    private float DrawWindowControls(float right, float y, ColonyAgentSession session, bool sidebarShown)
     {
-        var bgRect = new Rect(titleRect.x + 1f, titleRect.y + 1f, titleRect.width - 2f, titleRect.height - 1f);
-        Widgets.BeginGroup(bgRect);
-        DrawRoundedBox(new Rect(0f, 0f, bgRect.width, bgRect.height + WindowRadius * 2f),
-            new Color(0.08f, 0.11f, 0.14f, 0.6f), Color.clear, WindowRadius - 1f);
-        Widgets.EndGroup();
-
-        var labelRect = new Rect(titleRect.x + 12f, titleRect.y + 4f, titleRect.width - 100f, titleRect.height - 4f);
-        Text.Font = GameFont.Small;
-        Text.Anchor = TextAnchor.MiddleLeft;
-        GUI.color = TitleColor;
-        Widgets.Label(labelRect, "RimAgent.WindowTitle".Translate());
-        GUI.color = Color.white;
-        Text.Anchor = TextAnchor.UpperLeft;
-
-        DrawContextGaugeButton(titleRect, session);
-
-        var closeRect = new Rect(titleRect.xMax - 26f, titleRect.y + 4f, 20f, 20f);
-        if (Mouse.IsOver(closeRect))
-        {
-            DrawRoundedBox(closeRect, CloseButHoverColor, Color.clear, 4f);
-        }
-        Text.Anchor = TextAnchor.MiddleCenter;
-        GUI.color = Mouse.IsOver(closeRect) ? EmergencyColor : BorderColor;
-        Widgets.Label(closeRect, "✕");
-        GUI.color = Color.white;
-        Text.Anchor = TextAnchor.UpperLeft;
-
-        if (Widgets.ButtonInvisible(closeRect))
+        var close = new Rect(right - WindowControlSize, y, WindowControlSize, WindowControlSize);
+        if (IconButton(close, CloseTex, 16f, null, active: false, CloseButHoverColor, EmergencyColor))
         {
             Close();
-            return;
+            return close.x;
         }
 
-        DrawCollapseButton(closeRect, session);
+        var collapse = new Rect(close.x - WindowControlSize - 2f, y, WindowControlSize, WindowControlSize);
+        if (IconButton(collapse, MinusTex, 16f, "RimAgent.Window.CollapseTip".Translate(), active: false, DropdownHoverColor))
+        {
+            Collapse(session);
+            return collapse.x;
+        }
+
+        var sidebar = new Rect(collapse.x - WindowControlSize - 2f, y, WindowControlSize, WindowControlSize);
+        string tip = (sidebarShown ? "RimAgent.Plan.CloseTip" : "RimAgent.Plan.OpenTip").Translate();
+        if (IconButton(sidebar, SidebarToggleTex, 18f, tip, active: false, DropdownHoverColor)) ToggleSidebar();
+
+        var gauge = new Rect(sidebar.x - WindowControlSize - 2f, y, WindowControlSize, WindowControlSize);
+        DrawContextGaugeButton(gauge, session);
+        return gauge.x;
     }
 
-    private void DrawContextGaugeButton(Rect titleRect, ColonyAgentSession session)
+    private void DrawContextGaugeButton(Rect button, ColonyAgentSession session)
     {
         ColonyAgentSession.ContextStatus status = session.GetContextStatus();
-        var gaugeRect = new Rect(titleRect.xMax - 73f, titleRect.y + 7f, 17f, 17f);
+        if (Mouse.IsOver(button)) DrawRoundedBox(button, DropdownHoverColor, Color.clear, 8f);
+        var gaugeRect = new Rect(button.center.x - 8.5f, button.center.y - 8.5f, 17f, 17f);
         DrawContextGauge(gaugeRect, status);
-        if (Mouse.IsOver(gaugeRect)) DrawRoundedBox(gaugeRect.ExpandedBy(2f), new Color(1f, 1f, 1f, 0.10f), Color.clear, 4f);
         // 面板開著時點圓盤：按下就被「點外面關閉」關掉，放開時按鈕才觸發，不擋會立刻又開回來。
-        if (Event.current.type == EventType.MouseDown && Mouse.IsOver(gaugeRect.ExpandedBy(2f)))
+        if (Event.current.type == EventType.MouseDown && Mouse.IsOver(button))
             _gaugeClosedPanel = ContextPanel.ClosedThisFrame;
-        if (Widgets.ButtonInvisible(gaugeRect.ExpandedBy(2f)) && !_gaugeClosedPanel)
+        if (Widgets.ButtonInvisible(button) && !_gaugeClosedPanel)
         {
-            ContextPanel.ToggleContextPanel(session, new Vector2(windowRect.x + gaugeRect.xMax + 2f, windowRect.y + gaugeRect.yMax + 6f));
+            ContextPanel.ToggleContextPanel(session, new Vector2(windowRect.x + button.xMax, windowRect.y + button.yMax + 6f));
         }
-        if (Mouse.IsOver(gaugeRect)) DrawContextGaugeTooltip(gaugeRect, status);
+        if (Mouse.IsOver(button)) DrawContextGaugeTooltip(button, status);
         GUI.color = Color.white;
         Text.Anchor = TextAnchor.UpperLeft;
         Text.Font = GameFont.Small;
-    }
-
-    private void DrawCollapseButton(Rect closeRect, ColonyAgentSession session)
-    {
-        var collapseRect = new Rect(closeRect.x - 24f, closeRect.y, 20f, 20f);
-        if (Mouse.IsOver(collapseRect))
-        {
-            DrawRoundedBox(collapseRect, new Color(1f, 1f, 1f, 0.12f), Color.clear, 4f);
-        }
-        Text.Anchor = TextAnchor.MiddleCenter;
-        GUI.color = Mouse.IsOver(collapseRect) ? TitleColor : BorderColor;
-        Widgets.Label(collapseRect, "—");
-        GUI.color = Color.white;
-        Text.Anchor = TextAnchor.UpperLeft;
-        TooltipHandler.TipRegion(collapseRect, "RimAgent.Window.CollapseTip".Translate());
-
-        if (Widgets.ButtonInvisible(collapseRect))
-        {
-            Collapse(session);
-        }
     }
 
     private static void DrawContextGaugeTooltip(Rect gaugeRect, ColonyAgentSession.ContextStatus status)
