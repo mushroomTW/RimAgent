@@ -88,6 +88,15 @@ public partial class RimAgentMod : Mod
         Settings = settings;
         string token = settings.a2aServer ? settings.EnsureA2AToken() : settings.a2aToken;
         A2AServerController.Apply(content.RootDir, settings.a2aServer, settings.a2aPort, token);
+        new HarmonyLib.Harmony("greenmushroom.rimagent.mainmenu").Patch(
+            HarmonyLib.AccessTools.Method(typeof(UIRoot_Entry), nameof(UIRoot_Entry.UIRootOnGUI)),
+            postfix: new HarmonyLib.HarmonyMethod(typeof(RimAgentMod), nameof(MainMenuOnGUIPostfix)));
+    }
+
+    private static void MainMenuOnGUIPostfix()
+    {
+        if (LongEventHandler.AnyEventNowOrWaiting) return;
+        Window_Agent.EnsureMainMenuIcon();
     }
 
     public override void WriteSettings()

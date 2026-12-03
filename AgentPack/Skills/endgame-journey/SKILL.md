@@ -1,6 +1,6 @@
 ---
 name: endgame-journey
-description: Ending by reaching a ready-made ship far away (the journey offer quest, Core game). Read when list_quests shows a ship far away or a goal mentions the journey.
+description: Journey ending (Core): reach a ready-made ship far away. Read when list_quests shows one or a goal mentions the journey.
 ---
 
 # Journey offer ending

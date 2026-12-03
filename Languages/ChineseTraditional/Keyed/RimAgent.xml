@@ -384,6 +384,10 @@
   <RimAgent.Hero.Suggest2>檢查誰心情快崩潰</RimAgent.Hero.Suggest2>
   <RimAgent.Hero.Suggest3>規劃防禦工事</RimAgent.Hero.Suggest3>
   <RimAgent.Hero.Suggest4>/goal </RimAgent.Hero.Suggest4>
+  <RimAgent.Hero.MenuTitle>開始遊戲前，想先做什麼？</RimAgent.Hero.MenuTitle>
+  <RimAgent.Hero.MenuSuggest1>載入最新的存檔</RimAgent.Hero.MenuSuggest1>
+  <RimAgent.Hero.MenuSuggest2>我有哪些存檔？</RimAgent.Hero.MenuSuggest2>
+  <RimAgent.Hero.MenuSuggest3>推薦一個開局劇本</RimAgent.Hero.MenuSuggest3>
   <RimAgent.Tabs.JumpTip>切換到 {0}</RimAgent.Tabs.JumpTip>
   <RimAgent.Plan.Title>目標與計畫</RimAgent.Plan.Title>
   <RimAgent.Plan.CloseTip>收起側邊欄</RimAgent.Plan.CloseTip>
@@ -399,6 +403,7 @@
   <RimAgent.Plan.AddGoal>新增目標</RimAgent.Plan.AddGoal>
   <RimAgent.Plan.OpenTip>打開目標與計畫</RimAgent.Plan.OpenTip>
   <RimAgent.Status.Paused>遊戲已暫停</RimAgent.Status.Paused>
+  <RimAgent.Status.MainMenu>主選單</RimAgent.Status.MainMenu>
   <RimAgent.Status.Running>遊戲進行中</RimAgent.Status.Running>
   <RimAgent.Page.Loading>讀取中…</RimAgent.Page.Loading>
   <RimAgent.Page.Skills.Title>技能目錄</RimAgent.Page.Skills.Title>

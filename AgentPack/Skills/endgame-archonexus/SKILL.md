@@ -1,6 +1,6 @@
 ---
 name: endgame-archonexus
-description: Archonexus ending (Ideology DLC): grow wealth, move the colony across three archonexus cycles, then invoke the core. Read when a quest mentions the archonexus or a goal mentions it.
+description: Archonexus ending (Ideology DLC). Read when a quest or goal mentions the archonexus.
 ---
 
 # Archonexus ending

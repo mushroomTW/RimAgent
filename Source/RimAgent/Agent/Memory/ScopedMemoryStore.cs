@@ -18,13 +18,16 @@ public sealed class ScopedMemoryStore : AgentMemoryStore
     private readonly AgentMemoryStore _saveScope;
     private readonly AgentMemoryStore _globalScope;
     private readonly Action? _persistGlobal;
+    private readonly bool _saveScopeWritable;
 
-    public ScopedMemoryStore(AgentMemoryStore? saveScope, AgentMemoryStore? globalScope, Action? persistGlobal = null)
+    /// <param name="saveScopeWritable">主選單沒有存檔可放局內記憶：false 時只收全域記憶檔。</param>
+    public ScopedMemoryStore(AgentMemoryStore? saveScope, AgentMemoryStore? globalScope, Action? persistGlobal = null, bool saveScopeWritable = true)
         : base((List<AgentMemoryEntry>?)null)
     {
         _saveScope = saveScope ?? new AgentMemoryStore();
         _globalScope = globalScope ?? new AgentMemoryStore();
         _persistGlobal = persistGlobal;
+        _saveScopeWritable = saveScopeWritable;
     }
 
     public AgentMemoryStore SaveScope => _saveScope;
@@ -47,7 +50,7 @@ public sealed class ScopedMemoryStore : AgentMemoryStore
 
     public override async Task WriteAsync(string path, string content, CancellationToken cancellationToken = default)
     {
-        AgentMemoryStore scope = ScopeOf(path, out bool global);
+        AgentMemoryStore scope = WritableScopeOf(path, out bool global);
         await scope.WriteAsync(path, content, cancellationToken).ConfigureAwait(false);
         if (global) PersistGlobal();
     }
@@ -59,7 +62,7 @@ public sealed class ScopedMemoryStore : AgentMemoryStore
 
     public override async Task<bool> DeleteAsync(string path, CancellationToken cancellationToken = default)
     {
-        AgentMemoryStore scope = ScopeOf(path, out bool global);
+        AgentMemoryStore scope = WritableScopeOf(path, out bool global);
         bool removed = await scope.DeleteAsync(path, cancellationToken).ConfigureAwait(false);
         if (global && removed) PersistGlobal();
         return removed;
@@ -89,6 +92,15 @@ public sealed class ScopedMemoryStore : AgentMemoryStore
     {
         global = MemoryScopes.IsGlobal(path);
         return global ? _globalScope : _saveScope;
+    }
+
+    /// <summary>索引與描述檔由 provider 自己寫，一律放行；擋的是模型要寫的局內記憶檔。</summary>
+    private AgentMemoryStore WritableScopeOf(string path, out bool global)
+    {
+        AgentMemoryStore scope = ScopeOf(path, out global);
+        if (!global && !_saveScopeWritable && !IsReservedFile(path))
+            throw new InvalidOperationException("No game is loaded, so only global memory can be written: name the file " + MemoryScopes.GlobalPrefix + "<name>.md.");
+        return scope;
     }
 
     private void PersistGlobal()

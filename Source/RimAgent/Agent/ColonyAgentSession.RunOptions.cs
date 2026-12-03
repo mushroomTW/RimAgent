@@ -66,7 +66,7 @@ public sealed partial class ColonyAgentSession
         ToolPermissions permissions = _permissions();
         AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions, LoadedPacks());
         List<AITool> tools = [.. selected.Advertised];
-        if (tools.Count > 0) tools.Add(_scriptRunner);
+        if (tools.Count > 0 && !_mainMenu) tools.Add(_scriptRunner);
         IReadOnlyList<ToolPacks.Pack> packs = selected.Packs;
         if (packs.Count > 0) tools.Add(_toolPackLoader);
         // 包內工具照常可執行、只是不公告；同樣受權限與模式過濾，每輪依當下設定重設。

@@ -44,8 +44,13 @@ public partial class Window_Agent
 
     private void RunGoal(ColonyAgentSession session, string args)
     {
-        RimAgentGameComponent? component = RimAgentGameComponent.Instance;
+        RimAgentGameComponent? component = RimAgentGameComponent.Active;
         if (component == null) return;
+        if (component.IsMainMenu)
+        {
+            Notice(session, "RimAgent.NoGame".Translate());
+            return;
+        }
         if (SlashCommands.ParseGoal(args, out string description) == GoalAction.Draft && description.Length > 0)
         {
             if (session.IsBusy)

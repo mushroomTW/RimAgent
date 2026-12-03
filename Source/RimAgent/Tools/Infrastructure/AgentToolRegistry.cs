@@ -84,7 +84,7 @@ public sealed class AgentToolRegistry
     }
 
 #pragma warning disable S107 // Tool registry aggregates all domain tool implementations
-    public AgentToolRegistry(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, Mcp.McpManager? mcp = null, IRiskChecker? classifier = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skills = null, PlayerInterjections? interjections = null, AgentActivityTracker? activity = null, Func<bool>? layoutsEnabled = null, FailureLoopGuard? loopGuard = null, CombatAutopilot? combatAutopilot = null)
+    public AgentToolRegistry(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, Mcp.McpManager? mcp = null, IRiskChecker? classifier = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skills = null, PlayerInterjections? interjections = null, AgentActivityTracker? activity = null, Func<bool>? layoutsEnabled = null, FailureLoopGuard? loopGuard = null, CombatAutopilot? combatAutopilot = null, bool mainMenu = false)
 #pragma warning restore S107
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -96,6 +96,20 @@ public sealed class AgentToolRegistry
         _loopGuard = loopGuard;
         _activity = activity;
 
+        // 主選單工具少，開讀檔又是主選單的主要用途，不必先載入工具包。
+        if (mainMenu) Register(new MainMenuSaveTools(world, gate), transcript, packable: false);
+        else RegisterGameTools(world, transcript, undo, gate, interjections, layoutsEnabled, combatAutopilot);
+        Register(new McpTools(mcp ?? new Mcp.McpManager(configPath: null), gate), transcript);
+        Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
+        foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
+            Add(function, ToolCategory.Memory, MemoryTools.RiskOf(function.Name), transcript, requiresMap: false);
+        if (skills != null) Add(new SkillTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript, requiresMap: false);
+        Register(new ToolOutputTools(Outputs), transcript);
+        _outputReader = _tools.Single(t => t.Name == ToolOutputTools.ToolName);
+    }
+
+    private void RegisterGameTools(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, PlayerInterjections? interjections, Func<bool>? layoutsEnabled, CombatAutopilot? combatAutopilot)
+    {
         Register(new ObserveTools(world, gate), transcript);
         Register(new DefLookupTools(world), transcript);
         Register(new MapOverviewTools(world), transcript);
@@ -117,13 +131,6 @@ public sealed class AgentToolRegistry
         Register(new ProductionTools(world, gate), transcript);
         Register(new TimeTools(world, gate, interjections, transcript), transcript);
         Register(new SaveTools(world, gate), transcript);
-        Register(new McpTools(mcp ?? new Mcp.McpManager(configPath: null), gate), transcript);
-        Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
-        foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
-            Add(function, ToolCategory.Memory, MemoryTools.RiskOf(function.Name), transcript, requiresMap: false);
-        if (skills != null) Add(new SkillTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript, requiresMap: false);
-        Register(new ToolOutputTools(Outputs), transcript);
-        _outputReader = _tools.Single(t => t.Name == ToolOutputTools.ToolName);
     }
 
     private readonly Entry _outputReader;
@@ -236,7 +243,7 @@ public sealed class AgentToolRegistry
         return entry.Risk;
     }
 
-    private void Register(object target, AgentTranscript transcript)
+    private void Register(object target, AgentTranscript transcript, bool packable = true)
     {
         foreach (MethodInfo method in target.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance))
         {
@@ -247,18 +254,18 @@ public sealed class AgentToolRegistry
             // 建造工具在房型開關關掉時另給一段不提 layout 的說明。
             string? description = (target as BuildTools)?.DescriptionOverride(attribute.Name);
             AIFunction function = AIFunctionFactory.Create(method, target, attribute.Name, description, serializerOptions: null);
-            Add(function, attribute.Category, attribute.Risk, transcript, attribute.RequiresMap);
+            Add(function, attribute.Category, attribute.Risk, transcript, attribute.RequiresMap, packable);
         }
     }
 
-    private void Add(AIFunction function, ToolCategory category, ToolRisk risk, AgentTranscript transcript, bool requiresMap = true)
+    private void Add(AIFunction function, ToolCategory category, ToolRisk risk, AgentTranscript transcript, bool requiresMap = true, bool packable = true)
     {
         _tools.Add(new Entry
         {
             Name = function.Name,
             Category = category,
             Risk = risk,
-            Pack = ToolPacks.PackOf(function.Name, category),
+            Pack = packable ? ToolPacks.PackOf(function.Name, category) : null,
             Tool = new LoggingAIFunction(function, transcript, _world, category, risk, _gate, _classifier, Outputs, _interjections, activity: _activity, loopGuard: _loopGuard, requiresMap: requiresMap)
         });
     }

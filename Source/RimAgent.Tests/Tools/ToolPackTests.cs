@@ -133,7 +133,7 @@ public class ToolPackTests
     public async Task NoLoaderOrIndexWhenNothingIsPacked()
     {
         var client = new ScriptedChatClient().Reply("ok");
-        await NewSession(client, ToolPermissions.For(ToolCategory.Observe, ToolCategory.Work)).SendAsync("hi");
+        await NewSession(client, ToolPermissions.For(ToolCategory.Time)).SendAsync("hi");
 
         Assert.That(ToolNames(client.ReceivedOptions[0]), Does.Not.Contain(ToolPackTools.ToolName));
         Assert.That(client.ReceivedOptions[0].Instructions, Does.Not.Contain("Tool packs"));

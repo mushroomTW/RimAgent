@@ -1,6 +1,6 @@
 ---
 name: endgame-void
-description: Void endings (Anomaly DLC): raise the monolith, study entities, enter the void, then embrace it or disrupt the link. Read when a void monolith exists on the map or a goal mentions the void or Anomaly.
+description: Void endings (Anomaly DLC). Read when a void monolith exists on the map or a goal mentions the void or Anomaly.
 ---
 
 # Void endings

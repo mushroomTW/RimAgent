@@ -82,7 +82,7 @@ public partial class Window_Agent
     {
         CancelRunCts();
         A2A.A2AServerController.CancelActiveInstruction();
-        RimAgentGameComponent? component = RimAgentGameComponent.Instance;
+        RimAgentGameComponent? component = RimAgentGameComponent.Active;
         component?.StopAutonomousRun();
         if (component?.IsGoalRunning == true) component.PauseGoal();
     }
@@ -311,7 +311,7 @@ public partial class Window_Agent
 
     private List<string> SkillMatches()
     {
-        IReadOnlyList<Microsoft.Agents.AI.AgentSkill>? skills = RimAgentGameComponent.Instance?.Skills.Items;
+        IReadOnlyList<Microsoft.Agents.AI.AgentSkill>? skills = RimAgentGameComponent.Active?.Skills.Items;
         if (skills == null || skills.Count == 0) return [];
         return SlashCommands.MatchSkills(_input, skills.Select(s => s.Frontmatter.Name));
     }
@@ -360,7 +360,7 @@ public partial class Window_Agent
         var popup = new Rect(bottom.x, bottom.y - height - 4f, Mathf.Min(SlashPopupWidth, bottom.width), height);
         DrawRoundedBox(popup, BgColor, BorderColor, WindowRadius);
 
-        AgentSkillCatalog skills = RimAgentGameComponent.Instance?.Skills ?? AgentSkillCatalog.Empty;
+        AgentSkillCatalog skills = RimAgentGameComponent.Active?.Skills ?? AgentSkillCatalog.Empty;
         Text.Anchor = TextAnchor.MiddleLeft;
         Text.WordWrap = false;
         int first = Mathf.Clamp(_skillIndex - maxRows + 1, 0, matches.Count - shown);

@@ -105,6 +105,12 @@ internal sealed partial class RimWorldGameWorld
     }
     #pragma warning restore VSTHRD202
 
+    public IReadOnlyList<SaveSlotInfo> GetAllSaveFiles()
+    {
+        return [.. GenFilePaths.AllSavedGameFiles
+            .Select(f => new SaveSlotInfo { Name = System.IO.Path.GetFileNameWithoutExtension(f.Name), WrittenUtcTicks = f.LastWriteTimeUtc.Ticks })];
+    }
+
     /// <summary>檢查點名稱是「前綴＋代號＋-＋tick」；代號本身不含連字號。</summary>
     private static bool TryParseCheckpointName(string name, out string colonyId, out int tick)
     {

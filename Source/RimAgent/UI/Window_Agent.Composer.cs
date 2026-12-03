@@ -114,7 +114,7 @@ public partial class Window_Agent
 
         float right = DrawModelPill(rect, left, settings, enabled);
 
-        if (RimAgentGameComponent.AutonomousEnabled && right - left > 40f)
+        if (RimAgentGameComponent.AutonomousEnabled && !component.IsMainMenu && right - left > 40f)
         {
             Text.Font = GameFont.Tiny;
             Text.Anchor = TextAnchor.MiddleLeft;

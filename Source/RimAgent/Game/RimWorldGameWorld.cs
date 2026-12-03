@@ -21,12 +21,14 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
     private const string ColonistNotFound = "colonist not found";
 
     private readonly Verse.Game? _boundGame;
+    private readonly bool _mainMenu;
 
     private volatile string? _screenshotFolder;
 
-    public RimWorldGameWorld(Verse.Game? boundGame = null)
+    public RimWorldGameWorld(Verse.Game? boundGame = null, bool mainMenu = false)
     {
         _boundGame = boundGame;
+        _mainMenu = mainMenu;
     }
 
     /// <summary>
@@ -153,6 +155,7 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
 
     public string? GetNotReadyReason(bool requiresMap = true)
     {
+        if (_mainMenu) return Current.ProgramState == ProgramState.Entry ? null : "the player left the main menu";
         // 讀檔期間 ProgramState 會先變成 MapInitializing，這一條已經擋住；不看長事件，
         // 自動存檔排入的那一幀與背景生成新地圖期間當前地圖都還能碰，擋了只會誤殺指令。
         if (Current.Game == null || Current.ProgramState != ProgramState.Playing) return "no game is being played";

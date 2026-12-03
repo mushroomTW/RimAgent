@@ -173,7 +173,7 @@ public partial class Window_Agent
 
         private bool EnsureSessionAndRefresh()
         {
-            if (RimAgentGameComponent.Instance?.Session != _session)
+            if (RimAgentGameComponent.Active?.Session != _session)
             {
                 Close(doCloseSound: false);
                 return false;

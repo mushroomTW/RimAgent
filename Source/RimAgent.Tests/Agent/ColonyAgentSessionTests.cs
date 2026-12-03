@@ -126,8 +126,10 @@ public class ColonyAgentSessionTests
 
         ChatOptions options = _client.ReceivedOptions[0];
         List<string> names = [.. options.Tools.OfType<AIFunction>().Select(t => t.Name)];
-        Assert.That(names, Does.Contain("get_colony_overview").And.Contain("set_work_priorities"));
+        Assert.That(names, Does.Contain("get_colony_overview"));
+        Assert.That(options.Instructions, Does.Contain("- work:"), "工作類放在工具包，由索引提供");
         Assert.That(names, Does.Not.Contain("designate_area").And.Not.Contain("draft"));
+        Assert.That(options.Instructions, Does.Not.Contain("- combat:"));
         Assert.That(names, Does.Contain(ScriptTools.ToolName), "主 Agent 有可用工具時一併提供 run_script");
         Assert.That(options.ToolMode, Is.EqualTo(ChatToolMode.Auto));
     }
@@ -993,7 +995,7 @@ public class ColonyAgentSessionTests
     {
         var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, mode: null, () => "COMPOSED PROMPT");
 
-        Assert.That(session.CreateRunOptions().Instructions, Is.EqualTo("COMPOSED PROMPT"));
+        Assert.That(session.CreateRunOptions().Instructions, Does.StartWith("COMPOSED PROMPT"));
     }
 
     [Test]
@@ -1078,7 +1080,7 @@ public class ColonyAgentSessionTests
         ColonyAgentSession session = NewSession();
 
         // agent 層不放 Instructions（AF 會把兩層串接），保底前情改由 run 層送出。
-        Assert.That(session.CreateRunOptions().Instructions, Is.EqualTo(AgentPromptComposer.FallbackPreamble));
+        Assert.That(session.CreateRunOptions().Instructions, Does.StartWith(AgentPromptComposer.FallbackPreamble));
     }
 
     [Test]

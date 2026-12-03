@@ -269,6 +269,11 @@ public partial class Window_Agent : Window
             ? settings.GetWindowBounds(Verse.UI.screenWidth, Verse.UI.screenHeight)
             : new Rect(10f, 40f, RimAgentSettings.DefaultWindowWidth, RimAgentSettings.DefaultWindowHeight);
         _posInitialized = true;
+        if (_startAsMainMenuIcon)
+        {
+            CollapseAt(new Vector2(Verse.UI.screenWidth - AvatarSize - MainMenuIconMargin, Verse.UI.screenHeight - AvatarSize - MainMenuIconMargin),
+                RimAgentGameComponent.Active?.ExistingSession?.Transcript.Version ?? 0);
+        }
     }
 
     public override void WindowUpdate()
@@ -308,6 +313,7 @@ public partial class Window_Agent : Window
     public override void PostClose()
     {
         base.PostClose();
+        if (Current.ProgramState == ProgramState.Entry) DismissMainMenuIcon();
         Find.WindowStack.WindowOfType<ContextPanel>()?.Close(doCloseSound: false);
         Find.WindowStack.WindowOfType<ReasoningPanel>()?.Close(doCloseSound: false);
         // 關窗後不該再讓進行中的對話繼續跑；下一次送出會建立新的 CTS。
@@ -340,8 +346,8 @@ public partial class Window_Agent : Window
 
         DrawCustomWindowFrame(inRect);
 
-        RimAgentGameComponent? component = RimAgentGameComponent.Instance;
-        if (component == null || Find.CurrentMap == null)
+        RimAgentGameComponent? component = RimAgentGameComponent.Active;
+        if (component == null)
         {
             var emptyRect = inRect.ContractedBy(12f);
             GUI.color = TitleColor;
@@ -366,7 +372,7 @@ public partial class Window_Agent : Window
 
         float controlsLeft = DrawWindowControls(inRect.xMax - 10f, inRect.y + 10f, session, sidebarShown);
         if (_collapsed) return;
-        float pillLeft = DrawStatusPill(sidebarShown ? main.xMax : controlsLeft - 8f, main.y);
+        float pillLeft = DrawStatusPill(sidebarShown ? main.xMax : controlsLeft - 8f, main.y, component.IsMainMenu);
 
         var contentRect = Rect.MinMaxRect(main.x, main.y + HeaderHeight + 8f, main.xMax, main.yMax);
         if (Page != AgentPage.Chat)
@@ -394,16 +400,17 @@ public partial class Window_Agent : Window
         // 目標列比輸入框內縮，像 Codex 一樣貼在框頂；展開的清單最多佔可用高度的六成。
         float goalWidth = composerWidth - 16f;
         // 側邊欄顯示時目標改在側邊欄管理，輸入框上方不再重複目標列。
-        float goalHeight = sidebarShown ? 0f : GoalAreaHeight(component.Goals, goalWidth, (composer.y - top) * 0.6f);
+        float goalHeight = sidebarShown || component.IsMainMenu ? 0f : GoalAreaHeight(component.Goals, goalWidth, (composer.y - top) * 0.6f);
         var goalRect = new Rect(composerX + 8f, composer.y - goalHeight, goalWidth, goalHeight);
         float composerTop = goalHeight > 0f ? goalRect.y : composer.y;
-        var tabsRect = new Rect(composerX, composerTop - MapTabsHeight, composerWidth, MapTabsHeight);
+        float tabsHeight = component.IsMainMenu ? 0f : MapTabsHeight;
+        var tabsRect = new Rect(composerX, composerTop - tabsHeight, composerWidth, tabsHeight);
         var transcriptRect = new Rect(contentRect.x, top, contentRect.width, tabsRect.y - top - EntryGap);
         var popupAnchor = new Rect(composerX, composerTop, composerWidth, contentRect.yMax - composerTop);
 
-        if (session.Transcript.Count == 0) DrawEmptyHero(transcriptRect);
+        if (session.Transcript.Count == 0) DrawEmptyHero(transcriptRect, component.IsMainMenu);
         else DrawTranscript(transcriptRect, session);
-        DrawMapTabs(tabsRect, composerTop);
+        if (!component.IsMainMenu) DrawMapTabs(tabsRect, composerTop);
         if (goalHeight > 0f) DrawGoalBar(goalRect, component, session);
         DrawComposer(composer, component, session);
         DrawSlashPopup(popupAnchor, session);

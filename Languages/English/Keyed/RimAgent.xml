@@ -384,6 +384,10 @@
   <RimAgent.Hero.Suggest2>Check who is close to a mental break</RimAgent.Hero.Suggest2>
   <RimAgent.Hero.Suggest3>Plan the defenses</RimAgent.Hero.Suggest3>
   <RimAgent.Hero.Suggest4>/goal </RimAgent.Hero.Suggest4>
+  <RimAgent.Hero.MenuTitle>What can I help with before you play?</RimAgent.Hero.MenuTitle>
+  <RimAgent.Hero.MenuSuggest1>Load my latest save</RimAgent.Hero.MenuSuggest1>
+  <RimAgent.Hero.MenuSuggest2>Which saves do I have?</RimAgent.Hero.MenuSuggest2>
+  <RimAgent.Hero.MenuSuggest3>Recommend a starting scenario</RimAgent.Hero.MenuSuggest3>
   <RimAgent.Tabs.JumpTip>Jump to {0}</RimAgent.Tabs.JumpTip>
   <RimAgent.Plan.Title>Goals and plan</RimAgent.Plan.Title>
   <RimAgent.Plan.CloseTip>Hide the sidebar</RimAgent.Plan.CloseTip>
@@ -399,6 +403,7 @@
   <RimAgent.Plan.AddGoal>Add goal</RimAgent.Plan.AddGoal>
   <RimAgent.Plan.OpenTip>Open goals &amp; plan</RimAgent.Plan.OpenTip>
   <RimAgent.Status.Paused>Game paused</RimAgent.Status.Paused>
+  <RimAgent.Status.MainMenu>Main menu</RimAgent.Status.MainMenu>
   <RimAgent.Status.Running>Game running</RimAgent.Status.Running>
   <RimAgent.Page.Loading>Loading…</RimAgent.Page.Loading>
   <RimAgent.Page.Skills.Title>Skill library</RimAgent.Page.Skills.Title>

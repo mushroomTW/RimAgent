@@ -39,7 +39,7 @@ public partial class RimAgentGameComponent
     {
         get
         {
-            if (_scopedMemory == null) _scopedMemory = new ScopedMemoryStore(_saveMemory, GlobalMemory, SaveGlobalMemory);
+            if (_scopedMemory == null) _scopedMemory = new ScopedMemoryStore(_saveMemory, GlobalMemory, SaveGlobalMemory, saveScopeWritable: !_mainMenu);
             return _scopedMemory;
         }
     }

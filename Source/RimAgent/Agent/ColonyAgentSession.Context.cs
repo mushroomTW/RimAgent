@@ -90,7 +90,7 @@ public sealed partial class ColonyAgentSession
         ToolPermissions permissions = _permissions();
         AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions, LoadedPacks());
         List<AITool> tools = [.. selected.Advertised];
-        if (tools.Count > 0) tools.Add(_scriptRunner);
+        if (tools.Count > 0 && !_mainMenu) tools.Add(_scriptRunner);
         if (selected.Packs.Count > 0) tools.Add(_toolPackLoader);
         IReadOnlyList<AgentSubagent> subagents = permissions.Allows(ToolCategory.Agents)
             ? _subagents.Available(permissions)

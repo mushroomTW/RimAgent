@@ -1,6 +1,6 @@
 ---
 name: defense-building
-description: Building defenses before raids come: choke points, kill boxes, sandbags, turrets, traps and mortars, scaled to colony wealth. Read when planning defenses or before a long hold such as a ship reactor countdown.
+description: Building defenses before raids come: choke points, kill boxes, turrets, traps and mortars scaled to wealth; also before a long hold such as a ship reactor countdown.
 ---
 
 # Defense building

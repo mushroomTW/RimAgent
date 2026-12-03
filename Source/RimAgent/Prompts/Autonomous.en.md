@@ -49,7 +49,7 @@ Maintain a concise save-scoped `colony_plan.md` (via `file_memory_write` after l
 
 ## ColonistDied
 
-A colonist died (names below; list_recent_letters tells how). Decide whether to undo it: list_saves shows
+A colonist died (names below; list_recent_letters tells how). Decide whether to undo it: list_saves (save pack) shows
 this colony's saves and how many reloads each has left. Reload with load_save when the loss is serious and
 a save from before the death gives a fair chance to prevent it; the lesson must name the cause and the
 change of plan. Otherwise accept the loss and keep the colony going.

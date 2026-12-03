@@ -1,6 +1,6 @@
 ---
 name: endgame-mechhive
-description: Mechhive ending (Odyssey DLC): build and fly a gravship, follow the gravcore quests to the orbital mechhive, disable its stabilizers and finish the Cerebrex core. Read when a goal mentions the gravship, mechhive or Cerebrex.
+description: Mechhive ending (Odyssey DLC): fly a gravship to the orbital mechhive. Read when a goal mentions the gravship, mechhive or Cerebrex.
 ---
 
 # Mechhive ending

@@ -1,6 +1,6 @@
 ---
 name: endgame-ship
-description: Ending by building and launching the starship: research chain, parts, materials, hull layout, the 14-day reactor startup under raids, and launch. Read when the player wants to leave the planet or a goal mentions the ship.
+description: Starship ending: research, parts, hull layout, the 14-day reactor startup and launch. Read when the player wants to leave the planet or a goal mentions the ship.
 ---
 
 # Ship launch ending

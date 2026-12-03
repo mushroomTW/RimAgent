@@ -47,6 +47,7 @@ public sealed partial class ColonyAgentSession
     private readonly AIFunction _toolPackLoader;
     /// <summary>run_script：一步依序執行多個工具呼叫；只給主 Agent。</summary>
     private readonly AIFunction _scriptRunner;
+    private readonly bool _mainMenu;
     private readonly ImageAttachingChatClient _images;
     /// <summary>本段對話展開過的工具包；清除對話、讀檔或手動壓縮時重置。工具（主線程）與組請求（背景）都會碰，所以上鎖。</summary>
     private readonly HashSet<string> _loadedPacks = new(StringComparer.Ordinal);
@@ -137,7 +138,8 @@ public sealed partial class ColonyAgentSession
         _loopGuard = new FailureLoopGuard(NotifyStuck);
 
         _registry = new AgentToolRegistry(world, Transcript, Undo, ConfirmGate, options.Mcp, classifier, _memory, options.UseLocalSearch, options.SearxngUrl, options.SkillsProvider, _interjections, Activity,
-            layoutsEnabled: () => RimAgentMod.Settings?.layouts ?? true, loopGuard: _loopGuard, combatAutopilot: Autopilot);
+            layoutsEnabled: () => RimAgentMod.Settings?.layouts ?? true, loopGuard: _loopGuard, combatAutopilot: Autopilot, mainMenu: options.MainMenu);
+        _mainMenu = options.MainMenu;
         // 子代理用原始 client：它的用量不該蓋掉標題列顯示的主模型輸入 token。
         _subagents = new SubagentTools(new ThinkingActivityClient(innerClient, Activity, Transcript), _registry, Transcript, options.SubagentsProvider, _permissions,
             options.Routing?.SubagentModel, options.Routing?.SubagentReasoning, () => ConfirmGate.RemainingToolBudget, RecordModelResponse, MaxOutputFor);

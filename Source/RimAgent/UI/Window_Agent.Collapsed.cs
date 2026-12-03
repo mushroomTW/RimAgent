@@ -15,22 +15,54 @@ namespace RimAgent.UI;
 
 public partial class Window_Agent
 {
+    private const float MainMenuIconMargin = 16f;
+
+    /// <summary>主選單沒有底欄按鈕：沒開視窗時放一個收合頭像在右下角（右上角有 Ludeon 標誌），點開就能用。</summary>
+    internal static void EnsureMainMenuIcon()
+    {
+        if (_mainMenuIconDismissed || Find.WindowStack.WindowOfType<Window_Agent>() != null) return;
+        Find.WindowStack.Add(new Window_Agent { _startAsMainMenuIcon = true });
+    }
+
+    private bool _startAsMainMenuIcon;
+
+    /// <summary>玩家在主選單關掉視窗就不再補回頭像，直到下次進出遊戲。</summary>
+    private static bool _mainMenuIconDismissed;
+
+    private static void DismissMainMenuIcon()
+    {
+        if (_mainMenuIconDismissed) return;
+        _mainMenuIconDismissed = true;
+        RimAgentGameComponent.GameTornDown += RestoreMainMenuIcon;
+    }
+
+    private static void RestoreMainMenuIcon()
+    {
+        RimAgentGameComponent.GameTornDown -= RestoreMainMenuIcon;
+        _mainMenuIconDismissed = false;
+    }
+
     private void Collapse(ColonyAgentSession session)
     {
         RimAgentMod.Settings?.UpdateBounds(windowRect);
         Find.WindowStack.WindowOfType<ContextPanel>()?.Close(doCloseSound: false);
         Find.WindowStack.WindowOfType<ReasoningPanel>()?.Close(doCloseSound: false);
+        // 頭像放在視窗右上角；展開時反過來以頭像位置推回視窗，兩者一起移動。
+        CollapseAt(new Vector2(Mathf.Round(windowRect.xMax - AvatarSize - 8f), Mathf.Round(windowRect.y)), session.Transcript.Version);
+    }
+
+    private void CollapseAt(Vector2 avatar, int seenVersion)
+    {
         _collapsed = true;
         resizeable = false;
         _iconPressed = false;
-        _collapsedVersion = session.Transcript.Version;
+        _collapsedVersion = seenVersion;
         _bubbleState = -1;
         _bubbleText = null;
         _bubbleMeasuredText = null;
         _bubbleWidth = 0f;
         _bubbleOnLeft = true;
-        // 頭像放在視窗右上角；展開時反過來以頭像位置推回視窗，兩者一起移動。
-        windowRect = new Rect(Mathf.Round(windowRect.xMax - AvatarSize - 8f), Mathf.Round(windowRect.y), AvatarSize, AvatarSize);
+        windowRect = new Rect(avatar.x, avatar.y, AvatarSize, AvatarSize);
         _avatarPos = windowRect.position;
         _laidOutPos = windowRect.position;
         UpdateCollapsedIcon();
@@ -76,7 +108,7 @@ public partial class Window_Agent
     /// <summary>泡泡只在有話要說時出現：等待確認 > 執行中的動作 > 有新訊息。</summary>
     private void UpdateBubbleText()
     {
-        ColonyAgentSession? session = RimAgentGameComponent.Instance?.Session;
+        ColonyAgentSession? session = RimAgentGameComponent.Active?.ExistingSession;
         if (session == null)
         {
             _bubbleText = null;
@@ -131,7 +163,7 @@ public partial class Window_Agent
 
     private void DrawCollapsedIcon(Rect inRect)
     {
-        ColonyAgentSession? session = RimAgentGameComponent.Instance?.Session;
+        ColonyAgentSession? session = RimAgentGameComponent.Active?.ExistingSession;
         bool busy = session?.IsBusy == true;
         bool pending = session?.HasPendingConfirmation == true;
         bool unread = session != null && session.Transcript.Version != _collapsedVersion;

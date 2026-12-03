@@ -26,6 +26,8 @@ internal sealed partial class FakeGameWorld
 
     public Task<IReadOnlyList<SaveSlotInfo>> GetSaveFilesAsync() => Task.FromResult<IReadOnlyList<SaveSlotInfo>>([.. SaveFiles]);
 
+    public IReadOnlyList<SaveSlotInfo> GetAllSaveFiles() => [.. SaveFiles];
+
     public CommandResult SaveGame(string saveName)
     {
         Calls.Add($"SaveGame({saveName})");

@@ -112,6 +112,24 @@ public class ContextMeterTests
     }
 
     [Test]
+    public void AlwaysLoadedToolsStayWithinBudget()
+    {
+        ColonyAgentSession session = new(new ScriptedChatClient(), new FakeGameWorld(), () => ToolPermissions.All, 8) { PreferredModel = "Test:model" };
+        ColonyAgentSession.ContextPart tools = session.GetContextBreakdown().Single(p => p.Key == "Tools");
+        Assert.That(tools.Tokens, Is.LessThanOrEqualTo(5000), "常駐工具每次呼叫都要重送；低頻工具放進工具包、描述保持精簡");
+    }
+
+    [TestCase("set_work_priorities", ToolCategory.Work, "work")]
+    [TestCase("load_save", ToolCategory.Save, "save")]
+    [TestCase("accept_quest", ToolCategory.Observe, "progress")]
+    [TestCase("set_research", ToolCategory.Observe, "progress")]
+    [TestCase("check_ship_layout", ToolCategory.Observe, "progress")]
+    public void LowFrequencyToolsAreInPacks(string tool, ToolCategory category, string pack)
+    {
+        Assert.That(ToolPacks.PackOf(tool, category), Is.EqualTo(pack));
+    }
+
+    [Test]
     public void PanelBudgetMatchesTheTriggerBudget()
     {
         ColonyAgentSession session = new(new ScriptedChatClient(), new FakeGameWorld(), () => ToolPermissions.For(ToolCategory.Observe), 8,

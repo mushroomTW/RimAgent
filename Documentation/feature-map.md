@@ -12,6 +12,7 @@
 | 功能 | 怎麼操作到 | 證明 |
 | --- | --- | --- |
 | 開關視窗 | 底部主選單按鈕（`MainButtonWorker_ToggleAgent`）；收合後再按一次展開 | `AgentUiDriverTests`（截圖 `agent-window.png`） |
+| 主選單使用 | 主選單右下角的收合頭像，點開；對話獨立、不存檔，只帶不需要遊戲的工具（全部存檔的列出與讀取、全域記憶、網路搜尋、MCP、技能） | `MainMenuSessionTests`；遊戲內 `MainMenuProof`（截圖 `main-menu-icon`、`main-menu-window`） |
 | 視窗位置與大小記憶 | 拖曳標題列、右下角 | 截圖：關閉再開，位置不變 |
 | 模式／推理強度／模型選單 | 輸入框底列的文字下拉（模式在左，模型與思考強度在右） | `AutoModeTests`、`DecisionRoutingTests`；遊戲內 `ComposerProof` 截圖 |
 | 發送／停止 | 輸入框右側按鈕；處理中變成停止 | `ColonyAgentSessionTests` |

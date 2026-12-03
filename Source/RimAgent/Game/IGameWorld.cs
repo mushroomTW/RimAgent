@@ -149,6 +149,8 @@ public interface IGameWorld : IDefLookupWorld
     /// 讀不出代號的 autosave 照樣列出、代號為空。讀檔案在背景執行緒，不卡主線程。
     /// </summary>
     System.Threading.Tasks.Task<IReadOnlyList<SaveSlotInfo>> GetSaveFilesAsync();
+    /// <summary>存檔資料夾裡的全部存檔，只有名稱與最後寫入時間；主選單沒有殖民地可篩。</summary>
+    IReadOnlyList<SaveSlotInfo> GetAllSaveFiles();
     /// <summary>排入存檔（下一幀寫入，同原版存檔視窗）。</summary>
     CommandResult SaveGame(string saveName);
     CommandResult DeleteCheckpoint(string saveName);

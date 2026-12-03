@@ -27,6 +27,9 @@ internal static class ToolPacks
     public static readonly IReadOnlyList<Pack> All =
     [
         new Pack("combat", "draft colonists, move them, attack and force jobs"),
+        new Pack("work", "work priorities, schedules and allowed areas"),
+        new Pack("progress", "quests (list, accept, dismiss), research projects and the ship launch layout check"),
+        new Pack("save", "save checkpoints and reload an earlier save"),
         new Pack("medical", "injuries, diseases and health conditions (get_health), medical care levels and surgery"),
         new Pack("zone", "stockpiles and growing zones, storage filters"),
         new Pack("production", "production bills"),
@@ -41,6 +44,8 @@ internal static class ToolPacks
     private static readonly Dictionary<ToolCategory, string> ByCategory = new()
     {
         [ToolCategory.Combat] = "combat",
+        [ToolCategory.Work] = "work",
+        [ToolCategory.Save] = "save",
         [ToolCategory.Medical] = "medical",
         [ToolCategory.Zone] = "zone",
         [ToolCategory.Production] = "production",
@@ -61,10 +66,16 @@ internal static class ToolPacks
         "list_gizmos", "use_gizmo", "list_right_click_menu", "use_right_click_option"
     };
 
+    private static readonly HashSet<string> ProgressTools = new(StringComparer.Ordinal)
+    {
+        "list_quests", "accept_quest", "dismiss_quest", "get_research_status", "set_research", "check_ship_layout"
+    };
+
     public static string? PackOf(string toolName, ToolCategory category)
     {
         if (MemoryEditTools.Contains(toolName)) return "memory_edit";
         if (InteractTools.Contains(toolName)) return "interact";
+        if (ProgressTools.Contains(toolName)) return "progress";
         return ByCategory.TryGetValue(category, out string? pack) ? pack : null;
     }
 }

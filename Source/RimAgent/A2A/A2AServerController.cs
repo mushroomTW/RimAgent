@@ -219,8 +219,8 @@ public static class A2AServerController
         {
             reply = await RimLLMDispatcher.EnqueueOnMainThreadAsync(() =>
             {
-                RimAgentGameComponent? component = RimAgentGameComponent.Instance
-                    ?? throw new InvalidOperationException("No colony is loaded in RimWorld right now.");
+                RimAgentGameComponent? component = RimAgentGameComponent.Active
+                    ?? throw new InvalidOperationException("RimWorld is loading; try again shortly.");
                 return component.Session.SendAsync(instruction, displayText: "[A2A] " + instruction, cancellationToken: linked.Token);
             }, linked.Token).ConfigureAwait(false);
         }

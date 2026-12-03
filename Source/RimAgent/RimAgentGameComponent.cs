@@ -213,6 +213,55 @@ public partial class RimAgentGameComponent : GameComponent
 
     public static RimAgentGameComponent? Instance => Current.Game?.GetComponent<RimAgentGameComponent>();
 
+    /// <summary>主選單專用的宿主：不屬於任何存檔、程式開著期間保留對話，只給不需要遊戲的工具。</summary>
+    private static RimAgentGameComponent? _mainMenuHost;
+
+    private bool _mainMenu;
+
+    public bool IsMainMenu => _mainMenu;
+
+    /// <summary>不觸發建立：主選單常駐的收合頭像每幀都會問，不該因此連上模型或啟動 MCP。</summary>
+    public ColonyAgentSession? ExistingSession => _session;
+
+    /// <summary>
+    /// 代理視窗與 A2A 對話的對象：遊戲進行中是該局的元件，其餘（主選單、開局設定頁）是主選單宿主。
+    /// 開局設定頁已經有 Current.Game，但遊戲還沒開始，遊戲工具不能用。
+    /// </summary>
+    public static RimAgentGameComponent? Active
+    {
+        get
+        {
+            if (Current.ProgramState == ProgramState.Playing) return Instance;
+            if (Current.ProgramState != ProgramState.Entry) return null;
+            return _mainMenuHost ??= new RimAgentGameComponent(game: null) { _mainMenu = true };
+        }
+    }
+
+    /// <summary>
+    /// 進入遊戲時收起主選單會話，只留對話內容，回主選單時重建：
+    /// 全域記憶可能在遊戲裡改過，沿用舊快取會蓋掉新內容；MCP 關閉後不能重開，行程也不該兩份並存。
+    /// 主選單視窗不會收到 PostClose，靠 GameTornDown 取消指令並解除訂閱；A2A 指令另外取消。
+    /// </summary>
+    private static void SuspendMainMenuHost()
+    {
+        A2A.A2AServerController.CancelActiveInstruction();
+        GameTornDown?.Invoke();
+        _mainMenuHost?.SuspendForGame();
+    }
+
+    /// <summary>記憶頁與 MCP 頁不經會話也會建立快取，沒開過對話照樣要重置。</summary>
+    internal void SuspendForGame()
+    {
+        if (_session != null)
+        {
+            _loadedTranscript = TranscriptEntryData.FromTranscript(_session.Transcript);
+            _loadedAgentSession = _session.SerializeForSave();
+            _session = null;
+        }
+        ResetMcp();
+        ResetMemory();
+    }
+
     public string ColonyId => _colonyId ??= Guid.NewGuid().ToString("N").Substring(0, 8);
 
     /// <summary>延遲建立：框架的 client 要等 mod 全部載入完才拿得到。</summary>
@@ -407,6 +456,7 @@ public partial class RimAgentGameComponent : GameComponent
         _colonyId = null;
         _lastCheckpointTick = 0;
         _autoPausedForRaid = false;
+        LongEventHandler.ExecuteWhenFinished(SuspendMainMenuHost);
     }
 
     public override void LoadedGame()
@@ -432,6 +482,7 @@ public partial class RimAgentGameComponent : GameComponent
         _autoPausedForRaid = false;
         _pendingReload = SaveLedger.Shared.TakePending(ColonyId);
         SaveTools.DiscardAbandonedCheckpoints(RimWorldGameWorld.DeleteCheckpointFile, SaveLedger.Shared, ColonyId, Find.TickManager.TicksGame);
+        LongEventHandler.ExecuteWhenFinished(SuspendMainMenuHost);
     }
 
     /// <summary>玩家指令的那一輪由會話的遊戲綁定擋住（見 RimWorldGameWorld.GetNotReadyReason）。</summary>
@@ -569,10 +620,11 @@ public partial class RimAgentGameComponent : GameComponent
         RimAgentSettings settings = RimAgentMod.Settings ?? new RimAgentSettings();
         var session = new ColonyAgentSession(
             client,
-            new RimWorldGameWorld(Current.Game),
-            () => settings.ToPermissions(),
+            _mainMenu ? new RimWorldGameWorld(boundGame: null, mainMenu: true) : new RimWorldGameWorld(Current.Game),
+            _mainMenu ? () => MainMenuPermissions(settings.ToPermissions()) : () => settings.ToPermissions(),
             new ColonyAgentSessionOptions
             {
+                MainMenu = _mainMenu,
                 MaxSteps = int.MaxValue,
                 Mode = () => settings.mode,
                 Instructions = ComposeInstructions,
@@ -610,15 +662,31 @@ public partial class RimAgentGameComponent : GameComponent
         session.SubagentExpansions = _expansions;
         session.SyncAutoCompact(settings.autoCompact, settings.autoCompactThreshold);
         session.InstructionTokenBudget = () => settings.instructionTokenLimitK * 1000L;
-        session.ToolUsage = SharedToolUsage.Value;
+        // 主選單的指令只碰得到少數工具，算進統計會扭曲遊戲中預載工具包的比例。
+        if (!_mainMenu) session.ToolUsage = SharedToolUsage.Value;
         session.RunLoggingEnabled = () => settings.recordRuns;
         session.RunLogs = SharedRunLogs.Value;
         return session;
     }
 
+    /// <summary>子代理只做殖民地工作，主選單用不到。</summary>
+    private static ToolPermissions MainMenuPermissions(ToolPermissions permissions)
+    {
+        permissions.Set(ToolCategory.Agents, value: false);
+        return permissions;
+    }
+
     private string ComposeInstructions()
     {
         AgentPack? pack = _pack;
+        if (_mainMenu)
+        {
+            return AgentPromptComposer.ComposeWithSkillIndex(
+                AgentPromptComposer.MainMenuPreamble,
+                pack?.PlayerNotes,
+                conduct: null,
+                pack?.Skills.Index);
+        }
         bool fullAccess = RimAgentMod.Settings?.mode == AgentMode.Autonomous;
         string? preferred = fullAccess ? pack?.AutonomousPreamble : pack?.Preamble;
         string preamble = !string.IsNullOrWhiteSpace(preferred)

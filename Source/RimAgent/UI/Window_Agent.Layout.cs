@@ -27,6 +27,7 @@ public partial class Window_Agent
     private const float SidebarFooterHeight = 34f;
     private const int RecentToolCount = 5;
     private const int HeroSuggestionCount = 4;
+    private const int MainMenuHeroSuggestionCount = 3;
 
     private static readonly Texture2D NavHomeTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Home");
     private static readonly Texture2D NavSkillsTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Skills");
@@ -171,13 +172,15 @@ public partial class Window_Agent
         _moveCaretToEnd = false;
     }
 
-    private float DrawStatusPill(float right, float y)
+    private float DrawStatusPill(float right, float y, bool mainMenu)
     {
-        bool paused = Find.TickManager.Paused;
-        string colony = Faction.OfPlayer?.Name ?? string.Empty;
-        string label = _statusPill.Get((colony, paused), key =>
-            (key.Colony.Length > 0 ? key.Colony + " · " : string.Empty)
-            + (key.Paused ? "RimAgent.Status.Paused" : "RimAgent.Status.Running").Translate());
+        bool paused = mainMenu || Find.TickManager.Paused;
+        string colony = mainMenu ? string.Empty : Faction.OfPlayer?.Name ?? string.Empty;
+        string label = mainMenu
+            ? "RimAgent.Status.MainMenu".Translate().ToString()
+            : _statusPill.Get((colony, paused), key =>
+                (key.Colony.Length > 0 ? key.Colony + " · " : string.Empty)
+                + (key.Paused ? "RimAgent.Status.Paused" : "RimAgent.Status.Running").Translate());
         float width = MeasureTiny(label) + 34f;
         var pill = new Rect(right - width, y, width, 28f);
         DrawRoundedBox(pill, PillColor, Color.clear, 14f);
@@ -192,12 +195,14 @@ public partial class Window_Agent
         return pill.x;
     }
 
-    private void DrawEmptyHero(Rect rect)
+    private void DrawEmptyHero(Rect rect, bool mainMenu)
     {
         const float iconSize = 64f;
         const float chipHeight = 32f;
+        string keyPrefix = mainMenu ? "RimAgent.Hero.Menu" : "RimAgent.Hero.";
+        int suggestionCount = mainMenu ? MainMenuHeroSuggestionCount : HeroSuggestionCount;
         Text.Font = GameFont.Medium;
-        string title = "RimAgent.Hero.Title".Translate();
+        string title = (keyPrefix + "Title").Translate();
         float titleHeight = Text.CalcHeight(title, rect.width);
         Text.Font = GameFont.Small;
 
@@ -217,9 +222,9 @@ public partial class Window_Agent
 
         var chips = new List<(string Label, float Width)>();
         float total = 0f;
-        for (int i = 1; i <= HeroSuggestionCount; i++)
+        for (int i = 1; i <= suggestionCount; i++)
         {
-            string label = ("RimAgent.Hero.Suggest" + i.ToString(CultureInfo.InvariantCulture)).Translate();
+            string label = (keyPrefix + "Suggest" + i.ToString(CultureInfo.InvariantCulture)).Translate();
             float width = MeasureTiny(label) + 32f;
             if (total + width > rect.width) break;
             chips.Add((label, width));
@@ -310,8 +315,12 @@ public partial class Window_Agent
         var body = new Rect(inner.x, top, inner.width + 8f, footer.y - 10f - top);
         var view = new Rect(0f, 0f, body.width - 16f, Mathf.Max(_sidebarContentHeight, body.height));
         Widgets.BeginScrollView(body, ref _sidebarScroll, view);
-        float y = DrawSidebarGoals(view.width, 0f, component, session);
-        y += SidebarSectionGap;
+        float y = 0f;
+        if (!component.IsMainMenu)
+        {
+            y = DrawSidebarGoals(view.width, y, component, session);
+            y += SidebarSectionGap;
+        }
         y = DrawSidebarTodos(view.width, y, session);
         y += SidebarSectionGap;
         y = DrawSidebarRecentTools(view.width, y, session);

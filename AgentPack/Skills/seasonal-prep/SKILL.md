@@ -1,6 +1,6 @@
 ---
 name: seasonal-prep
-description: Coming winter or summer, cold snap, heat wave, dangerous temperatures, toxic fallout or volcanic winter: checks food, heat, fuel and clothing against the season and closes the gaps.
+description: Coming winter or summer, extreme temperatures, toxic fallout or volcanic winter: checks food, heat, fuel and clothing for the season.
 ---
 
 # Seasonal preparation
