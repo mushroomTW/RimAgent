@@ -50,64 +50,22 @@ The agent uses tools to inspect the current map and execute authorized actions. 
 
 ---
 
-## Highlights
-- **Agent-to-Agent (A2A):** Other AI agents on the same computer, such as a coding assistant, can send instructions to RimAgent over the A2A protocol (JSON-RPC or gRPC).
+## Window & Slash Commands
 
-- **84 Tools:** Comprehensive capabilities to inspect colony state, issue real-time orders, search the web, and manage dual-scope memories (global and save-specific).
-- **Four execution modes:** Select from strict step-by-step confirmation, routine actions with major action gating, automated AI safety classification (Auto mode), or unrestricted autonomous execution.
-- **Autonomous events and goals:** Proactively handle emergencies, manage routine base upkeep, perform scheduled patrols, or queue multi-step persistent tasks via `/goal`.
-- **Subagents and model roles:** Delegate self-contained missions to subagents with isolated tools and contexts (read-only subagents run in the background while the agent keeps working); assign dedicated models and reasoning levels to subagents, the Auto-mode classifier, and `/compact` summaries.
-- **Customizable and MCP-extensible:** Add custom skills or subagents, or connect local external tools via the official Model Context Protocol (MCP).
-- **Persistent progress:** Full conversation transcripts, model history, scheduler state, persistent goals, colony memories, and Undo history persist with your save; global memories are shared across all saves in the mod data directory.
+<p align="center"><img src="Documentation/images/window.png" alt="RimAgent window" width="560"></p>
 
----
+In a game, open it from the **Agent** button on the bottom bar. On the main menu, click the avatar in the bottom-right corner: there it can list and load saves, search the web and use global memory. The dropdowns under the input box switch the mode, model and reasoning effort.
 
-## Window Interface & Slash Commands
+Type `/` to open the command menu:
 
-Drag the window title bar to move it, or drag the lower-right corner to resize it. RimAgent automatically remembers its position and size.
-
-### Controls & Model Selection
-
-- **Mode and Model Dropdowns:** Switch execution **mode**, model **reasoning effort**, and active **model** directly from the Agent window. Hover over any mode to view its operational behavior and safety implications. The model list reflects entries in your RimLLM Framework fallback chain; the selected model is used for player commands and autonomous routines with no switch to other models on failure, while **Fallback** follows the chain sequentially.
-- **Model Roles Configuration:** In the advanced section of mod settings (**Model roles**, inspired by hermes-agent auxiliary models), assign specialized models and reasoning levels for subagents (shared slot), the Auto-mode classifier, and `/compact` summaries. Options include **Default (agent's current model)**, **Fallback**, or specific fallback-chain entries. All default to following the agent's current model.
-- **Execution State:** While a request is running, the **Send** button dynamically toggles to **Stop**. Direct player instructions have no configured tool-call limit.
-- **Token Counter & Telemetry:** The title bar displays the input token count reported from the latest model request (or "unavailable" if not reported by the provider). Hovering displays total history count and the auto-compaction threshold.
-- **Conversation Flow:** Player messages appear in right-aligned bubbles, each instruction initiating a distinct turn separated by a divider. Tool calls display clean one-line summaries; click any row to inspect full arguments and results. Previews awaiting confirmation expand by default. Text can be selected and copied freely; right-click any tool row to copy its summary. LaTeX math notation (`$...$`) is rendered as readable plain text.
-- **Smart Auto-Scroll:** The view follows incoming messages automatically when scrolled to the bottom. If you scroll up to inspect history, scrolling is decoupled, and a **Jump to latest / New messages** button appears.
-- **Input History:** With the text input focused, press ↑ / ↓ to cycle through previously submitted commands.
-- **Slash Command Autocompletion:** Type `/` at the prompt to invoke the command menu (navigate with ↑ / ↓, select with Tab or Enter):
-
-| Command | Description |
+| Command | What it does |
 | --- | --- |
-| `/goal <text>` | Queue a persistent goal that starts promptly and adheres to current mode safety policies |
-| `/goal` | List queued goals, operational status, turn counts, latest progress, and last completed goal |
-| `/goal show <n>` | Display the full text and progress details of goal `n` |
-| `/goal edit <n> <text>` | Edit goal `n`; updating the active goal recalculates progress while retaining manual pause state |
-| `/goal remove <n>` | Remove goal `n` from the queue |
-| `/goal clear` | Clear all queued goals and recent completion history |
-| `/goal pause` / `/goal resume` | Pause or resume persistent goal execution |
-| `/clear` | Clear the visible conversation transcript in the window |
-| `/compact` | Compact context: trigger an LLM summarization call to fold older model history into a concise briefing (visible log is preserved) |
-| `/stop` | Immediately terminate the currently running instruction and active tool calls |
+| `/goal <text>` | Queue a long-running goal; `/goal` alone shows the queue |
+| `/compact` | Summarize older history to free up context |
+| `/clear` | Clear the conversation |
+| `/stop` | Stop the current instruction |
 
-### Context Management & Run History
-
-> **Context Compaction:**
->
-> 1. **Auto-fold:** Prior to each model invocation, Agent Framework estimates total history tokens. When reaching a configured threshold (configurable from 30% to 95%, default 60% with reserved output headroom) of the current model's known context limit (the first fallback entry when **Fallback** is selected), older tool outputs are folded automatically without additional LLM calls. If no limit is known, auto-fold is skipped.
-> 2. **History Trimming:** Stored model message history exceeding 120 messages is pruned back to approximately 60 messages to preserve memory; visible transcript logs remain untouched.
-> 3. **Deep Semantic Compact:** Trigger `/compact` at any time to invoke a dedicated model summarization pass, condensing extended dialogue history into an actionable summary.
-
-> **Run History Logging:**
-> Enable **Record Agent runs** in mod settings to log all instructions, tool invocations, safety assessments, and outcomes to `RimWorld save data/RimAgent/runs/`: `index.jsonl` has one summary line per run, and each run has its own file with one event per line, written as it happens. Off by default; retains up to 50,000 runs. A shortcut button in settings opens the log directory directly.
-
-> **Prompt & Extensibility Architecture:**
->
-> - Built-in system prompts are compiled into the mod assembly and cannot be edited by players.
-> - `AgentPack/Skills/`: Holds optional skills (ships with fourteen built-in skills: eight heuristic gameplay skills for raid defense, defense building, food security, mood management, work assignment, medical triage, seasonal prep, and colony progression; plus six ending questlines: ship launch, journey offer, archonexus, royal ascent, void, and mechhive). Requests contain only a skill index; full skill texts are loaded on demand via `read_skill`.
-> - `AgentPack/SubAgents/`: Contains subagent definitions (includes a default read-only reconnaissance agent, `scout`).
-> - `AgentPack/AGENTS.md`: An empty file reserved for user gameplay rules and standing orders.
-> - Changes to the files above take effect immediately upon reloading a save or starting a new game—no compilation required. See [Skill setup](AgentPack/Skills/README.md), [Subagent setup](AgentPack/SubAgents/README.md), and [MCP setup](AgentPack/MCP/README.md).
+To add your own skills, subagents or MCP servers, see [Skills](AgentPack/Skills/README.md), [Subagents](AgentPack/SubAgents/README.md) and [MCP](AgentPack/MCP/README.md).
 
 ---
 
