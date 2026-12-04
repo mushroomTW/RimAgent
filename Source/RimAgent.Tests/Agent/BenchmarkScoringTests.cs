@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using RimAgent.InGameTests;
@@ -52,6 +53,27 @@ public class BenchmarkScoringTests
     {
         (double mean, double low, double high) = BenchmarkScoring.PairedBootstrap([.. Enumerable.Repeat(1, 8)]);
         Assert.That((mean, low, high), Is.EqualTo((1d, 1d, 1d)));
+    }
+
+    [Test]
+    public void RoundsSummary_PoolsRoundsAndListsTasksThatSometimesFail()
+    {
+        Dictionary<string, bool?>[] rounds =
+        [
+            new() { ["a"] = true, ["b"] = false, ["c"] = null },
+            new() { ["a"] = true, ["b"] = true, ["c"] = true }
+        ];
+
+        string summary = BenchmarkScoring.RoundsSummary(rounds);
+
+        Assert.That(summary, Does.StartWith("2 rounds, passed 4/5 (80.0%, 95% CI ").And.EndWith("not always passed: b 1/2"));
+    }
+
+    [Test]
+    public void RoundsSummary_AllPassedHasZeroWidthInterval()
+    {
+        Dictionary<string, bool?>[] rounds = [new() { ["a"] = true, ["b"] = true }];
+        Assert.That(BenchmarkScoring.RoundsSummary(rounds), Is.EqualTo("1 rounds, passed 2/2 (100.0%, 95% CI 100.0-100.0%), not always passed: none"));
     }
 
     [Test]

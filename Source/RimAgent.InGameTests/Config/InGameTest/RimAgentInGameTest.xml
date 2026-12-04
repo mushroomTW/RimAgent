@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  指定 DevTools 測試的啟動標記（InGameTestMarker.cs）。tests 以分號分隔，比對測試全名的子字串。
+  run_test_cycle 用 quicktest=false，seed_config 只需帶入本檔；不需要模型與金鑰。
+  結果是 Player.log 的 "[RimAgent.InGameTests] InGameTest DONE" 一行，失敗細節在 DevTools 的 Test.log。
+-->
+<RimAgentInGameTest tests="SurgeryWithUnknownPartListsTheParts" />

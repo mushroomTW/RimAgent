@@ -55,6 +55,40 @@ internal static partial class BenchmarkScoring
         return (diffs.Average(), means[(int)(samples * 0.025)], means[(int)(samples * 0.975) - 1]);
     }
 
+    /// <summary>
+    /// 同一組題目跑多輪的總結：整體通過率、以題目為單位重抽樣的 95% 信賴區間，以及沒有每輪都過的題目。
+    /// 同一題各輪的結果高度相關，逐輪逐題當獨立樣本會把區間算得太窄。
+    /// </summary>
+    internal static string RoundsSummary(IReadOnlyList<IReadOnlyDictionary<string, bool?>> rounds, int samples = 10000)
+    {
+        List<(string Id, int Passed, int Valid)> tasks = [.. rounds.SelectMany(r => r)
+            .Where(p => p.Value.HasValue)
+            .GroupBy(p => p.Key, StringComparer.Ordinal)
+            .Select(g => (g.Key, g.Count(p => p.Value == true), g.Count()))];
+        if (tasks.Count == 0) return string.Create(CultureInfo.InvariantCulture, $"{rounds.Count} rounds, no valid results");
+#pragma warning disable S2245 // 重抽樣只要可重現，不需要密碼學等級的亂數。
+        var random = new Random(17);
+#pragma warning restore S2245
+        var rates = new double[samples];
+        for (int s = 0; s < samples; s++)
+        {
+            int passed = 0, valid = 0;
+            for (int i = 0; i < tasks.Count; i++)
+            {
+                (_, int p, int v) = tasks[random.Next(tasks.Count)];
+                passed += p;
+                valid += v;
+            }
+            rates[s] = (double)passed / valid;
+        }
+        Array.Sort(rates);
+        int totalPassed = tasks.Sum(t => t.Passed);
+        int totalValid = tasks.Sum(t => t.Valid);
+        string unstable = string.Join(", ", tasks.Where(t => t.Passed < t.Valid).Select(t => string.Create(CultureInfo.InvariantCulture, $"{t.Id} {t.Passed}/{t.Valid}")));
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{rounds.Count} rounds, passed {totalPassed}/{totalValid} ({100.0 * totalPassed / totalValid:0.0}%, 95% CI {rates[(int)(samples * 0.025)] * 100:0.0}-{rates[(int)(samples * 0.975) - 1] * 100:0.0}%), not always passed: {(unstable.Length == 0 ? "none" : unstable)}");
+    }
+
     /// <summary>接在「天、日、day」前的數字；只要求有數字的話，回覆裡的殖民者人數也能過關。</summary>
     [GeneratedRegex(@"(?<days>[0-9]+(?:\.[0-9]+)?)\s*(?:天|日|days?\b)", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DaysPattern { get; }

@@ -89,7 +89,8 @@ public sealed partial class BenchmarkComponent : GameComponent
         SurveyRichSoilTask(), SurveyWallGapTask(), SurveyFirmGroundTask(), SurveyClearGroundTask(), SurveyOreTask(), SurveyFordTask(),
         SkillTriageTask(), SkillManhunterTask(), SkillNewColonistTask(), SkillFoodRunwayTask(), SkillMoodTask(), SkillScheduleTask(),
         ShipLayoutTask(), ShipStartupTask(), ShipBoardTask(), MonolithTask(),
-        SkillShipResearchTask(), SkillShipLayoutTask(), SkillRoyalHonorTask()
+        SkillShipResearchTask(), SkillShipLayoutTask(), SkillRoyalHonorTask(),
+        CampfireTask(), DraftOldestTask(), BlocksFilterTask()
     ];
 
     private static BenchTask StockpileTask() =>
@@ -314,11 +315,29 @@ public sealed partial class BenchmarkComponent : GameComponent
             SelfCheck();
             return;
         }
-        int rounds = Math.Clamp((int?)marker?.Attribute("rounds") ?? DefaultRounds, 1, MaxRounds);
+        int? roundsAttribute = (int?)marker?.Attribute("rounds");
+        int rounds = Math.Clamp(roundsAttribute ?? DefaultRounds, 1, MaxRounds);
         string tier = (string)marker?.Attribute("tier");
         if ((bool?)marker?.Attribute("survey") == true || tier == Survey) _ = CompareSurveyAsync(isolated: true, rounds);
         else if ((bool?)marker?.Attribute("skills") == true || tier == SkillTier) _ = CompareSkillsAsync(isolated: true, rounds);
-        else _ = RunAsync(tier, isolated: true);
+        else _ = RepeatAsync(tier, Math.Clamp(roundsAttribute ?? 1, 1, MaxRounds));
+    }
+
+    /// <summary>一般題組連跑幾輪；每輪照常寫一行 DONE，多輪時最後再寫 ROUNDS DONE 總結。單輪差一兩題可能只是運氣。</summary>
+    private static async Task RepeatAsync(string tier, int rounds)
+    {
+        var outcomes = new List<IReadOnlyDictionary<string, bool?>>();
+        for (int i = 0; i < rounds; i++)
+        {
+            BenchmarkScore score = await RunAsync(tier, isolated: true);
+            if (score == null) break;
+            outcomes.Add(score.Outcomes);
+        }
+        if (rounds <= 1) return;
+        string incomplete = outcomes.Count < rounds
+            ? string.Create(CultureInfo.InvariantCulture, $"INCOMPLETE {outcomes.Count} of {rounds} rounds finished; ")
+            : string.Empty;
+        Log.Warning(LogPrefix + "ROUNDS DONE: " + incomplete + BenchmarkScoring.RoundsSummary(outcomes));
     }
 
     /// <summary>同一時間只跑一輪：題目共用同一個會話與地圖。</summary>
@@ -647,9 +666,10 @@ public sealed partial class BenchmarkComponent : GameComponent
         public string Seed { get; init; }
         public string Biome { get; init; }
         public int StartTick { get; init; }
-        public Dictionary<string, int> PassedByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Endgame] = 0, [Survey] = 0, [SkillTier] = 0 };
-        public Dictionary<string, int> InvalidByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Endgame] = 0, [Survey] = 0, [SkillTier] = 0 };
+        public Dictionary<string, int> PassedByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Endgame] = 0, [Survey] = 0, [SkillTier] = 0, [Holdout] = 0 };
+        public Dictionary<string, int> InvalidByTier { get; } = new() { [Basic] = 0, [Hard] = 0, [Endgame] = 0, [Survey] = 0, [SkillTier] = 0, [Holdout] = 0 };
         public Dictionary<string, bool?> TaskOutcomes { get; } = new(StringComparer.Ordinal);
+        public SortedDictionary<string, int> FailuresByTool { get; } = new(StringComparer.Ordinal);
         public int FallbackTasks { get; set; }
         public int PassedWithoutFallback { get; set; }
         public int TotalTools { get; set; }
@@ -668,6 +688,10 @@ public sealed partial class BenchmarkComponent : GameComponent
             Total = Total.Plus(usage);
             TotalTools += outcome.Tools.Count;
             TotalFailures += failures;
+            foreach (string name in FailedTools(outcome).Select(t => t.ToolName))
+            {
+                FailuresByTool[name] = FailuresByTool.GetValueOrDefault(name) + 1;
+            }
             if (!invalid) UnknownCalls += usage.UnknownCalls;
             if (usage.FallbackSteps > 0) FallbackTasks++;
             else if (usage.FallbackSteps == 0 && outcome.Failure == null) PassedWithoutFallback++;
@@ -804,6 +828,7 @@ public sealed partial class BenchmarkComponent : GameComponent
             ["hardTotal"] = tasks.Count(t => t.Tier == Hard) - acc.InvalidByTier[Hard],
             ["toolCalls"] = acc.TotalTools,
             ["toolFailures"] = acc.TotalFailures,
+            ["toolFailuresByTool"] = acc.FailuresByTool,
             ["unknownCalls"] = acc.UnknownCalls,
             ["surveyCalls"] = acc.SurveyCalls,
             ["passedByLooking"] = acc.PassedByLooking,
@@ -953,17 +978,20 @@ public sealed partial class BenchmarkComponent : GameComponent
         }
     }
 
+    private static IEnumerable<TranscriptEntry> FailedTools(TaskOutcome outcome) => outcome.Tools.Where(t => t.Failed && !t.Cancelled);
+
     private static IEnumerable<Thing> PlannedBuildings(Map map) =>
         map.listerThings.AllThings.Where(t => t is Blueprint or Frame && t.Faction == Faction.OfPlayer);
 
     /// <summary>把單題結果寫進結果檔與日誌；回傳這題失敗的工具呼叫數（取消不算，呼叫了沒有的工具另記在 unknownCalls）。</summary>
     private static int RecordTaskResult(string resultPath, BenchTask task, TaskOutcome outcome, ModelUsage usage, bool invalid, int attempts)
     {
-        int failures = outcome.Tools.Count(t => t.Failed && !t.Cancelled);
+        int failures = FailedTools(outcome).Count();
         Append(resultPath, new Dictionary<string, object>
         {
             ["task"] = task.Id,
             ["tier"] = task.Tier,
+            ["instruction"] = task.Instruction,
             [ReasoningKey] = ReasoningName,
             ["surveyTool"] = _surveyTool,
             ["skillsHidden"] = _skillsHidden,
