@@ -59,7 +59,7 @@ public sealed partial class TradeTools
         }
 
         TraderInfo? deal = _world.GetTraders()
-            .FirstOrDefault(t => string.Equals(t.Id, (trader ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(t => string.Equals(t.Id, TargetResolver.StripIdDecoration((trader ?? string.Empty).Trim()), StringComparison.OrdinalIgnoreCase));
         if (deal == null)
         {
             return ToolText.Error($"unknown trader \"{trader}\". Use list_traders to get a valid id.");

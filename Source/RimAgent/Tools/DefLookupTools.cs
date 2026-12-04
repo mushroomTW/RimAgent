@@ -49,6 +49,7 @@ public sealed class DefLookupTools
         List<DefInfo> candidates = CollectLookupCandidates(wanted, kindOf);
         Result<DefInfo> def = DefResolver.Resolve(name, candidates, wanted.Length > 0 ? wanted : "def", string.Empty, out IReadOnlyList<DefInfo> ambiguous, abbreviations: true);
         if (def.Success) return DescribeDef(def.Value, kindOf[def.Value], detail);
+        if (wanted.Length > 0 && wanted != DefLookupKind.Mod && DefResolver.IsNoMatch(def)) return def.Error + OtherKindHint(name, wanted);
         if (ambiguous.Count is 0 or > MaxAmbiguousShown) return def.Error;
         return string.Create(CultureInfo.InvariantCulture, $"\"{name.Trim()}\" matches {ambiguous.Count}; use the exact defName elsewhere.\n\n")
             + string.Join("\n\n", ambiguous.Select(d => DescribeDef(d, kindOf[d], detail)));
@@ -73,6 +74,16 @@ public sealed class DefLookupTools
             if (building != null) sb.AppendLine("Building:").AppendLine(FormatBuildingInfo(building));
         }
         return sb.ToString().TrimEnd('\r', '\n');
+    }
+
+    private string OtherKindHint(string name, string wanted)
+    {
+        var kindOf = new Dictionary<DefInfo, string>();
+        List<DefInfo> others = [.. CollectLookupCandidates(string.Empty, kindOf).Where(d => kindOf[d] != wanted)];
+        Result<DefInfo> def = DefResolver.Resolve(name, others, "def", string.Empty, out IReadOnlyList<DefInfo> ambiguous, abbreviations: true);
+        List<DefInfo> found = def.Success ? [def.Value] : [.. ambiguous.Take(MaxAmbiguousShown)];
+        if (found.Count == 0) return string.Empty;
+        return " Found under another kind: " + string.Join(", ", found.Select(d => $"{d.DefName} ({d.Label}), {kindOf[d]}")) + ". Look it up with that kind or leave kind empty.";
     }
 
     private List<DefInfo> CollectLookupCandidates(string wanted, Dictionary<DefInfo, string> kindOf)

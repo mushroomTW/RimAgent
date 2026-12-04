@@ -144,6 +144,12 @@ public class ZoneToolsTests
         Assert.That(_world.ZoneDisallowed[1], Does.Contain("Steel"));
     }
 
+    [Test]
+    public void AllowOnlySaysOtherItemsStayAllowed()
+    {
+        Assert.That(_tools.SetZoneFilter("1", "corn", string.Empty), Does.Contain("disallow"));
+    }
+
     [TestCase("[1]")]
     [TestCase("#1")]
     [TestCase(" [ 1 ] ")]

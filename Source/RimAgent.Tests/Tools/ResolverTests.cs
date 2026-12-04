@@ -132,6 +132,43 @@ public class DefResolverTests
     }
 
     [Test]
+    public void NoMatchSuggestsClosestByCjkCharacters()
+    {
+        var buildables = new[]
+        {
+            new DefInfo("SimpleResearchBench", "基础研究台"), new DefInfo("HiTechResearchBench", "高级研究台"), new DefInfo("Wall", "墙")
+        };
+        var stored = new[] { new DefInfo("Steel", "钢铁"), new DefInfo("WoodLog", "木材"), new DefInfo("RawCorn", "玉米") };
+
+        Result<DefInfo> bench = DefResolver.Resolve("简易研究台", buildables, "thing");
+        Result<DefInfo> steel = DefResolver.Resolve("钢材", stored, "stored item");
+
+        Assert.That(bench.Error, Does.Contain("Closest: HiTechResearchBench").And.Contain("SimpleResearchBench").And.Not.Contain("Wall"));
+        Assert.That(steel.Error, Does.Contain("Closest:").And.Contain("Steel").And.Not.Contain("RawCorn"));
+        Assert.That(DefResolver.Resolve("「简易研究台」", buildables, "thing").Error, Does.Contain("SimpleResearchBench"));
+    }
+
+    [Test]
+    public void NoMatchInNonCjkScriptDoesNotSplitIntoFragments()
+    {
+        var defs = new[] { new DefInfo("Wall", "Стена"), new DefInfo("Stool", "Стул") };
+
+        Result<DefInfo> r = DefResolver.Resolve("Сталь", defs, "thing");
+
+        Assert.That(r.Error, Does.Not.Contain("Closest"));
+    }
+
+    [Test]
+    public void NumericToolParametersDoNotAskForSquareBrackets()
+    {
+        string[] misleading = [.. TargetResolverTests.ToolParameters()
+            .Where(x => x.p.ParameterType == typeof(int)
+                && x.descriptions.Any(d => d.Contains("square brackets", System.StringComparison.OrdinalIgnoreCase)))
+            .Select(x => x.m.Name + "." + x.p.Name)];
+        Assert.That(misleading, Is.Empty, "整數參數若說「方括號裡的數字」，模型會照抄成 \"[2]\"，JSON 轉型失敗");
+    }
+
+    [Test]
     public void NoMatchWithoutSharedWordsListsNothing()
     {
         Result<DefInfo> r = DefResolver.Resolve("teleporter", Defs, "buildable");
@@ -288,13 +325,16 @@ public partial class TargetResolverTests
     [Test]
     public void ParametersDescribedAsOptionalHaveDefaults()
     {
-        string[] missing = [.. typeof(DefResolver).Assembly.GetTypes()
-            .SelectMany(t => t.GetMethods())
-            .Where(m => m.IsDefined(typeof(AgentToolAttribute), inherit: false))
-            .SelectMany(m => m.GetParameters().Select(p => (m, p)))
-            .Where(x => !x.p.HasDefaultValue
-                && x.p.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), inherit: false).Cast<System.ComponentModel.DescriptionAttribute>().Any(d => OptionalParameterDescriptionRegex.IsMatch(d.Description)))
+        string[] missing = [.. ToolParameters()
+            .Where(x => !x.p.HasDefaultValue && x.descriptions.Any(OptionalParameterDescriptionRegex.IsMatch))
             .Select(x => x.m.Name + "." + x.p.Name)];
         Assert.That(missing, Is.Empty);
     }
+
+    internal static IEnumerable<(System.Reflection.MethodInfo m, System.Reflection.ParameterInfo p, IEnumerable<string> descriptions)> ToolParameters() =>
+        typeof(DefResolver).Assembly.GetTypes()
+            .SelectMany(t => t.GetMethods())
+            .Where(m => m.IsDefined(typeof(AgentToolAttribute), inherit: false))
+            .SelectMany(m => m.GetParameters().Select(p => (m, p,
+                p.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), inherit: false).Cast<System.ComponentModel.DescriptionAttribute>().Select(d => d.Description))));
 }

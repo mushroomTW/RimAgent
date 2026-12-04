@@ -150,4 +150,27 @@ internal sealed partial class MapWorldTests
         }
         TestHelpers.AssertNone(failures, "allowed area & self-tend");
     }
+
+    [Test]
+    public void SurgeryWithUnknownPartListsTheParts()
+    {
+        if (TestHelpers.SkipWithoutMap(nameof(SurgeryWithUnknownPartListsTheParts))) return;
+        RecipeDef recipe = DefDatabase<RecipeDef>.GetNamedSilentFail("RemoveBodyPart");
+        Pawn pawn = recipe == null ? null : Find.CurrentMap.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => recipe.Worker.GetPartsToApplyOn(p, recipe).Any());
+        if (pawn == null)
+        {
+            TestHelpers.Skip(nameof(SurgeryWithUnknownPartListsTheParts), "no colonist with a removable body part");
+            return;
+        }
+
+        int billsBefore = pawn.BillStack.Count;
+        string expected = recipe.Worker.GetPartsToApplyOn(pawn, recipe).First().LabelCap;
+        CommandResult result = _world.ScheduleSurgery(new SurgeryRequest { PawnId = pawn.thingIDNumber, RecipeDefName = recipe.defName, BodyPartLabel = "no such part" });
+
+        var failures = new List<string>();
+        if (result.Success) failures.Add("surgery on an unknown part was scheduled");
+        if (!result.Message.Contains(expected, StringComparison.Ordinal)) failures.Add($"error does not list the part {expected}: {result.Message}");
+        if (pawn.BillStack.Count != billsBefore) failures.Add("a bill was added");
+        TestHelpers.AssertNone(failures, "schedule_surgery unknown part");
+    }
 }

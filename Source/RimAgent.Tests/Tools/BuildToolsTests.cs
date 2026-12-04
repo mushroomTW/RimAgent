@@ -650,6 +650,17 @@ public class BuildToolsTests
     }
 
     [Test]
+    public void LookupWithWrongKindPointsToTheKindThatHasIt()
+    {
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Hediff, DefName = "PegLeg", Label = "木腿" });
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Thing, DefName = "SimpleProstheticLeg", Label = "假腿" });
+
+        string text = _lookup.LookupDef("peg leg", DefLookupKind.Thing);
+
+        Assert.That(text, Does.StartWith("Error:").And.Contain("PegLeg (木腿), hediff"));
+    }
+
+    [Test]
     public void LookupShowsDescriptionStatsFactsAndListsHiddenStatGroups()
     {
         var stats = new List<DefStatEntry>

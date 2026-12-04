@@ -120,7 +120,7 @@ public sealed class ProductionTools
     [Description("Deletes one bill from a work table by its number from list_bills. Numbers shift down after every delete: when deleting several, go from the highest number to the lowest or pass expectedLabel. Gathered materials stay where they are.")]
     public string DeleteBill(
         [Description("Work table id in square brackets from list_bills.")] string table,
-        [Description("Bill number in square brackets from list_bills.")] int bill,
+        [Description("Bill number from list_bills as a plain integer, e.g. 2 for [2].")] int bill,
         [Description("Optional safety check: the bill's label from list_bills; nothing is deleted if that number now points to a different bill.")] string expectedLabel = "")
     {
         Result<WorkTableInfo> target = ResolveTable(table, _world.GetWorkTables());

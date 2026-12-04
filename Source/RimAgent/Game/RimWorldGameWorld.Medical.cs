@@ -193,12 +193,13 @@ internal sealed partial class RimWorldGameWorld
         // 截肢、摘除器官這類手術不能替玩家挑部位：沒指定就列出候選要模型問清楚。
         if (want.Length == 0)
         {
-            return CommandResult.Fail($"{recipe.label} needs a body part. Ask the player which one: " +
-                                      string.Join(", ", options.Select(p => p.LabelCap).Distinct(StringComparer.Ordinal).ToArray()));
+            return CommandResult.Fail($"{recipe.label} needs a body part. Ask the player which one: " + Candidates());
         }
         part = options.FirstOrDefault(p => MatchesBodyPart(p, want));
-        if (part == null) return CommandResult.Fail($"{pawn.LabelShort} has no body part matching \"{want}\" for {recipe.label}");
+        if (part == null) return CommandResult.Fail($"{pawn.LabelShort} has no body part matching \"{want}\" for {recipe.label}. Body parts it applies to: {Candidates()}");
         return null;
+
+        string Candidates() => string.Join(", ", options.Select(p => p.LabelCap).Distinct(StringComparer.Ordinal).ToArray());
     }
 
     private static bool MatchesBodyPart(BodyPartRecord part, string want)

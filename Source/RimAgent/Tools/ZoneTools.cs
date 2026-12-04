@@ -164,6 +164,7 @@ public sealed class ZoneTools
             [.. allows.Value.Select(d => d.DefName)],
             [.. disallows.Value.Select(d => d.DefName)]);
         if (!result.Success) return ToolText.Error(result.Message);
+        if (disallows.Value.Count == 0) return result.Message + " Other items keep their setting (a new stockpile allows almost everything); name them in disallow to keep them out.";
         return result.Message;
     }
 

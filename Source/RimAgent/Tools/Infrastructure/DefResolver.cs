@@ -109,8 +109,7 @@ public static partial class DefResolver
     private static string Closest(string needle, List<KeyValuePair<DefInfo, string>> compacted)
     {
         List<string> words = [.. Words.Matches(needle).Cast<Match>()
-            .Select(m => m.Value.ToLowerInvariant())
-            .Where(w => w.Length >= MinWordLength)
+            .SelectMany(m => ClosestTokens(m.Value.ToLowerInvariant()))
             .Distinct(StringComparer.Ordinal)];
         if (words.Count == 0) return string.Empty;
 
@@ -124,6 +123,17 @@ public static partial class DefResolver
         if (closest.Count == 0) return string.Empty;
         return " Closest: " + string.Join(", ", closest.Select(d => $"{d.DefName} ({d.Label})")) + ". Use one of these defNames.";
     }
+
+    // 中日韓文字不以空白分詞，整段當一個字詞時「简易研究台」對不到「基础研究台」、「钢材」對不到「钢铁」；改比雙字片段，兩字以下比單字。
+    // 其他文字（俄文、德文變音字母）有空白分詞，切片段會讓常見字母組合命中一堆無關的 def，維持整字比對。
+    private static IEnumerable<string> ClosestTokens(string word)
+    {
+        if (!word.Any(IsCjk)) return word.Length >= MinWordLength ? [word] : [];
+        if (word.Length <= 2) return word.Select(ch => ch.ToString());
+        return Enumerable.Range(0, word.Length - 1).Select(i => word.Substring(i, 2));
+    }
+
+    private static bool IsCjk(char c) => c is (>= '぀' and <= '鿿') or (>= '가' and <= '힯') or (>= '豈' and <= '﫿');
 
     private static string Compact(string text)
     {

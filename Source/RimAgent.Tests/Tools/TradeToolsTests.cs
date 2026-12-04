@@ -284,6 +284,17 @@ public class TradeToolsTests
     }
 
     [Test]
+    public void TraderIdCopiedWithSquareBracketsFromListTradersWorks()
+    {
+        SeedColonyStock();
+        _world.Traders.Add(MakeVisitorCaravan());
+
+        string text = _tools.ExecuteTrade("[Thing_2]", "herbal medicine x10", string.Empty, string.Empty);
+
+        Assert.That(text, Does.Contain("bought herbal medicine (HerbalMedicine) x10"));
+    }
+
+    [Test]
     public void BuyAndSellSettleInOneDeal()
     {
         SeedColonyStock();

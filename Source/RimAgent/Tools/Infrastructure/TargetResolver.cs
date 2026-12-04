@@ -101,7 +101,7 @@ public static class TargetResolver
         return Result<T>.Fail($"Error: no {kindLabel} matches \"{needle}\". {FormatListAll(candidates, describe, kindLabel)}");
     }
 
-    private static string StripIdDecoration(string needle)
+    internal static string StripIdDecoration(string needle)
     {
         if (needle.Length > 2 && needle[0] == '[' && needle[needle.Length - 1] == ']')
         {
