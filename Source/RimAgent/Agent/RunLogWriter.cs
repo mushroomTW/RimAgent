@@ -49,7 +49,9 @@ public sealed class RunLog
     private string? _reasoning;
     private int _steps;
     private long _inputTokens;
+    private long _cachedInputTokens;
     private long _outputTokens;
+    private long _reasoningTokens;
 
     internal RunLog(RunLogWriter owner, string file, DateTime startedUtc, FileStream stream, RunLogHeader header)
     {
@@ -93,7 +95,7 @@ public sealed class RunLog
         }
     }
 
-    public void AddModelResponse(string? agent, ChatResponse? response)
+    public void AddModelResponse(string? agent, ChatResponse? response, long? durationMs = null)
     {
         if (response == null) return;
         lock (_gate)
@@ -104,7 +106,9 @@ public sealed class RunLog
             _lastModelText = response.Text?.Trim();
             if (!string.IsNullOrEmpty(response.ModelId)) _models.Add(response.ModelId);
             _inputTokens += response.Usage?.InputTokenCount ?? 0;
+            _cachedInputTokens += response.Usage?.CachedInputTokenCount ?? 0;
             _outputTokens += response.Usage?.OutputTokenCount ?? 0;
+            _reasoningTokens += response.Usage?.ReasoningTokenCount ?? 0;
             string[] calls = [.. (response.Messages ?? []).Where(m => m?.Contents != null)
                 .SelectMany(m => m.Contents).OfType<FunctionCallContent>().Select(c => c.Name)];
             Write(_stream, new
@@ -115,7 +119,10 @@ public sealed class RunLog
                 agent = NullIfEmpty(agent),
                 model = NullIfEmpty(response.ModelId),
                 @in = response.Usage?.InputTokenCount,
+                cached = response.Usage?.CachedInputTokenCount,
                 @out = response.Usage?.OutputTokenCount,
+                reason = response.Usage?.ReasoningTokenCount,
+                ms = durationMs,
                 calls = calls.Length > 0 ? calls : null,
                 text = NullIfEmpty(Limit(response.Text))
             });
@@ -214,7 +221,9 @@ public sealed class RunLog
                 reasoning = _reasoning,
                 steps = _steps,
                 @in = _inputTokens,
+                cached = _cachedInputTokens > 0 ? _cachedInputTokens : (long?)null,
                 @out = _outputTokens,
+                reason = _reasoningTokens > 0 ? _reasoningTokens : (long?)null,
                 calls = _calls.Count,
                 fail = _calls.Keys.Count(e => e.Failed && !e.Cancelled),
                 cancel = _calls.Keys.Count(e => e.Cancelled)

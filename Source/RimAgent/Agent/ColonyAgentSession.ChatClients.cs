@@ -22,7 +22,7 @@ public sealed partial class ColonyAgentSession
         private string? _lastModel;
         public string? LastModel => Volatile.Read(ref _lastModel);
         public void ResetModel() => Volatile.Write(ref _lastModel, null);
-        public Action<ChatResponse>? ResponseObserved { get; set; }
+        public Action<ChatResponse, long>? ResponseObserved { get; set; }
 
         public TokenTrackingChatClient(IChatClient innerClient) : base(innerClient) { }
 
@@ -50,14 +50,16 @@ public sealed partial class ColonyAgentSession
             CancellationToken cancellationToken = default)
         {
             IList<ChatMessage> sent = messages as IList<ChatMessage> ?? [.. messages];
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             ChatResponse response = await base.GetResponseAsync(sent, options, cancellationToken).ConfigureAwait(false);
+            long elapsedMs = stopwatch.ElapsedMilliseconds;
             Volatile.Write(ref _lastModel, response.ModelId);
             long? tokens = response.Usage?.InputTokenCount;
             Interlocked.Exchange(ref _lastInputTokens, tokens.HasValue && tokens.Value >= 0 ? tokens.Value : -1);
             // 備援可能換成別的模型回答，以回應的 ModelId 為準；要求的 ModelId 只在回應沒帶時補位。
             Meter.Observe(sent, tokens, response.ModelId ?? options?.ModelId);
             Meter.ObserveOutput(response.Messages, response.Usage?.OutputTokenCount, response.Usage?.ReasoningTokenCount);
-            try { ResponseObserved?.Invoke(response); }
+            try { ResponseObserved?.Invoke(response, elapsedMs); }
             catch { /* 選用紀錄失敗不影響模型回覆。 */ }
             return response;
         }
@@ -127,6 +129,7 @@ public sealed partial class ColonyAgentSession
             CancellationToken cancellationToken = default)
         {
             List<ChatMessage> sent = [.. messages];
+            AppendTrailingTools(options);
             Volatile.Write(ref _current, options);
             Volatile.Write(ref _lastRequest, sent);
             Volatile.Write(ref _lastResponse, null);
@@ -138,6 +141,24 @@ public sealed partial class ColonyAgentSession
         }
 
         private readonly Lock _toolsLock = new();
+        private IReadOnlyList<AITool> _trailingTools = [];
+
+        public void SetTrailingTools(IReadOnlyList<AITool> tools)
+        {
+            lock (_toolsLock) _trailingTools = tools;
+        }
+
+        private void AppendTrailingTools(ChatOptions? options)
+        {
+            if (options?.Tools is not { Count: > 0 }) return;
+            lock (_toolsLock)
+            {
+                if (_trailingTools.Count == 0) return;
+                var list = new List<AITool>(options.Tools);
+                list.AddRange(_trailingTools.Except(list));
+                options.Tools = list;
+            }
+        }
 
         public void AddTools(IEnumerable<AITool> tools)
         {

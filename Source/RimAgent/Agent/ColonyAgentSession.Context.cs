@@ -88,7 +88,7 @@ public sealed partial class ColonyAgentSession
     public IReadOnlyList<ContextPart> GetContextBreakdown()
     {
         ToolPermissions permissions = _permissions();
-        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions, LoadedPacks());
+        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
         List<AITool> tools = [.. selected.Advertised];
         if (tools.Count > 0 && !_mainMenu) tools.Add(_scriptRunner);
         if (selected.Packs.Count > 0) tools.Add(_toolPackLoader);
@@ -96,6 +96,7 @@ public sealed partial class ColonyAgentSession
             ? _subagents.Available(permissions)
             : [];
         if (subagents.Count > 0) tools.Add(_subagents.Function);
+        AppendLoadedPackTools(tools, selected, LoadedPacks());
 
         string? core = null;
         if (_instructions != null) core = _instructions();

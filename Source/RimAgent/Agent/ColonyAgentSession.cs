@@ -50,7 +50,7 @@ public sealed partial class ColonyAgentSession
     private readonly bool _mainMenu;
     private readonly ImageAttachingChatClient _images;
     /// <summary>本段對話展開過的工具包；清除對話、讀檔或手動壓縮時重置。工具（主線程）與組請求（背景）都會碰，所以上鎖。</summary>
-    private readonly HashSet<string> _loadedPacks = new(StringComparer.Ordinal);
+    private readonly List<string> _loadedPacks = [];
 #pragma warning disable MAAI001 // 同建構式：AF 1.21 壓縮 API 評估中，鎖定版本並以回歸測試保護。
     private readonly CompactionProvider _compaction;
 #pragma warning restore MAAI001
@@ -66,6 +66,7 @@ public sealed partial class ColonyAgentSession
     /// <summary>摘要用的原始 client：不經工具迴圈包裝，壓縮呼叫不會觸發工具執行。</summary>
     private readonly IChatClient _summarizer;
     private readonly IGameWorld _world;
+    private readonly IRiskChecker _classifier;
     private readonly AgentMemoryStore _memory;
     private readonly PlayerInterjections _interjections = new();
     private readonly FailureLoopGuard _loopGuard;
@@ -128,6 +129,7 @@ public sealed partial class ColonyAgentSession
         _instructions = options.Instructions;
         IRiskChecker classifier = CreateRiskChecker(
             options.ClassifierClient ?? innerClient, options.ClassifierModel, options.ClassifierPrompt, options.Routing, options.DecisionRiskCriteria, options.DecisionService, () => History);
+        _classifier = classifier;
 
         _router = options.Router ?? new DecisionReasoningRouter(
             options.DecisionService,
@@ -147,7 +149,7 @@ public sealed partial class ColonyAgentSession
         _contextWindowLookup = options.ContextWindowLookup ?? RimLLMProvider.GetContextWindow;
         _visionLookup = options.VisionLookup ?? RimLLMProvider.SupportsVision;
         _outputLimitLookup = options.OutputLimitLookup ?? RimLLMProvider.GetMaxOutputTokens;
-        _tokenUsage.ResponseObserved = response => RecordModelResponse(string.Empty, response);
+        _tokenUsage.ResponseObserved = (response, elapsedMs) => RecordModelResponse(string.Empty, response, elapsedMs);
         // 附圖在 FICC 之內：每次模型呼叫前都看得到這一輪最新的工具結果。讀圖要排到主線程。
         _images = new ImageAttachingChatClient(
             new ThinkingActivityClient(_tokenUsage, Activity, Transcript),
@@ -319,7 +321,7 @@ public sealed partial class ColonyAgentSession
     /// <summary>腳本工具：每步呼叫登錄表裡的原工具（含未公告的工具包），照常受權限、模式、閘門與紀錄管控。</summary>
     private AIFunction CreateScriptRunner()
     {
-        var tools = new ScriptTools(() => _registry.Select(_permissions()), _registry.Outputs, _interjections);
+        var tools = new ScriptTools(() => _registry.Select(_permissions()), _registry.Outputs, _interjections, ConfirmGate, _classifier, Transcript, Activity);
         return AIFunctionFactory.Create(tools.RunScript, ScriptTools.ToolName);
     }
 

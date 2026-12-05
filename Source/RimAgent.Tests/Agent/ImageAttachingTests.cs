@@ -76,6 +76,19 @@ public class ImageAttachingTests
     }
 
     [Test]
+    public async Task ScreenshotFromEarlierStepInSameInstructionIsNotResent()
+    {
+        var client = Create(enabled: true, _ => Task.FromResult(Image));
+        List<ChatMessage> messages = TurnWithScreenshot();
+        messages.Add(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("c3", "list_zones")]));
+        messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent("c3", "There are no zones on the map.")]));
+
+        IEnumerable<ChatMessage> sent = await client.AttachAsync(messages, CancellationToken.None);
+
+        Assert.That(sent, Is.SameAs(messages), "模型看過截圖並進入下一步純文字工具後，不再重複夾帶同一張圖");
+    }
+
+    [Test]
     public async Task FailedScreenshotResultIsIgnored()
     {
         var client = Create(enabled: true, _ => Task.FromResult(Image));

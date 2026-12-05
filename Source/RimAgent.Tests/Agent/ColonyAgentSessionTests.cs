@@ -388,8 +388,34 @@ public class ColonyAgentSessionTests
 
         IList<ChatMessage> secondCall = _client.ReceivedMessages[1];
         Assert.That(secondCall.Count(m => m.Role == ChatRole.User), Is.EqualTo(1));
-        Assert.That(secondCall.Single(m => m.Role == ChatRole.User).Text, Is.EqualTo("next question"));
+        Assert.That(secondCall.Single(m => m.Role == ChatRole.User).Text, Does.EndWith("next question"));
         Assert.That(secondCall.SelectMany(m => m.Contents).OfType<TextContent>().Any(c => c.Text.Contains("failed question", StringComparison.Ordinal)), Is.False);
+    }
+
+    [Test]
+    public async Task ColdStartSnapshotIsAttachedOncePerSessionAndResetOnClear()
+    {
+        _client.Reply("ok1").Reply("ok2").Reply("ok3");
+        ColonyAgentSession session = NewSession();
+
+        await session.SendAsync("first");
+        await session.SendAsync("second");
+        session.Clear();
+        await session.SendAsync("third");
+
+        string firstUser = _client.ReceivedMessages[0].Last(m => m.Role == ChatRole.User).Text;
+        string secondUser = _client.ReceivedMessages[1].Last(m => m.Role == ChatRole.User).Text;
+        string thirdUser = _client.ReceivedMessages[2].Last(m => m.Role == ChatRole.User).Text;
+
+        Assert.That(firstUser, Does.Contain("[Colony snapshot").And.Contain("Colony:").And.EndWith("first"));
+        Assert.That(secondUser, Is.EqualTo("second"), "同一遊戲時間點不重複附快照");
+        Assert.That(thirdUser, Does.Contain("[Colony snapshot").And.EndWith("third"), "清除對話後重新冷啟動會再附一次");
+
+        _client.Reply("ok4");
+        _world.Overview.Hour++;
+        await session.SendAsync("fourth");
+        Assert.That(_client.ReceivedMessages[3].Last(m => m.Role == ChatRole.User).Text,
+            Does.Contain("[Colony snapshot").And.EndWith("fourth"), "遊戲時間推進到下個小時後重附最新快照");
     }
 
     [Test]

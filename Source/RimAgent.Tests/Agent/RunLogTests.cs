@@ -124,6 +124,34 @@ public class RunLogTests
     }
 
     [Test]
+    public void CachedTokensReasoningTokensAndLatencyAreRecorded()
+    {
+        var writer = new RunLogWriter(_folder);
+        RunLog log = writer.Start(new RunLogHeader { Source = "player", Instruction = "hi" });
+        var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"))
+        {
+            ModelId = "m1",
+            Usage = new UsageDetails
+            {
+                InputTokenCount = 1000,
+                CachedInputTokenCount = 800,
+                OutputTokenCount = 200,
+                ReasoningTokenCount = 120
+            }
+        };
+        log.AddModelResponse(string.Empty, response, durationMs: 345);
+        log.End("finished");
+
+        JsonElement end = Index(writer).Single();
+        Assert.That(end.GetProperty("cached").GetInt64(), Is.EqualTo(800));
+        Assert.That(end.GetProperty("reason").GetInt64(), Is.EqualTo(120));
+        JsonElement model = Events(writer, end).Single(e => Str(e, "t") == "model");
+        Assert.That(model.GetProperty("cached").GetInt64(), Is.EqualTo(800));
+        Assert.That(model.GetProperty("reason").GetInt64(), Is.EqualTo(120));
+        Assert.That(model.GetProperty("ms").GetInt64(), Is.EqualTo(345));
+    }
+
+    [Test]
     public void NotesDoNotEvictRuns()
     {
         var writer = new RunLogWriter(_folder) { MaxRuns = 3 };

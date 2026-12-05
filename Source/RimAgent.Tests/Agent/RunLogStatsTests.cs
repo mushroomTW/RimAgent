@@ -49,4 +49,26 @@ public class RunLogStatsTests
         Assert.That(report, Does.StartWith("1 runs,"));
         Assert.That(RunLogStats.Format([RunB], ReadRun, "nope"), Is.EqualTo("No matching runs."));
     }
+
+    [Test]
+    public void ReportIncludesCacheHitStepEfficiencyAndLlmLatency()
+    {
+        const string run =
+            """{"t":"end","ts":"2026-12-05T10:00:00Z","file":"c","ver":"2026.12.5.1","outcome":"finished","models":["m1"],"steps":3,"in":3000,"cached":1500,"calls":5,"fail":0,"cancel":0}""";
+        static string[] ReadC(string _) =>
+        [
+            """{"t":"model","n":1,"in":1000,"cached":900,"ms":400,"calls":["run_script"]}""",
+            """{"t":"tool","n":1,"call":1,"tool":"add_zone","ok":true}""",
+            """{"t":"tool","n":1,"call":2,"tool":"add_zone","ok":true}""",
+            """{"t":"tool","n":1,"call":3,"tool":"add_zone","ok":true}""",
+            """{"t":"model","n":2,"in":1000,"cached":100,"ms":600}""",
+            """{"t":"model","n":3,"in":1000,"cached":500,"ms":500}"""
+        ];
+
+        string report = RunLogStats.Format([run], ReadC);
+
+        Assert.That(report, Does.Contain("llm steps 3 (6.0 steps / 10 calls)"));
+        Assert.That(report, Does.Contain("cache hit 50.0% (1500/3000 in tok)"));
+        Assert.That(report, Does.Contain("llm latency avg 500 ms (n=3), cache breaks 1, run_script calls 1 (avg 3.0x)"));
+    }
 }

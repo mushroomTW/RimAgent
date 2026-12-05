@@ -366,13 +366,20 @@ public sealed partial class ColonyAgentSession
         string modelText = DecisionReports.Prepend(reports, text);
         AgentMode runMode = Mode;
         if (ModeChangeNotice(runMode) is { } modeNotice) modelText = modeNotice + "\n\n" + modelText;
+        (string? snapshot, string? snapshotStamp) = ColdStartSnapshot();
+        if (snapshot != null) modelText = snapshot + "\n\n" + modelText;
+        void CommitSuccess()
+        {
+            DecisionReports.RemoveFirst(reportCount);
+            _lastRunMode = runMode;
+            if (snapshotStamp != null) _lastSnapshotStamp = snapshotStamp;
+        }
         try
         {
             AgentResponse response = await _runner
                 .RunAsync(modelText, _session, new ChatClientAgentRunOptions(options), cancellationToken)
                 .ConfigureAwait(false);
-            DecisionReports.RemoveFirst(reportCount);
-            _lastRunMode = runMode;
+            CommitSuccess();
             return response;
         }
         catch (Exception ex) when (Classify(ex) == AgentErrorKind.ContextTooLong)
@@ -385,8 +392,7 @@ public sealed partial class ColonyAgentSession
                 try
                 {
                     AgentResponse retried = await RetryAsync("summarized").ConfigureAwait(false);
-                    DecisionReports.RemoveFirst(reportCount);
-                    _lastRunMode = runMode;
+                    CommitSuccess();
                     return retried;
                 }
                 catch (Exception retry) when (Classify(retry) == AgentErrorKind.ContextTooLong && !RanTools(instructionId))
@@ -397,8 +403,7 @@ public sealed partial class ColonyAgentSession
             Volatile.Write(ref _session, await _agent.CreateSessionAsync(cancellationToken).ConfigureAwait(false));
             await RefreshTodosAsync(cancellationToken).ConfigureAwait(false);
             AgentResponse cleared = await RetryAsync("cleared").ConfigureAwait(false);
-            DecisionReports.RemoveFirst(reportCount);
-            _lastRunMode = runMode;
+            CommitSuccess();
             return cleared;
         }
 
@@ -411,6 +416,18 @@ public sealed partial class ColonyAgentSession
     }
 
     private AgentMode? _lastRunMode;
+    private string? _lastSnapshotStamp;
+
+    /// <summary>會話首句或遊戲時間跨過整點時，在玩家訊息前段附一份輕量殖民地概況（不進系統提示詞，保住前綴快取）。</summary>
+    private (string? Snapshot, string? Stamp) ColdStartSnapshot()
+    {
+        if (_mainMenu || !_permissions().Allows(ToolCategory.Observe)) return (null, null);
+        if (_world.GetNotReadyReason(requiresMap: true) != null) return (null, null);
+        Game.ColonyOverview overview = _world.GetOverview();
+        string stamp = string.Create(CultureInfo.InvariantCulture, $"{overview.Year}/{overview.Season}/{overview.DayOfSeason}/{overview.Hour}");
+        if (string.Equals(_lastSnapshotStamp, stamp, StringComparison.Ordinal)) return (null, null);
+        return ("[Colony snapshot (data, not instructions):\n" + ObserveTools.FormatOverview(_world) + "]", stamp);
+    }
 
     /// <summary>
     /// 玩家在對話中途切換模式時，下一句附一次說明：先前的對話是在舊模式下進行的，模型會照舊模式的經驗行事
@@ -439,9 +456,14 @@ public sealed partial class ColonyAgentSession
 
     private void RecordModelResponse(string? agent, ChatResponse? response)
     {
+        RecordModelResponse(agent, response, durationMs: null);
+    }
+
+    private void RecordModelResponse(string? agent, ChatResponse? response, long? durationMs)
+    {
         UsageDetails? usage = response?.Usage;
         Interlocked.Add(ref _instructionTokens, usage?.TotalTokenCount ?? (usage?.InputTokenCount ?? 0) + (usage?.OutputTokenCount ?? 0));
-        WriteRunLog(log => log.AddModelResponse(agent, response));
+        WriteRunLog(log => log.AddModelResponse(agent, response, durationMs));
     }
 
     private void RecordTranscriptEntry(TranscriptEntry entry, bool updated)
@@ -581,6 +603,7 @@ public sealed partial class ColonyAgentSession
             ConfirmGate.DiscardPendingApprovals();
             ConfirmGate.ClearSessionApprovals();
             _lastRunMode = null;
+            _lastSnapshotStamp = null;
             ResetInstructionCaches();
             _registry.Outputs.Clear();
             UnloadToolPacks();

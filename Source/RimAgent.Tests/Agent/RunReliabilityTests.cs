@@ -45,7 +45,7 @@ public class RunReliabilityTests
         Assert.That(await session.SendAsync("set doctor"), Is.Null);
 
         IReadOnlyList<ChatMessage> history = session.History;
-        Assert.That(history.Count(m => m.Text == "hi"), Is.EqualTo(1), "既有歷史不可重複");
+        Assert.That(history.Count(m => m.Role == ChatRole.User && m.Text.EndsWith("hi", StringComparison.Ordinal)), Is.EqualTo(1), "既有歷史不可重複");
         Assert.That(history.Count(m => m.Text == "set doctor"), Is.EqualTo(1));
         List<string> calls = [.. history.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Select(c => c.CallId)];
         List<string> results = [.. history.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(c => c.CallId)];
@@ -111,7 +111,7 @@ public class RunReliabilityTests
 
         Assert.That(await session.SendAsync("newest", cancellationToken: cts.Token), Is.Null);
 
-        Assert.That(session.History.Any(m => m.Text == "question 0"), Is.True, "停止不可清空歷史");
+        Assert.That(session.History.Any(m => m.Role == ChatRole.User && m.Text.EndsWith("question 0", StringComparison.Ordinal)), Is.True, "停止不可清空歷史");
         Assert.That(session.Transcript.Snapshot().Any(e => e.Text?.Contains("was cleared", StringComparison.Ordinal) == true), Is.False);
     }
 

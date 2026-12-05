@@ -167,7 +167,7 @@ public sealed class AgentToolRegistry
         public IReadOnlyList<ToolPacks.Pack> Packs = [];
     }
 
-    internal MainAgentTools SelectForMainAgent(ToolPermissions permissions, ICollection<string>? loadedPacks)
+    internal MainAgentTools SelectForMainAgent(ToolPermissions permissions)
     {
         var result = new MainAgentTools();
         foreach (Entry t in WithOutputReader(Allowed(permissions)))
@@ -180,7 +180,7 @@ public sealed class AgentToolRegistry
                     result.PackTools[t.Pack] = tools;
                 }
                 tools.Add(t.Tool);
-                if (loadedPacks == null || !loadedPacks.Contains(t.Pack)) continue;
+                continue;
             }
             result.Advertised.Add(t.Tool);
         }

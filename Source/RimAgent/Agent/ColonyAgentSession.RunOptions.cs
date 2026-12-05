@@ -43,11 +43,17 @@ public sealed partial class ColonyAgentSession
         IReadOnlyList<string> frequent = ToolUsage?.FrequentPacks() ?? [];
         if (frequent.Count == 0) return;
         List<string> loaded = LoadedPacks();
-        List<string> added = [.. _registry.SelectForMainAgent(_permissions(), loaded).Packs
+        List<string> added = [.. _registry.SelectForMainAgent(_permissions()).Packs
             .Select(p => p.Id)
             .Where(id => frequent.Contains(id, StringComparer.Ordinal) && !loaded.Contains(id, StringComparer.Ordinal))];
         if (added.Count == 0) return;
-        lock (_loadedPacks) _loadedPacks.UnionWith(added);
+        lock (_loadedPacks)
+        {
+            foreach (string id in added.Where(id => !_loadedPacks.Contains(id, StringComparer.Ordinal)))
+            {
+                _loadedPacks.Add(id);
+            }
+        }
         Transcript.Add(new TranscriptEntry
         {
             Kind = TranscriptKind.Notice,
@@ -64,7 +70,7 @@ public sealed partial class ColonyAgentSession
     internal RimLLMChatOptions CreateRunOptions(ReasoningLevel? reasoningOverride, string? modelToUse)
     {
         ToolPermissions permissions = _permissions();
-        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions, LoadedPacks());
+        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
         List<AITool> tools = [.. selected.Advertised];
         if (tools.Count > 0 && !_mainMenu) tools.Add(_scriptRunner);
         IReadOnlyList<ToolPacks.Pack> packs = selected.Packs;
@@ -75,6 +81,10 @@ public sealed partial class ColonyAgentSession
             ? _subagents.Available(permissions)
             : [];
         if (subagents.Count > 0) tools.Add(_subagents.Function);
+        // 已展開的工具包交由 RunOptionsCapture 在 AF 提供者（todos、技能、背景代理）之後統一附加，確保與當輪 AddTools 順序一致。
+        List<AITool> loadedTools = [];
+        AppendLoadedPackTools(loadedTools, selected, LoadedPacks());
+        _runOptions.SetTrailingTools(loadedTools);
         _background = permissions.Allows(ToolCategory.Agents) ? _subagents.CreateBackgroundProvider(permissions) : null;
         int outputBudget = MaxOutputFor(modelToUse);
         var options = new RimLLMChatOptions
@@ -95,7 +105,7 @@ public sealed partial class ColonyAgentSession
     private string LoadToolPack(string? pack)
     {
         ToolPermissions permissions = _permissions();
-        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions, loadedPacks: null);
+        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
         IReadOnlyList<ToolPacks.Pack> available = selected.Packs;
         string wanted = (pack ?? string.Empty).Trim();
         ToolPacks.Pack? match = available.FirstOrDefault(p => string.Equals(p.Id, wanted, StringComparison.OrdinalIgnoreCase));
@@ -105,10 +115,25 @@ public sealed partial class ColonyAgentSession
                 (available.Count == 0 ? "none" : string.Join(", ", available.Select(p => p.Id))) + ".");
         }
         List<AITool> tools = selected.PackTools[match.Id];
-        lock (_loadedPacks) _loadedPacks.Add(match.Id);
+        lock (_loadedPacks)
+        {
+            if (!_loadedPacks.Contains(match.Id, StringComparer.Ordinal)) _loadedPacks.Add(match.Id);
+        }
         _runOptions.AddTools(tools);
         return "Loaded tool pack " + match.Id + ": " + string.Join(", ", tools.Select(t => t.Name)) +
                ". These tools are available from your next step.";
+    }
+
+    private static void AppendLoadedPackTools(List<AITool> tools, AgentToolRegistry.MainAgentTools selected, IReadOnlyList<string> loadedPacks)
+    {
+        foreach (string id in loadedPacks)
+        {
+            if (!selected.PackTools.TryGetValue(id, out List<AITool>? packTools)) continue;
+            foreach (AITool tool in packTools.Where(t => !tools.Contains(t)))
+            {
+                tools.Add(tool);
+            }
+        }
     }
 
     private List<string> LoadedPacks()

@@ -308,7 +308,7 @@ public partial class SubagentTests
 
         IEnumerable<AITool>[] lists =
         [
-            registry.SelectForMainAgent(permissions, loadedPacks: null).Advertised,
+            registry.SelectForMainAgent(permissions).Advertised,
             registry.Select(permissions),
             registry.SelectForSubagent(permissions, [ToolCategory.Observe], readOnly: true)
         ];

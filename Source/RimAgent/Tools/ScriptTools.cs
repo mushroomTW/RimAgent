@@ -35,18 +35,46 @@ internal sealed class ScriptTools
     private readonly Func<IList<AITool>> _availableTools;
     private readonly ToolOutputStore? _outputs;
     private readonly PlayerInterjections? _interjections;
+    private readonly ConfirmationGate? _gate;
+    private readonly IRiskChecker? _classifier;
+    private readonly AgentTranscript? _transcript;
+    private readonly AgentActivityTracker? _activity;
 
-    public ScriptTools(Func<IList<AITool>> availableTools, ToolOutputStore? outputs = null, PlayerInterjections? interjections = null)
+    public ScriptTools(
+        Func<IList<AITool>> availableTools,
+        ToolOutputStore? outputs = null,
+        PlayerInterjections? interjections = null,
+        ConfirmationGate? gate = null,
+        IRiskChecker? classifier = null,
+        AgentTranscript? transcript = null,
+        AgentActivityTracker? activity = null)
     {
         _availableTools = availableTools ?? throw new ArgumentNullException(nameof(availableTools));
         _outputs = outputs;
         _interjections = interjections;
+        _gate = gate;
+        _classifier = classifier;
+        _transcript = transcript;
+        _activity = activity;
     }
+
+    internal const int AutoFoldThreshold = 4;
 
     private sealed class Call
     {
         public required AIFunction Function;
         public required Dictionary<string, object?> Arguments;
+        public int ForEachGroup;
+        public RiskVerdict? BatchVerdict;
+    }
+
+    private sealed class StepOutcome
+    {
+        public required int Index;
+        public required Call Call;
+        public required string Text;
+        public required bool Failed;
+        public required bool Foldable;
     }
 
     [Description("Runs several tool calls in order in one step and returns all their results, instead of one call per step. " +
@@ -59,11 +87,15 @@ internal sealed class ScriptTools
     public async Task<string> RunScript(
         [Description("JSON array of steps as described above.")] string steps,
         [Description("true keeps going after a failed call; default stops at the first error.")] bool continueOnError = false,
+        [Description("true folds repeated successful action calls into one summary line; large for_each batches (4+) fold automatically.")] bool compact = false,
         CancellationToken cancellationToken = default)
     {
         if (!TryParse(steps, out List<Call> calls, out string? error)) return ToolText.Error(error);
 
-        var sb = new StringBuilder();
+        string? batchRejection = await TryBatchClassifyAsync(calls, cancellationToken);
+        if (batchRejection != null) return batchRejection;
+
+        var outcomes = new List<StepOutcome>(calls.Count);
         int ok = 0;
         int failed = 0;
         int ran = 0;
@@ -75,17 +107,26 @@ internal sealed class ScriptTools
             int deliveredBefore = _interjections?.Delivered ?? 0;
             string text = await InvokeAsync(call, cancellationToken);
             bool callFailed = text.StartsWith(ToolText.ErrorPrefix, StringComparison.Ordinal);
+            bool needsConfirmation = text.StartsWith(ToolText.ConfirmationPrefix, StringComparison.Ordinal);
+            bool interjected = (_interjections?.Delivered ?? 0) != deliveredBefore;
+            bool hasWarning = HasWarning(text);
             if (callFailed) failed++;
             else ok++;
-            sb.Append(ran).Append(". ").Append(call.Function.Name).Append('(')
-              .Append(LoggingAIFunction.NeutralizeTrustedTags(Describe(call.Arguments))).Append("): ")
-              .Append(text.Trim()).AppendLine();
+            bool isAction = call.Function is LoggingAIFunction { Risk: not ToolRisk.Query };
+            outcomes.Add(new StepOutcome
+            {
+                Index = ran,
+                Call = call,
+                Text = text.Trim(),
+                Failed = callFailed,
+                Foldable = isAction && !callFailed && !needsConfirmation && !interjected && !hasWarning
+            });
 
-            if (text.StartsWith(ToolText.ConfirmationPrefix, StringComparison.Ordinal))
+            if (needsConfirmation)
             {
                 stopReason = "that action waits for the player's confirmation; run the remaining steps after it is confirmed";
             }
-            else if ((_interjections?.Delivered ?? 0) != deliveredBefore)
+            else if (interjected)
             {
                 stopReason = "the player sent a message; read it before continuing";
             }
@@ -96,6 +137,8 @@ internal sealed class ScriptTools
             if (stopReason != null) break;
         }
 
+        var sb = new StringBuilder();
+        AppendOutcomes(sb, outcomes, compact);
         sb.Append("Ran ").Append(ran).Append(" of ").Append(calls.Count).Append(" calls: ")
           .Append(ok).Append(" ok, ").Append(failed).Append(" failed.");
         if (stopReason != null && ran < calls.Count)
@@ -105,11 +148,107 @@ internal sealed class ScriptTools
         return ToolOutputLimit.Apply(sb.ToString(), store: _outputs);
     }
 
+    /// <summary>自動模式下有多筆變更步驟時，合併為單次分類器呼叫，將串列審查壓成 1/N。</summary>
+    private async Task<string?> TryBatchClassifyAsync(List<Call> calls, CancellationToken cancellationToken)
+    {
+        if (_gate == null || _classifier == null || _gate.Mode != AgentMode.Auto) return null;
+        List<Call> actionCalls = [.. calls.Where(c => c.Function is LoggingAIFunction fn && _gate.NeedsClassification(fn.Risk))];
+        if (actionCalls.Count < 2) return null;
+
+        var previewed = new List<(Call Call, string Preview)>(actionCalls.Count);
+        foreach (Call call in actionCalls)
+        {
+            var fn = (LoggingAIFunction)call.Function;
+            string? preview = await fn.PreviewForBatchAsync(call.Arguments, cancellationToken);
+            if (preview != null) previewed.Add((call, preview.Trim()));
+        }
+        if (previewed.Count < 2) return null;
+
+        var argsSummary = new StringBuilder();
+        var previewSummary = new StringBuilder();
+        for (int i = 0; i < previewed.Count; i++)
+        {
+            (Call call, string preview) = previewed[i];
+            argsSummary.Append(i + 1).Append(". ").Append(call.Function.Name).Append('(').Append(Describe(call.Arguments)).AppendLine(")");
+            previewSummary.Append(i + 1).Append(". ").AppendLine(preview);
+        }
+
+        RiskVerdict verdict;
+        using (_activity?.Begin(AgentActivityKind.Checking, ToolName))
+        {
+            verdict = await _classifier.ClassifyAsync(new RiskQuestion
+            {
+                Instruction = _transcript?.CurrentInstructionText ?? string.Empty,
+                ToolName = ToolName,
+                Arguments = ToolOutputLimit.Apply(argsSummary.ToString().TrimEnd()),
+                Preview = ToolOutputLimit.Apply(previewSummary.ToString().TrimEnd())
+            }, cancellationToken);
+        }
+
+        if (verdict.ShouldReject)
+        {
+            string riskCheck = LoggingAIFunction.RiskCheckLabel(verdict);
+            string reason = string.IsNullOrEmpty(verdict.Reason) ? riskCheck : verdict.Reason;
+            return ToolText.Error("safety review rejected " + ToolName + " (" + riskCheck + "): " + reason
+                + ". This batch cannot be confirmed in Auto mode; split out only the authorized low-risk actions or explain the reason.");
+        }
+
+        foreach ((Call call, _) in previewed) call.BatchVerdict = verdict;
+        return null;
+    }
+
+    private static bool HasWarning(string text)
+    {
+        return text.Contains("Game errors logged", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("warning", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AppendOutcomes(StringBuilder sb, List<StepOutcome> outcomes, bool compact)
+    {
+        HashSet<int> brokenGroups = [.. outcomes.Where(o => o.Call.ForEachGroup > 0 && !o.Foldable).Select(o => o.Call.ForEachGroup)];
+        int minFold = compact ? 2 : AutoFoldThreshold;
+        int i = 0;
+        while (i < outcomes.Count)
+        {
+            StepOutcome first = outcomes[i];
+            bool groupBroken = first.Call.ForEachGroup > 0 && brokenGroups.Contains(first.Call.ForEachGroup);
+            if (first.Foldable && !groupBroken && (compact || first.Call.ForEachGroup > 0))
+            {
+                int j = i + 1;
+                while (j < outcomes.Count && CanFoldTogether(first, outcomes[j], compact, brokenGroups)) j++;
+                int count = j - i;
+                if (count >= minFold)
+                {
+                    sb.Append(first.Index).Append('-').Append(outcomes[j - 1].Index)
+                      .Append(". ").Append(first.Call.Function.Name)
+                      .Append(" x").Append(count).AppendLine(": all ok");
+                    i = j;
+                    continue;
+                }
+            }
+            sb.Append(first.Index).Append(". ").Append(first.Call.Function.Name).Append('(')
+              .Append(LoggingAIFunction.NeutralizeTrustedTags(Describe(first.Call.Arguments))).Append("): ")
+              .Append(first.Text).AppendLine();
+            i++;
+        }
+    }
+
+    private static bool CanFoldTogether(StepOutcome first, StepOutcome next, bool compact, HashSet<int> brokenGroups)
+    {
+        if (!next.Foldable) return false;
+        if (next.Call.ForEachGroup > 0 && brokenGroups.Contains(next.Call.ForEachGroup)) return false;
+        if (!string.Equals(first.Call.Function.Name, next.Call.Function.Name, StringComparison.Ordinal)) return false;
+        return compact || (first.Call.ForEachGroup > 0 && first.Call.ForEachGroup == next.Call.ForEachGroup);
+    }
+
     private static async Task<string> InvokeAsync(Call call, CancellationToken cancellationToken)
     {
         try
         {
-            object? result = await call.Function.InvokeAsync(new AIFunctionArguments(call.Arguments, StringComparer.Ordinal), cancellationToken);
+            var args = new AIFunctionArguments(call.Arguments, StringComparer.Ordinal);
+            object? result = call.BatchVerdict != null && call.Function is LoggingAIFunction logging
+                ? await logging.InvokeWithBatchApprovalAsync(args, call.BatchVerdict, cancellationToken)
+                : await call.Function.InvokeAsync(args, cancellationToken);
             return result?.ToString() ?? string.Empty;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -199,6 +338,7 @@ internal sealed class ScriptTools
 
         if (!step.TryGetProperty("for_each", out JsonElement forEach))
         {
+            if (!TryValidateCall(function, baseArgs, index, out error)) return false;
             calls.Add(new Call { Function = function, Arguments = baseArgs });
             return true;
         }
@@ -216,9 +356,24 @@ internal sealed class ScriptTools
             }
             var merged = new Dictionary<string, object?>(baseArgs, StringComparer.Ordinal);
             Merge(merged, item);
-            calls.Add(new Call { Function = function, Arguments = merged });
+            if (!TryValidateCall(function, merged, index, out error)) return false;
+            calls.Add(new Call { Function = function, Arguments = merged, ForEachGroup = index });
             if (calls.Count > MaxCalls) return true;
         }
+        return true;
+    }
+
+    private static bool TryValidateCall(AIFunction function, Dictionary<string, object?> arguments, int stepIndex, [NotNullWhen(false)] out string? error)
+    {
+        if (LoggingAIFunction.ValidateArguments(function, arguments) is { } validationError)
+        {
+            string detail = validationError.StartsWith(ToolText.ErrorPrefix, StringComparison.Ordinal)
+                ? validationError[ToolText.ErrorPrefix.Length..]
+                : validationError;
+            error = string.Create(CultureInfo.InvariantCulture, $"step {stepIndex}: {detail}");
+            return false;
+        }
+        error = null;
         return true;
     }
 

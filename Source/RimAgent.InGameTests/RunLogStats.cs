@@ -73,6 +73,24 @@ internal static partial class RunLogStats
         long cancels = runs.Sum(r => Long(r, "cancel"));
         sb.Append("tool calls ").Append(calls).Append(", failed ").Append(fails)
           .Append(" (").Append(Pct(fails, calls).Trim()).Append("), cancelled ").Append(cancels).AppendLine();
+        long steps = runs.Sum(r => Long(r, "steps"));
+        long inTok = runs.Sum(r => Long(r, "in"));
+        long cachedTok = runs.Sum(r => Long(r, "cached"));
+        if (steps > 0 || cachedTok > 0)
+        {
+            sb.Append("llm steps ").Append(steps);
+            if (calls > 0)
+            {
+                double turnsPer10 = steps * 10.0 / calls;
+                sb.Append(" (").Append(turnsPer10.ToString("0.0", CultureInfo.InvariantCulture)).Append(" steps / 10 calls)");
+            }
+            if (cachedTok > 0)
+            {
+                sb.Append(", cache hit ").Append(Pct(cachedTok, inTok).Trim())
+                  .Append(" (").Append(cachedTok).Append('/').Append(inTok).Append(" in tok)");
+            }
+            sb.AppendLine();
+        }
     }
 
     private static void AppendTools(StringBuilder sb, List<JsonElement> runs, Func<string, IEnumerable<string>> readRun, int top)
@@ -81,16 +99,63 @@ internal static partial class RunLogStats
         var failed = new Dictionary<string, int>(StringComparer.Ordinal);
         var durations = new Dictionary<string, List<long>>(StringComparer.Ordinal);
         var reasons = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
-        foreach (JsonElement step in runs.SelectMany(r => ToolSteps(Str(r, "file"), readRun)))
+        var llmMs = new List<long>();
+        int scriptCalls = 0;
+        long scriptExpanded = 0;
+        int cacheBreaks = 0;
+        foreach (JsonElement run in runs)
         {
-            if (Bool(step, "cancelled")) continue;
-            string name = Str(step, "tool");
-            Bump(total, name);
-            long ms = Long(step, "ms");
-            if (ms > 0) GetOrAdd(durations, name, () => []).Add(ms);
-            if (Bool(step, "ok")) continue;
-            Bump(failed, name);
-            Bump(GetOrAdd(reasons, name, () => new Dictionary<string, int>(StringComparer.Ordinal)), NormalizeError(Str(step, "result")));
+            string file = Str(run, "file");
+            if (file.Length == 0) continue;
+            List<JsonElement> events = Load(readRun(file));
+            var scriptSteps = new HashSet<long>();
+            long prevCached = 0;
+            foreach (JsonElement ev in events.Where(e => Str(e, "t") == "model"))
+            {
+                long ms = Long(ev, "ms");
+                if (ms > 0) llmMs.Add(ms);
+                if (string.IsNullOrEmpty(Str(ev, "agent")))
+                {
+                    long cached = Long(ev, "cached");
+                    if (prevCached > 0 && Long(ev, "in") > 0 && cached * 2 < prevCached) cacheBreaks++;
+                    if (cached > 0) prevCached = cached;
+                }
+                int scriptsInStep = Array(ev, CallsField).Count(c => c.GetString() == "run_script");
+                if (scriptsInStep > 0)
+                {
+                    scriptCalls += scriptsInStep;
+                    long stepNo = Long(ev, "n");
+                    if (stepNo > 0) scriptSteps.Add(stepNo);
+                }
+            }
+            foreach (JsonElement step in events.Where(e => Str(e, "t") == "tool").GroupBy(e => Long(e, "call")).Select(g => g.Last()))
+            {
+                if (scriptSteps.Contains(Long(step, "n"))) scriptExpanded++;
+                if (Bool(step, "cancelled")) continue;
+                string name = Str(step, "tool");
+                Bump(total, name);
+                long ms = Long(step, "ms");
+                if (ms > 0) GetOrAdd(durations, name, () => []).Add(ms);
+                if (Bool(step, "ok")) continue;
+                Bump(failed, name);
+                Bump(GetOrAdd(reasons, name, () => new Dictionary<string, int>(StringComparer.Ordinal)), NormalizeError(Str(step, "result")));
+            }
+        }
+        if (llmMs.Count > 0 || scriptCalls > 0 || cacheBreaks > 0)
+        {
+            sb.Append("llm latency ");
+            sb.Append(llmMs.Count > 0 ? $"avg {llmMs.Sum() / llmMs.Count} ms (n={llmMs.Count})" : "-");
+            if (cacheBreaks > 0) sb.Append(", cache breaks ").Append(cacheBreaks);
+            if (scriptCalls > 0)
+            {
+                sb.Append(", run_script calls ").Append(scriptCalls);
+                if (scriptExpanded > 0)
+                {
+                    double avgBatch = (double)scriptExpanded / scriptCalls;
+                    sb.Append(" (avg ").Append(avgBatch.ToString("0.0", CultureInfo.InvariantCulture)).Append("x)");
+                }
+            }
+            sb.AppendLine();
         }
 
         sb.AppendLine().AppendLine("== tools (cancellations excluded)");
@@ -126,13 +191,6 @@ internal static partial class RunLogStats
             long tokens = group.Sum(r => Long(r, "in")) / count;
             sb.AppendLine(CultureInfo.InvariantCulture, $"{Head(group.Key, 31),-32}{count,5}{calls,7}{Pct(fails, calls),8}{Pct(finished, count),10}{tokens,12}");
         }
-    }
-
-    /// <summary>同一個 call 可能寫多行（子代理跑完才有結果），以最後一行為準。</summary>
-    private static IEnumerable<JsonElement> ToolSteps(string file, Func<string, IEnumerable<string>> readRun)
-    {
-        if (file.Length == 0) return [];
-        return Load(readRun(file)).Where(e => Str(e, "t") == "tool").GroupBy(e => Long(e, "call")).Select(g => g.Last());
     }
 
     private static string RunModels(JsonElement run)

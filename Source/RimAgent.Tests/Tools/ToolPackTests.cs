@@ -62,6 +62,23 @@ public class ToolPackTests
         TranscriptEntry draft = session.Transcript.Snapshot().Single(e => e.ToolName == "draft");
         Assert.That(draft.Failed, Is.False, draft.Result);
         Assert.That(ToolNames(client.ReceivedOptions[3]), Does.Contain("draft"), "整段對話保留");
+        Assert.That(ToolNames(client.ReceivedOptions[3]), Is.EqualTo(ToolNames(client.ReceivedOptions[1])), "下一句工具順序與展開當輪一致，不破壞前綴快取");
+    }
+
+    [Test]
+    public async Task MultipleLoadedPacksKeepTheirAppendOrderAcrossInstructions()
+    {
+        var client = new ScriptedChatClient()
+            .CallTool(ToolPackTools.ToolName, new { pack = "trade" })
+            .CallTool(ToolPackTools.ToolName, new { pack = "combat" })
+            .Reply("Loaded both.")
+            .Reply("Next turn.");
+        ColonyAgentSession session = NewSession(client, ToolPermissions.All);
+
+        await session.SendAsync("trade and fight");
+        await session.SendAsync("continue");
+
+        Assert.That(ToolNames(client.ReceivedOptions[3]), Is.EqualTo(ToolNames(client.ReceivedOptions[2])), "多個工具包跨句維持相同的附加順序");
     }
 
     [Test]

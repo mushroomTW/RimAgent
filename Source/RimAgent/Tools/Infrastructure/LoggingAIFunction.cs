@@ -39,7 +39,39 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     private readonly AgentActivityTracker? _activity;
     private readonly FailureLoopGuard? _loopGuard;
 
+    internal ToolRisk Risk => _risk;
+
     private ToolOutputStore? Outputs => ToolOutputStore.Current ?? _outputs;
+
+    /// <summary>自動模式下整批預審通過後由 <see cref="ScriptTools"/> 呼叫，略過重複分類、直接依批次判定執行。</summary>
+    internal ValueTask<object?> InvokeWithBatchApprovalAsync(
+        AIFunctionArguments arguments,
+        RiskVerdict verdict,
+        CancellationToken cancellationToken)
+    {
+        return InvokeCoreWithVerdictAsync(arguments, verdict, cancellationToken);
+    }
+
+    /// <summary>只取得自動模式預覽文字（不觸碰世界、不寫紀錄）；供 <see cref="ScriptTools"/> 批次送審。</summary>
+    internal async Task<string?> PreviewForBatchAsync(Dictionary<string, object?> arguments, CancellationToken cancellationToken)
+    {
+        if (_gate == null) return null;
+        if (_world.GetNotReadyReason(requiresMap: _requiresMap) != null) return null;
+        var aiArgs = new AIFunctionArguments(arguments, StringComparer.Ordinal);
+        _gate.BeginInvocation(Name, _risk, CallKey(aiArgs));
+        try
+        {
+            object? preview = await InvokePreviewAsync(_gate, aiArgs, cancellationToken);
+            string text = preview?.ToString() ?? string.Empty;
+            return text.StartsWith(ToolText.ConfirmationPrefix, StringComparison.Ordinal)
+                ? text[ToolText.ConfirmationPrefix.Length..]
+                : null;
+        }
+        finally
+        {
+            _gate.EndInvocation();
+        }
+    }
 
 #pragma warning disable S107 // 建構子參數皆為相依元件，無需重構
     public LoggingAIFunction(AIFunction inner, AgentTranscript transcript, IGameWorld world, ToolCategory category, ToolRisk risk, ConfirmationGate? gate, IRiskChecker? classifier = null, ToolOutputStore? outputs = null, PlayerInterjections? interjections = null, bool consumesBudget = true, AgentActivityTracker? activity = null, FailureLoopGuard? loopGuard = null, bool requiresMap = true)
@@ -60,14 +92,22 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     }
 #pragma warning restore S107
 
-    protected override async ValueTask<object?> InvokeCoreAsync(
+    protected override ValueTask<object?> InvokeCoreAsync(
         AIFunctionArguments arguments,
+        CancellationToken cancellationToken)
+    {
+        return InvokeCoreWithVerdictAsync(arguments, batchVerdict: null, cancellationToken);
+    }
+
+    private async ValueTask<object?> InvokeCoreWithVerdictAsync(
+        AIFunctionArguments arguments,
+        RiskVerdict? batchVerdict,
         CancellationToken cancellationToken)
     {
         object? result;
         using (_activity?.Begin(AgentActivityKind.Tool, Name))
         {
-            result = await InvokeLoggedAsync(arguments, cancellationToken);
+            result = await InvokeLoggedAsync(arguments, batchVerdict, cancellationToken);
         }
         // 玩家執行中插話：附在主 Agent 這次的工具結果後面送給模型。只附在送回的文字，
         // 行動紀錄與失敗紀錄都存工具本身的結果。子代理的工具不取，免得話被子代理吃掉。
@@ -94,6 +134,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
 
     private async Task<object?> InvokeLoggedAsync(
         AIFunctionArguments arguments,
+        RiskVerdict? batchVerdict,
         CancellationToken cancellationToken)
     {
         NormalizeRectangleStart(arguments);
@@ -120,7 +161,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            object? result = await InvokeThroughGateAsync(arguments, entry, callKey, cancellationToken);
+            object? result = await InvokeThroughGateAsync(arguments, entry, callKey, batchVerdict, cancellationToken);
             return RecordResult(result, arguments, entry, callKey);
         }
         catch (Exception ex)
@@ -139,10 +180,20 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         }
     }
 
-    /// <summary>有的工具矩形起點叫 x1、z1，有的叫 x、z，模型常混用；改成這個工具的名字。</summary>
-    private void NormalizeRectangleStart(AIFunctionArguments arguments)
+    internal static string? ValidateArguments(AIFunction function, IDictionary<string, object?> arguments)
     {
-        if (!JsonSchema.TryGetProperty("properties", out JsonElement properties)) return;
+        JsonElement schema = function.JsonSchema;
+        NormalizeRectangleStart(schema, arguments);
+        NormalizeNumberArguments(schema, arguments);
+        return MissingArguments(function.Name, schema, arguments) ?? TextForNumberArgument(schema, arguments);
+    }
+
+    /// <summary>有的工具矩形起點叫 x1、z1，有的叫 x、z，模型常混用；改成這個工具的名字。</summary>
+    private void NormalizeRectangleStart(AIFunctionArguments arguments) => NormalizeRectangleStart(JsonSchema, arguments);
+
+    private static void NormalizeRectangleStart(JsonElement schema, IDictionary<string, object?> arguments)
+    {
+        if (!schema.TryGetProperty("properties", out JsonElement properties)) return;
         foreach ((string name, string alias) in new[] { ("x", "x1"), ("z", "z1"), ("x1", "x"), ("z1", "z") })
         {
             if (!properties.TryGetProperty(name, out _) || properties.TryGetProperty(alias, out _) || arguments.ContainsKey(name)) continue;
@@ -151,18 +202,22 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     }
 
     /// <summary>缺必填參數時 MEAI 丟的 ArgumentException 一次只說一個，也不說這個工具要哪些。</summary>
-    private string? MissingArguments(AIFunctionArguments arguments)
+    private string? MissingArguments(AIFunctionArguments arguments) => MissingArguments(Name, JsonSchema, arguments);
+
+    private static string? MissingArguments(string toolName, JsonElement schema, IDictionary<string, object?> arguments)
     {
-        if (!JsonSchema.TryGetProperty("required", out JsonElement required) || required.ValueKind != JsonValueKind.Array) return null;
+        if (!schema.TryGetProperty("required", out JsonElement required) || required.ValueKind != JsonValueKind.Array) return null;
         string[] names = [.. required.EnumerateArray().Select(r => r.GetString()).OfType<string>()];
         string[] missing = [.. names.Where(n => !arguments.ContainsKey(n))];
-        return missing.Length == 0 ? null : ToolText.Error($"missing argument(s): {string.Join(", ", missing)}. {Name} always needs: {string.Join(", ", names)} (pass \"\" for text that may be empty).");
+        return missing.Length == 0 ? null : ToolText.Error($"missing argument(s): {string.Join(", ", missing)}. {toolName} always needs: {string.Join(", ", names)} (pass \"\" for text that may be empty).");
     }
 
     /// <summary>列表工具把 id 印成「[2]」，模型常原樣傳給整數參數；MEAI 10.11 轉不成數字時丟的 JsonException 不說是哪個參數。</summary>
-    private void NormalizeNumberArguments(AIFunctionArguments arguments)
+    private void NormalizeNumberArguments(AIFunctionArguments arguments) => NormalizeNumberArguments(JsonSchema, arguments);
+
+    private static void NormalizeNumberArguments(JsonElement schema, IDictionary<string, object?> arguments)
     {
-        if (!JsonSchema.TryGetProperty("properties", out JsonElement properties)) return;
+        if (!schema.TryGetProperty("properties", out JsonElement properties)) return;
         foreach (string name in arguments.Keys.ToList())
         {
             if (!properties.TryGetProperty(name, out JsonElement property) || NumberType(property) is not { } type) continue;
@@ -173,9 +228,11 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         }
     }
 
-    private string? TextForNumberArgument(AIFunctionArguments arguments)
+    private string? TextForNumberArgument(AIFunctionArguments arguments) => TextForNumberArgument(JsonSchema, arguments);
+
+    private static string? TextForNumberArgument(JsonElement schema, IDictionary<string, object?> arguments)
     {
-        if (!JsonSchema.TryGetProperty("properties", out JsonElement properties)) return null;
+        if (!schema.TryGetProperty("properties", out JsonElement properties)) return null;
         foreach ((string name, object? value) in arguments)
         {
             if (properties.TryGetProperty(name, out JsonElement property) && NumberType(property) != null && ArgumentText(value) is { } text)
@@ -200,7 +257,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         _ => null
     };
 
-    private ValueTask<object?> InvokeThroughGateAsync(AIFunctionArguments arguments, TranscriptEntry entry, string callKey, CancellationToken cancellationToken)
+    private ValueTask<object?> InvokeThroughGateAsync(AIFunctionArguments arguments, TranscriptEntry entry, string callKey, RiskVerdict? batchVerdict, CancellationToken cancellationToken)
     {
         if (MissingArguments(arguments) is { } missing) return new ValueTask<object?>(missing);
         if (TextForNumberArgument(arguments) is { } mistyped) return new ValueTask<object?>(mistyped);
@@ -210,6 +267,10 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         }
         if (_gate != null && _classifier != null && _gate.NeedsClassification(_risk))
         {
+            if (batchVerdict != null)
+            {
+                return new ValueTask<object?>(ExecuteBatchApprovedAsync(_gate, batchVerdict, arguments, entry, cancellationToken));
+            }
             return new ValueTask<object?>(InvokeClassifiedAsync(_gate, _classifier, arguments, entry, cancellationToken));
         }
         return base.InvokeCoreAsync(arguments, cancellationToken);
@@ -330,6 +391,21 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         return preview;
     }
 
+    private async Task<object?> ExecuteBatchApprovedAsync(ConfirmationGate gate, RiskVerdict verdict, AIFunctionArguments arguments, TranscriptEntry entry, CancellationToken cancellationToken)
+    {
+        entry.RiskCheck = RiskCheckLabel(verdict);
+        entry.RiskCheckSource = string.IsNullOrEmpty(verdict.Source) ? "llm" : verdict.Source;
+        gate.ForceExecute();
+        try
+        {
+            return await base.InvokeCoreAsync(arguments, cancellationToken);
+        }
+        finally
+        {
+            gate.ClearForce();
+        }
+    }
+
     /// <summary>自動模式：預覽 → 分類 → 執行或擋下。工具的預覽分支不碰世界，靠 CommandGateTests 鎖住。</summary>
     private async Task<object?> InvokeClassifiedAsync(ConfirmationGate gate, IRiskChecker classifier, AIFunctionArguments arguments, TranscriptEntry entry, CancellationToken cancellationToken)
     {
@@ -386,7 +462,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     }
 
     /// <summary>紀錄用的風險標籤；低風險但玩家沒要求的擋下理由跟「危險」不同，要分得出來。</summary>
-    private static string RiskCheckLabel(RiskVerdict verdict)
+    internal static string RiskCheckLabel(RiskVerdict verdict)
     {
         if (verdict.Failed) return "unavailable";
         if (verdict.Risky) return "high";

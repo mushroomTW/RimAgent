@@ -144,11 +144,21 @@ internal sealed class ImageAttachingChatClient : DelegatingChatClient
         };
     }
 
-    /// <summary>從後往前找本輪最新一次成功的截圖結果；run_script 裡的截圖步驟也算。</summary>
+    /// <summary>只檢查尾端剛結束的那一批工具結果；模型看過截圖並進入下一步後，不再重複夾帶同一張圖。</summary>
     private static bool TryFindLatestScreenshot(List<ChatMessage> list, int start, out int toolIndex, [NotNullWhen(true)] out string? path)
     {
+        int batchEnd = list.Count - 1;
+        if (batchEnd < start || list[batchEnd].Role != ChatRole.Tool)
+        {
+            toolIndex = -1;
+            path = null;
+            return false;
+        }
+        int batchStart = batchEnd;
+        while (batchStart > start && list[batchStart - 1].Role == ChatRole.Tool) batchStart--;
+
         var screenshotCalls = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (FunctionCallContent call in list.Skip(start)
+        foreach (FunctionCallContent call in list.Skip(start).Take(batchStart - start)
                      .Where(m => m.Role == ChatRole.Assistant)
                      .SelectMany(m => m.Contents)
                      .OfType<FunctionCallContent>()
@@ -157,9 +167,8 @@ internal sealed class ImageAttachingChatClient : DelegatingChatClient
             screenshotCalls[call.CallId] = call.Name;
         }
 
-        for (int i = list.Count - 1; i >= start && screenshotCalls.Count > 0; i--)
+        for (int i = batchEnd; i >= batchStart && screenshotCalls.Count > 0; i--)
         {
-            if (list[i].Role != ChatRole.Tool) continue;
             if (TryParseScreenshotResult(list[i], screenshotCalls, out string? foundPath))
             {
                 path = foundPath;

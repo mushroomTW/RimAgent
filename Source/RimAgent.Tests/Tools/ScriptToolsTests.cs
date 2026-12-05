@@ -162,4 +162,120 @@ public class ScriptToolsTests
 
         Assert.That(text, Does.EndWith("Ran 2 of 2 calls: 2 ok, 0 failed."));
     }
+
+    [Test]
+    public async Task PreflightValidationRejectsMissingOrMistypedArgumentsBeforeRunningAnything()
+    {
+        // 第 1 步有效、第 2 步缺必填參數：預檢應在執行前擋下，第 1 步也不會跑。
+        string missing = await Create().RunScript(
+            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\",\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2}}," +
+            "{\"tool\":\"delete_zone\",\"args\":{}}]");
+        Assert.That(missing, Does.StartWith("Error: step 2:").And.Contain("missing argument(s): zone"));
+        Assert.That(_world.Calls, Is.Empty, "預檢失敗一步都不執行");
+
+        string badNumber = await Create().RunScript(
+            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\",\"x1\":\"abc\",\"z1\":1,\"x2\":2,\"z2\":2}}]");
+        Assert.That(badNumber, Does.StartWith("Error: step 1:").And.Contain("must be a number"));
+        Assert.That(_world.Calls, Is.Empty);
+    }
+
+    [Test]
+    public async Task LargeForEachActionBatchAutoFoldsWhileQueriesStayExpanded()
+    {
+        string text = await Create().RunScript(
+            "[{\"tool\":\"list_zones\",\"for_each\":[{},{},{},{}]}," +
+            "{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
+            "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":3,\"z1\":1,\"x2\":4,\"z2\":2},{\"x1\":5,\"z1\":1,\"x2\":6,\"z2\":2},{\"x1\":7,\"z1\":1,\"x2\":8,\"z2\":2}]}]");
+
+        Assert.That(text, Does.Contain("1. list_zones()").And.Contain("4. list_zones()"), "查詢類工具不折疊");
+        Assert.That(text, Does.Contain("5-8. add_zone x4: all ok"), "4 筆以上全成功的變更 for_each 自動折成一行");
+        Assert.That(text, Does.Not.Contain("6. add_zone("));
+        Assert.That(_world.Calls, Has.Count.EqualTo(4));
+    }
+
+    [Test]
+    public async Task CompactModeFoldsTwoOrMoreSuccessfulActionCalls()
+    {
+        string text = await Create().RunScript(
+            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
+            "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":5,\"z1\":5,\"x2\":6,\"z2\":6}]}]",
+            compact: true);
+
+        Assert.That(text, Does.Contain("1-2. add_zone x2: all ok"));
+        Assert.That(text, Does.EndWith("Ran 2 of 2 calls: 2 ok, 0 failed."));
+    }
+
+    private sealed class CountingRiskChecker(RiskVerdict verdict) : IRiskChecker
+    {
+        public int Calls { get; private set; }
+        public RiskQuestion LastQuestion { get; private set; }
+
+        public Task<RiskVerdict> ClassifyAsync(RiskQuestion question, System.Threading.CancellationToken cancellationToken)
+        {
+            Calls++;
+            LastQuestion = question;
+            return Task.FromResult(verdict);
+        }
+    }
+
+    [Test]
+    public async Task AutoModeClassifiesMultiActionScriptInOneCall()
+    {
+        var checker = new CountingRiskChecker(new RiskVerdict { Risky = false, Authorized = true, Source = "decision" });
+        var gate = new ConfirmationGate(() => AgentMode.Auto);
+        var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
+        var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
+
+        string text = await tools.RunScript(
+            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
+            "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":5,\"z1\":5,\"x2\":6,\"z2\":6}]}]");
+
+        Assert.That(checker.Calls, Is.EqualTo(1), "兩筆變更合併成單次分類器審查");
+        Assert.That(checker.LastQuestion.ToolName, Is.EqualTo(ScriptTools.ToolName));
+        Assert.That(text, Does.EndWith("Ran 2 of 2 calls: 2 ok, 0 failed."));
+        Assert.That(text, Does.Not.Contain("System.Object").And.Not.Contain("batch_approval"), "內部批次授權不得外洩至回傳給模型的參數文字");
+        Assert.That(text.Contains('\0'), Is.False, "輸出不得包含控制字元");
+        Assert.That(_world.Calls, Is.EqualTo(_addZoneCalls));
+        Assert.That(_transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool).All(e => e.RiskCheck == "low" && e.RiskCheckSource == "decision"), Is.True);
+    }
+
+    [Test]
+    public async Task PartiallyFailedForEachDoesNotFoldEarlierItems()
+    {
+        string text = await Create().RunScript(
+            "[{\"tool\":\"delete_zone\",\"for_each\":[{\"zone\":\"1\"},{\"zone\":\"1\"},{\"zone\":\"1\"},{\"zone\":\"1\"},{\"zone\":\"99\"}]}]",
+            continueOnError: true);
+
+        Assert.That(text, Does.Contain("1. delete_zone(").And.Contain("5. delete_zone(zone=99): Error:"));
+        Assert.That(text, Does.Not.Contain("x4: all ok"), "同一 for_each 有任一失敗時不折疊前半段");
+    }
+
+    [Test]
+    public async Task ActionResultWithGameErrorWarningIsNotFolded()
+    {
+        _world.PendingGameErrors.Add("Something warned");
+        string text = await Create().RunScript(
+            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
+            "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":5,\"z1\":5,\"x2\":6,\"z2\":6}]}]",
+            compact: true);
+
+        Assert.That(text, Does.Contain("Game errors logged").And.Not.Contain("all ok"), "附帶遊戲錯誤警告時不折疊");
+    }
+
+    [Test]
+    public async Task AutoModeBatchRejectionRunsNothing()
+    {
+        var checker = new CountingRiskChecker(new RiskVerdict { Risky = true, Authorized = true, Reason = "too destructive" });
+        var gate = new ConfirmationGate(() => AgentMode.Auto);
+        var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
+        var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
+
+        string text = await tools.RunScript(
+            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
+            "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":5,\"z1\":5,\"x2\":6,\"z2\":6}]}]");
+
+        Assert.That(checker.Calls, Is.EqualTo(1));
+        Assert.That(text, Does.StartWith("Error: safety review rejected run_script (high): too destructive"));
+        Assert.That(_world.Calls, Is.Empty, "批次被拒時一步都不執行");
+    }
 }
