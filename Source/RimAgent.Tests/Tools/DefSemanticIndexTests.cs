@@ -123,7 +123,7 @@ public class DefSemanticIndexTests
         private static float[] Vector(string text)
         {
             if (text.Contains("peg", StringComparison.OrdinalIgnoreCase) || text.Contains("木腿", StringComparison.Ordinal)) return [1f, 0f, 0.1f];
-            if (text.Contains("wall", StringComparison.OrdinalIgnoreCase) || text.Contains("barrier", StringComparison.Ordinal) || text.Contains("墙", StringComparison.Ordinal)) return [0f, 1f, 0.1f];
+            if (text.Contains("wall", StringComparison.OrdinalIgnoreCase) || text.Contains("barrier", StringComparison.Ordinal) || text.Contains('墙', StringComparison.Ordinal)) return [0f, 1f, 0.1f];
             return [0f, 0f, 1f];
         }
 

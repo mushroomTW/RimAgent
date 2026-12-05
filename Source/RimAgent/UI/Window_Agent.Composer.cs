@@ -129,12 +129,8 @@ public partial class Window_Agent
 
     private float DrawModelPill(Rect row, float left, RimAgentSettings? settings, bool enabled)
     {
-        ReasoningLevel level = settings != null ? settings.reasoning : ReasoningLevel.Auto;
-        bool routing = settings != null && settings.reasoningRouting;
-        string reasoning = _reasoningLabel.Get(routing ? -1 : (int)level,
-            key => key < 0 ? "RimAgent.Reasoning.Routing".Translate().ToString() : ReasoningLabel((ReasoningLevel)key));
-        string model = settings != null ? settings.agentModel ?? string.Empty : string.Empty;
-        string modelLabel = _modelLabel.Get(model, ModelShortName);
+        string reasoning = ResolveReasoningLabel(settings);
+        string modelLabel = _modelLabel.Get(settings?.agentModel ?? string.Empty, ModelShortName);
 
         float reasoningWidth = MeasureTiny(reasoning);
         float modelWidth = Mathf.Min(MeasureTiny(modelLabel), ModelLabelMaxWidth, Mathf.Max(0f, row.xMax - left - reasoningWidth - 40f));
@@ -144,16 +140,7 @@ public partial class Window_Agent
         bool open = Find.WindowStack.IsOpen<ReasoningPanel>();
         if (open || hover) DrawRoundedBox(pill, open ? NavActiveColor : DropdownHoverColor, Color.clear, pill.height / 2f);
 
-        Text.Font = GameFont.Tiny;
-        Text.Anchor = TextAnchor.MiddleLeft;
-        GUI.color = FaintTextColor;
-        if (enabled) GUI.color = hover || open ? TitleColor : ToolTextColor;
-        Widgets.Label(new Rect(pill.x + 12f, pill.y + 1f, modelWidth + 2f, pill.height), modelLabel.Truncate(modelWidth + 2f));
-        GUI.color = enabled ? MutedTextColor : FaintTextColor;
-        Widgets.Label(new Rect(pill.xMax - 12f - reasoningWidth - 2f, pill.y + 1f, reasoningWidth + 4f, pill.height), reasoning);
-        GUI.color = Color.white;
-        Text.Anchor = TextAnchor.UpperLeft;
-        Text.Font = GameFont.Small;
+        DrawModelPillLabels(pill, modelLabel, modelWidth, reasoning, reasoningWidth, enabled, hover || open);
         if (hover) TooltipHandler.TipRegion(pill, "RimAgent.Reasoning.Tip".Translate());
 
         // 彈窗開著時點膠囊：按下就被「點外面關閉」關掉，放開時按鈕才觸發，不擋會立刻又開回來。
@@ -163,6 +150,28 @@ public partial class Window_Agent
             ReasoningPanel.TogglePanel(() => OpenModelMenu(settings), new Vector2(windowRect.x + pill.xMax + 12f, windowRect.y + pill.y - 18f));
         }
         return pill.x - 4f;
+    }
+
+    private string ResolveReasoningLabel(RimAgentSettings? settings)
+    {
+        ReasoningLevel level = settings?.reasoning ?? ReasoningLevel.Auto;
+        bool routing = settings?.reasoningRouting ?? false;
+        return _reasoningLabel.Get(routing ? -1 : (int)level,
+            key => key < 0 ? "RimAgent.Reasoning.Routing".Translate().ToString() : ReasoningLabel((ReasoningLevel)key));
+    }
+
+    private static void DrawModelPillLabels(Rect pill, string modelLabel, float modelWidth, string reasoning, float reasoningWidth, bool enabled, bool active)
+    {
+        Text.Font = GameFont.Tiny;
+        Text.Anchor = TextAnchor.MiddleLeft;
+        Color labelColor = active ? TitleColor : ToolTextColor;
+        GUI.color = enabled ? labelColor : FaintTextColor;
+        Widgets.Label(new Rect(pill.x + 12f, pill.y + 1f, modelWidth + 2f, pill.height), modelLabel.Truncate(modelWidth + 2f));
+        GUI.color = enabled ? MutedTextColor : FaintTextColor;
+        Widgets.Label(new Rect(pill.xMax - 12f - reasoningWidth - 2f, pill.y + 1f, reasoningWidth + 4f, pill.height), reasoning);
+        GUI.color = Color.white;
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
     }
 
     private bool _pillClosedPanel;
@@ -324,41 +333,61 @@ public partial class Window_Agent
         float y = GoalRowGap;
         for (int i = 0; i < goals.Count; i++)
         {
-            float h = _goalHeights[i];
-            GUI.color = ToolTextColor;
-            Widgets.Label(new Rect(0f, y, GoalNumberWidth, h), (i + 1).ToString(CultureInfo.InvariantCulture) + ".");
-            GUI.color = Color.white;
-            var textRect = new Rect(GoalNumberWidth + GoalRowGap, y, textWidth, h);
-            float actionsX = textRect.xMax + GoalRowGap;
-            if (i == _editingGoal)
-            {
-                GUI.SetNextControlName(GoalEditControlName);
-                _goalEditBuffer = Widgets.TextArea(textRect, _goalEditBuffer);
-                var saveRect = new Rect(actionsX, y, GoalRowActionsWidth / 2f - 2f, ControlsRowHeight - 2f);
-                var cancelRect = new Rect(saveRect.xMax + 4f, y, saveRect.width, saveRect.height);
-                if (DrawUnifiedButton(saveRect, "RimAgent.Goal.SaveButton".Translate(), ToolActionColor, ToolActionColor, enabled: true, GameFont.Tiny)) saveIndex = i;
-                if (DrawUnifiedButton(cancelRect, "RimAgent.Goal.CancelButton".Translate(), ControlBorderColor, TitleColor, enabled: true, GameFont.Tiny)) _editingGoal = -1;
-            }
-            else
-            {
-                Widgets.Label(textRect, goals[i]);
-                var removeRect = new Rect(textRect.xMax + GoalRowActionsWidth - GoalIconSize, y + 3f, GoalIconSize, GoalIconSize);
-                var editRect = new Rect(removeRect.x - GoalIconSize - 8f, y + 3f, GoalIconSize, GoalIconSize);
-                if (Widgets.ButtonImage(editRect, TexButton.Rename))
-                {
-                    _editingGoal = i;
-                    _goalEditBuffer = goals[i];
-                }
-                TooltipHandler.TipRegion(editRect, "RimAgent.Goal.EditTip".Translate());
-                if (Widgets.ButtonImage(removeRect, TexButton.Delete)) removeIndex = i;
-                TooltipHandler.TipRegion(removeRect, "RimAgent.Goal.RemoveTip".Translate());
-            }
-            y += h + GoalRowGap;
+            y += DrawGoalListRow(i, y, textWidth, _goalHeights[i], goals, ref saveIndex, ref removeIndex) + GoalRowGap;
         }
         Widgets.EndScrollView();
 
         if (saveIndex >= 0) SaveGoalEdit(component, session, saveIndex);
         else if (removeIndex >= 0) ConfirmRemoveGoal(component, session, removeIndex);
+    }
+
+    private float DrawGoalListRow(int index, float y, float textWidth, float h, IReadOnlyList<string> goals, ref int saveIndex, ref int removeIndex)
+    {
+        GUI.color = ToolTextColor;
+        Widgets.Label(new Rect(0f, y, GoalNumberWidth, h), (index + 1).ToString(CultureInfo.InvariantCulture) + ".");
+        GUI.color = Color.white;
+        var textRect = new Rect(GoalNumberWidth + GoalRowGap, y, textWidth, h);
+        float actionsX = textRect.xMax + GoalRowGap;
+        if (index == _editingGoal)
+        {
+            _goalEditBuffer = DrawGoalEditTextArea(textRect);
+            var saveRect = new Rect(actionsX, y, GoalRowActionsWidth / 2f - 2f, ControlsRowHeight - 2f);
+            var cancelRect = new Rect(saveRect.xMax + 4f, y, saveRect.width, saveRect.height);
+            if (DrawUnifiedButton(saveRect, "RimAgent.Goal.SaveButton".Translate(), ToolActionColor, ToolActionColor, enabled: true, GameFont.Tiny)) saveIndex = index;
+            if (DrawUnifiedButton(cancelRect, "RimAgent.Goal.CancelButton".Translate(), ControlBorderColor, TitleColor, enabled: true, GameFont.Tiny)) _editingGoal = -1;
+            return h;
+        }
+
+        Widgets.Label(textRect, goals[index]);
+        var removeRect = new Rect(textRect.xMax + GoalRowActionsWidth - GoalIconSize, y + 3f, GoalIconSize, GoalIconSize);
+        var editRect = new Rect(removeRect.x - GoalIconSize - 8f, y + 3f, GoalIconSize, GoalIconSize);
+        DrawGoalEditRemoveButtons(editRect, removeRect, index, goals[index], ref removeIndex, tinted: false);
+        return h;
+    }
+
+    private string DrawGoalEditTextArea(Rect rect)
+    {
+        GUI.SetNextControlName(GoalEditControlName);
+        return Widgets.TextArea(rect, _goalEditBuffer);
+    }
+
+    private void DrawGoalEditRemoveButtons(Rect editRect, Rect removeRect, int index, string goal, ref int removeIndex, bool tinted)
+    {
+        bool editClicked = tinted
+            ? Widgets.ButtonImage(editRect, TexButton.Rename, MutedTextColor, TitleColor)
+            : Widgets.ButtonImage(editRect, TexButton.Rename);
+        if (editClicked)
+        {
+            _editingGoal = index;
+            _goalEditBuffer = goal;
+        }
+        TooltipHandler.TipRegion(editRect, "RimAgent.Goal.EditTip".Translate());
+
+        bool removeClicked = tinted
+            ? Widgets.ButtonImage(removeRect, TexButton.Delete, MutedTextColor, FailColor)
+            : Widgets.ButtonImage(removeRect, TexButton.Delete);
+        if (removeClicked) removeIndex = index;
+        TooltipHandler.TipRegion(removeRect, "RimAgent.Goal.RemoveTip".Translate());
     }
 
     private void SaveGoalEdit(RimAgentGameComponent component, ColonyAgentSession session, int index)

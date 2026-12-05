@@ -26,7 +26,7 @@ public class TodoTests
 
         await session.SendAsync("plan the ship");
 
-        Assert.That(session.Todos, Is.EqualTo(new[] { new TodoSnapshot("研究反應爐", true), new TodoSnapshot("建造船體", false) }));
+        Assert.That(session.Todos, Is.EqualTo((TodoSnapshot[])[new TodoSnapshot("研究反應爐", IsComplete: true), new TodoSnapshot("建造船體", IsComplete: false)]));
     }
 
     [Test]
@@ -56,7 +56,7 @@ public class TodoTests
         ColonyAgentSession loaded = NewSession(new ScriptedChatClient());
         loaded.RestoreSerializedSession(saved);
 
-        Assert.That(loaded.Todos, Is.EqualTo(new[] { new TodoSnapshot("研究反應爐", false) }));
+        Assert.That(loaded.Todos, Is.EqualTo((TodoSnapshot[])[new TodoSnapshot("研究反應爐", IsComplete: false)]));
     }
 
     [Test]

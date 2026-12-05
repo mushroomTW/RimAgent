@@ -169,7 +169,7 @@ public partial class Window_Agent
         foreach (AgentSkill skill in catalog.Items)
         {
             string name = skill.Frontmatter.Name;
-            y += DrawPageRow(width, y, "skill:" + name, name, skill.Frontmatter.Description, null, out bool expanded);
+            y += DrawPageRow(width, y, "skill:" + name, name, skill.Frontmatter.Description, badge: null, out bool expanded);
             if (!expanded)
             {
                 y += PageRowGap;
@@ -295,7 +295,7 @@ public partial class Window_Agent
         if (files.Count == 0) return y + DrawPageBody(0f, y, width, "RimAgent.Page.Memory.Empty".Translate()) + 4f;
         foreach (MemoryFileInfo file in files)
         {
-            y += DrawPageRow(width, y, keyPrefix + file.Name, file.Name, file.Description, null, out bool expanded);
+            y += DrawPageRow(width, y, keyPrefix + file.Name, file.Name, file.Description, badge: null, out bool expanded);
             if (expanded) y += DrawMarkdown(keyPrefix + file.Name, store.TryRead(file.Name) ?? string.Empty, PageRowPad, y + 4f, width - PageRowPad * 2f) + 10f;
             else y += PageRowGap;
         }
@@ -331,6 +331,12 @@ public partial class Window_Agent
             return;
         }
 
+        float top = DrawMcpLoadHeader(body, mcp);
+        DrawMcpServerList(new Rect(body.x, top, body.width, body.yMax - top), servers);
+    }
+
+    private float DrawMcpLoadHeader(Rect body, McpManager? mcp)
+    {
         bool allowed = RimAgentMod.Settings?.GetAllow(ToolCategory.Mcp) ?? false;
         bool loading = _mcpLoad != null;
         string loadLabel = (loading ? "RimAgent.Page.Mcp.Loading" : "RimAgent.Page.Mcp.Load").Translate();
@@ -343,8 +349,11 @@ public partial class Window_Agent
         float top = loadRect.yMax + 10f;
         string? hint = !allowed ? "RimAgent.Page.Mcp.NotAllowed".Translate().ToString() : _mcpLoadError;
         if (hint != null) top += DrawPageBody(body.x, top, body.width, hint) + 8f;
+        return top;
+    }
 
-        var scroll = new Rect(body.x, top, body.width, body.yMax - top);
+    private void DrawMcpServerList(Rect scroll, IReadOnlyList<McpServerListing> servers)
+    {
         float width = BeginPageScroll(scroll);
         float y = 0f;
         foreach (McpServerListing state in servers)

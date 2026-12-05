@@ -424,7 +424,7 @@ public partial class Window_Agent
         List<SlashCommand> matches = SlashCommands.Match(_input);
         if (matches.Count > 0)
         {
-            DrawCommandPopup(bottom, matches, "/", null, command => AcceptSlash(session, command));
+            DrawCommandPopup(bottom, matches, "/", usage: null, command => AcceptSlash(session, command));
             return;
         }
         if (!SlashCommands.TryGetSubcommandToken(_input, out SlashCommand? parent, out string prefix)) return;

@@ -80,7 +80,7 @@ public static partial class TargetResolver
         }
 
         // 列表工具印成「[4] 储存区 1」，模型常把 id 和名稱一起抄回來；兩者指同一個才照 id。
-        if (NameWithListedId().Match(needle) is { Success: true } listed
+        if (NameWithListedId.Match(needle) is { Success: true } listed
             && int.TryParse(listed.Groups["id"].Value, CultureInfo.InvariantCulture, out int listedId)
             && candidates.FirstOrDefault(c => getId(c) == listedId) is { } named
             && getNames(named).Any(n => string.Equals(n, listed.Groups["name"].Value.Trim(), StringComparison.OrdinalIgnoreCase)))
@@ -187,5 +187,5 @@ public static partial class TargetResolver
     }
 
     [GeneratedRegex(@"^(?:\[(?<id>[0-9]+)\]\s*(?<name>.+)|(?<name>.+?)\s*\[(?<id>[0-9]+)\])$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex NameWithListedId();
+    private static partial Regex NameWithListedId { get; }
 }

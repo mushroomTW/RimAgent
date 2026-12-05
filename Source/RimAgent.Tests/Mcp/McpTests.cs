@@ -233,7 +233,7 @@ public class McpManagerTests
 
         IReadOnlyList<McpServerListing> states = manager.ServerStates();
 
-        Assert.That(states.Select(s => s.Name + ":" + s.State), Is.EquivalentTo(new[] { "a:idle", "b:disabled" }));
+        Assert.That(states.Select(s => s.Name + ":" + s.State), Is.EquivalentTo((string[])["a:idle", "b:disabled"]));
         Assert.That(_created, Is.Zero);
     }
 
@@ -247,7 +247,7 @@ public class McpManagerTests
 
         Assert.That(listed, Has.Count.EqualTo(1));
         Assert.That(listed[0].State, Is.EqualTo(McpServerListing.Running));
-        Assert.That(listed[0].Tools.Select(t => t.Name), Is.EqualTo(new[] { "fetch" }));
+        Assert.That(listed[0].Tools.Select(t => t.Name), Is.EqualTo((string[])["fetch"]));
 
         _fake.FailList = true;
         manager.Shutdown();
@@ -261,7 +261,7 @@ public class McpManagerTests
     public async Task ListServersConnectsAllServersAtOnce()
     {
         string path = Path.Combine(_root, "mcp.json");
-        File.WriteAllText(path, "{\"mcpServers\": {\"a\": {\"command\": \"c\"}, \"b\": {\"command\": \"c\"}}}");
+        await File.WriteAllTextAsync(path, "{\"mcpServers\": {\"a\": {\"command\": \"c\"}, \"b\": {\"command\": \"c\"}}}");
         var servers = new Dictionary<string, DelayedMcpServer> { ["a"] = new(), ["b"] = new() };
         var manager = new McpManager(path, entry => servers[entry.Name]);
 
@@ -269,7 +269,7 @@ public class McpManagerTests
 
         Assert.That(servers.Values.Select(s => s.ListCalls), Is.All.EqualTo(1), "第一個 server 還沒回應時第二個就該開始連線");
         foreach (DelayedMcpServer server in servers.Values) server.Ready.SetResult([]);
-        Assert.That((await listing).Select(l => l.Name), Is.EqualTo(new[] { "a", "b" }));
+        Assert.That((await listing).Select(l => l.Name), Is.EqualTo((string[])["a", "b"]));
         manager.Shutdown();
     }
 

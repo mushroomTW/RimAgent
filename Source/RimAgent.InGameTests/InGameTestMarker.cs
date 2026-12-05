@@ -14,7 +14,7 @@ namespace RimAgent.InGameTests;
 /// 啟動後照根節點的 tests 屬性（分號分隔，比對測試全名的子字串）叫 DevTools 跑那幾個測試。
 /// </summary>
 [StaticConstructorOnStartup]
-internal static class InGameTestMarker
+public static class InGameTestMarker
 {
     public const string MarkerFileName = "RimAgentInGameTest.xml";
     private const string PackageId = "GreenMushroom.RimAgent.InGameTests";

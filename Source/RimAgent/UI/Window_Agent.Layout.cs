@@ -94,21 +94,23 @@ public partial class Window_Agent
         }
     }
 
+    private readonly record struct IconButtonStyle(Color HoverFill, Color? HoverIcon = null, Color? ActiveIcon = null);
+
     private static bool NavButton(float x, ref float y, Texture2D icon, string tipKey, bool active)
     {
         var button = new Rect(x + (NavRailWidth - NavButtonSize) / 2f, y, NavButtonSize, NavButtonSize);
         y += NavButtonSize + 6f;
-        return IconButton(button, icon, NavIconSize, tipKey.Translate(), active, active ? NavActiveColor : DropdownHoverColor);
+        return IconButton(button, icon, NavIconSize, tipKey.Translate(), active, new IconButtonStyle(active ? NavActiveColor : DropdownHoverColor));
     }
 
-    private static bool IconButton(Rect rect, Texture2D icon, float iconSize, string? tip, bool active, Color hoverFill, Color? hoverIcon = null, Color? activeIcon = null)
+    private static bool IconButton(Rect rect, Texture2D icon, float iconSize, string? tip, bool active, IconButtonStyle style)
     {
         bool hover = Mouse.IsOver(rect);
         if (active) DrawRoundedBox(rect, NavActiveColor, Color.clear, 10f);
-        else if (hover) DrawRoundedBox(rect, hoverFill, Color.clear, 8f);
+        else if (hover) DrawRoundedBox(rect, style.HoverFill, Color.clear, 8f);
         GUI.color = active || hover ? TitleColor : MutedTextColor;
-        if (hover && hoverIcon.HasValue) GUI.color = hoverIcon.Value;
-        if (active && activeIcon.HasValue) GUI.color = activeIcon.Value;
+        if (hover && style.HoverIcon.HasValue) GUI.color = style.HoverIcon.Value;
+        if (active && style.ActiveIcon.HasValue) GUI.color = style.ActiveIcon.Value;
         GUI.DrawTexture(new Rect(rect.center.x - iconSize / 2f, rect.center.y - iconSize / 2f, iconSize, iconSize), icon);
         GUI.color = Color.white;
         if (tip != null) TooltipHandler.TipRegion(rect, tip);
@@ -350,7 +352,7 @@ public partial class Window_Agent
         IReadOnlyList<string> goals = component.Goals;
         if (goals.Count == 0)
         {
-            y = SidebarHeading(width, y, "RimAgent.Plan.Goals".Translate(), null);
+            y = SidebarHeading(width, y, "RimAgent.Plan.Goals".Translate(), trailing: null);
             return SidebarHint(width, y, "RimAgent.Plan.NoGoal".Translate());
         }
 
@@ -386,46 +388,12 @@ public partial class Window_Agent
     private float DrawSidebarGoalRows(float width, float y, RimAgentGameComponent component, ColonyAgentSession session, IReadOnlyList<string> goals)
     {
         if (_editingGoal >= goals.Count) _editingGoal = -1;
-        const float actionsWidth = GoalIconSize * 2f + 8f;
         int saveIndex = -1, removeIndex = -1;
         for (int i = 0; i < goals.Count; i++)
         {
-            if (i == _editingGoal)
-            {
-                Text.Font = GameFont.Small;
-                float h = Mathf.Max(GoalEditMinHeight, Text.CalcHeight(_goalEditBuffer, width) + 8f);
-                GUI.SetNextControlName(GoalEditControlName);
-                _goalEditBuffer = Widgets.TextArea(new Rect(0f, y, width, h), _goalEditBuffer);
-                y += h + 6f;
-                if (DrawPillButton(new Rect(0f, y, 64f, 24f), "RimAgent.Goal.SaveButton".Translate(), primary: true, radius: 8f)) saveIndex = i;
-                if (DrawPillButton(new Rect(70f, y, 64f, 24f), "RimAgent.Goal.CancelButton".Translate(), primary: false, radius: 8f)) _editingGoal = -1;
-                y += 24f + 10f;
-                continue;
-            }
-
-            // 第一個目標是現在在跑的，字放大；其餘排隊中的用一般字級。
-            Text.Font = i == 0 ? GameFont.Medium : GameFont.Small;
-            float textWidth = width - actionsWidth - 6f;
-            float rowHeight = Mathf.Max(GoalIconSize + 6f, Text.CalcHeight(goals[i], textWidth));
-            var row = new Rect(0f, y, width, rowHeight);
-            GUI.color = i == 0 ? TitleColor : ToolTextColor;
-            Widgets.Label(new Rect(0f, y, textWidth, rowHeight), goals[i]);
-            GUI.color = Color.white;
-            Text.Font = GameFont.Small;
-            if (Mouse.IsOver(row) || i == 0)
-            {
-                var editRect = new Rect(width - actionsWidth, y + 4f, GoalIconSize, GoalIconSize);
-                var removeRect = new Rect(editRect.xMax + 8f, y + 4f, GoalIconSize, GoalIconSize);
-                if (Widgets.ButtonImage(editRect, TexButton.Rename, MutedTextColor, TitleColor))
-                {
-                    _editingGoal = i;
-                    _goalEditBuffer = goals[i];
-                }
-                TooltipHandler.TipRegion(editRect, "RimAgent.Goal.EditTip".Translate());
-                if (Widgets.ButtonImage(removeRect, TexButton.Delete, MutedTextColor, FailColor)) removeIndex = i;
-                TooltipHandler.TipRegion(removeRect, "RimAgent.Goal.RemoveTip".Translate());
-            }
-            y += rowHeight + 6f;
+            y = i == _editingGoal
+                ? DrawSidebarGoalEditRow(width, y, i, ref saveIndex)
+                : DrawSidebarGoalDisplayRow(width, y, goals[i], i, ref removeIndex);
         }
 
         if (saveIndex >= 0) SaveGoalEdit(component, session, saveIndex);
@@ -433,10 +401,42 @@ public partial class Window_Agent
         return y;
     }
 
+    private float DrawSidebarGoalEditRow(float width, float y, int index, ref int saveIndex)
+    {
+        Text.Font = GameFont.Small;
+        float h = Mathf.Max(GoalEditMinHeight, Text.CalcHeight(_goalEditBuffer, width) + 8f);
+        _goalEditBuffer = DrawGoalEditTextArea(new Rect(0f, y, width, h));
+        y += h + 6f;
+        if (DrawPillButton(new Rect(0f, y, 64f, 24f), "RimAgent.Goal.SaveButton".Translate(), primary: true, radius: 8f)) saveIndex = index;
+        if (DrawPillButton(new Rect(70f, y, 64f, 24f), "RimAgent.Goal.CancelButton".Translate(), primary: false, radius: 8f)) _editingGoal = -1;
+        return y + 24f + 10f;
+    }
+
+    private float DrawSidebarGoalDisplayRow(float width, float y, string goal, int index, ref int removeIndex)
+    {
+        const float actionsWidth = GoalIconSize * 2f + 8f;
+        // 第一個目標是現在在跑的，字放大；其餘排隊中的用一般字級。
+        Text.Font = index == 0 ? GameFont.Medium : GameFont.Small;
+        float textWidth = width - actionsWidth - 6f;
+        float rowHeight = Mathf.Max(GoalIconSize + 6f, Text.CalcHeight(goal, textWidth));
+        var row = new Rect(0f, y, width, rowHeight);
+        GUI.color = index == 0 ? TitleColor : ToolTextColor;
+        Widgets.Label(new Rect(0f, y, textWidth, rowHeight), goal);
+        GUI.color = Color.white;
+        Text.Font = GameFont.Small;
+        if (Mouse.IsOver(row) || index == 0)
+        {
+            var editRect = new Rect(width - actionsWidth, y + 4f, GoalIconSize, GoalIconSize);
+            var removeRect = new Rect(editRect.xMax + 8f, y + 4f, GoalIconSize, GoalIconSize);
+            DrawGoalEditRemoveButtons(editRect, removeRect, index, goal, ref removeIndex, tinted: true);
+        }
+        return y + rowHeight + 6f;
+    }
+
     private static float DrawSidebarTodos(float width, float y, ColonyAgentSession session)
     {
         IReadOnlyList<TodoSnapshot> todos = session.Todos;
-        y = SidebarHeading(width, y, "RimAgent.Plan.Steps".Translate(), null);
+        y = SidebarHeading(width, y, "RimAgent.Plan.Steps".Translate(), trailing: null);
         if (todos.Count == 0) return SidebarHint(width, y, "RimAgent.Plan.NoSteps".Translate());
 
         bool activeShown = false;
@@ -470,7 +470,7 @@ public partial class Window_Agent
     private float DrawSidebarRecentTools(float width, float y, ColonyAgentSession session)
     {
         RefreshRecentTools(session.Transcript);
-        y = SidebarHeading(width, y, "RimAgent.Plan.RecentTools".Translate(), null);
+        y = SidebarHeading(width, y, "RimAgent.Plan.RecentTools".Translate(), trailing: null);
         if (_recentTools.Count == 0) return SidebarHint(width, y, "RimAgent.Plan.NoTools".Translate());
 
         Text.Font = GameFont.Tiny;

@@ -98,7 +98,11 @@ public sealed class AgentToolRegistry
 
         // 主選單工具少，開讀檔又是主選單的主要用途，不必先載入工具包。
         if (mainMenu) Register(new MainMenuSaveTools(world, gate), transcript, packable: false);
-        else RegisterGameTools(world, transcript, undo, gate, interjections, layoutsEnabled, combatAutopilot, defSemantic);
+        else
+        {
+            RegisterCoreGameTools(world, transcript, undo, gate, defSemantic);
+            RegisterColonyManagementTools(world, transcript, gate, interjections, layoutsEnabled, combatAutopilot);
+        }
         Register(new McpTools(mcp ?? new Mcp.McpManager(configPath: null), gate), transcript);
         Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
         foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
@@ -108,7 +112,7 @@ public sealed class AgentToolRegistry
         _outputReader = _tools.Single(t => t.Name == ToolOutputTools.ToolName);
     }
 
-    private void RegisterGameTools(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, PlayerInterjections? interjections, Func<bool>? layoutsEnabled, CombatAutopilot? combatAutopilot, DefSemanticIndex? defSemantic)
+    private void RegisterCoreGameTools(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, DefSemanticIndex? defSemantic)
     {
         Register(new ObserveTools(world, gate), transcript);
         Register(new DefLookupTools(world, defSemantic), transcript);
@@ -116,10 +120,14 @@ public sealed class AgentToolRegistry
         Register(new ChoiceTools(world, gate), transcript);
         Register(new QuestTools(world, gate), transcript);
         Register(new WorkTools(world, undo ?? new WorkUndoStack(), gate), transcript);
-        Register(new BuildTools(world, gate, layoutsEnabled), transcript);
         Register(new ShipTools(world), transcript);
         Register(new GizmoTools(world, gate), transcript);
         Register(new FloatMenuTools(world, gate), transcript);
+    }
+
+    private void RegisterColonyManagementTools(IGameWorld world, AgentTranscript transcript, ConfirmationGate? gate, PlayerInterjections? interjections, Func<bool>? layoutsEnabled, CombatAutopilot? combatAutopilot)
+    {
+        Register(new BuildTools(world, gate, layoutsEnabled), transcript);
         Register(new CombatTools(world, gate, combatAutopilot), transcript);
         Register(new TradeTools(world, gate), transcript);
         Register(new CaravanTools(world, gate), transcript);

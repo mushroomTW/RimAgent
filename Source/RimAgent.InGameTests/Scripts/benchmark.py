@@ -74,13 +74,7 @@ def short(text, limit=RESULT_CHARS):
     return text if len(text) <= limit else text[:limit] + "…"
 
 
-def report(backup):
-    summaries, tasks = load(backup)
-    print(f"# {backup}")
-    for s in summaries:
-        print(f"- run {s['run']} {s['model']} {s['reasoning']} tier={s['tier']} taskSet={s['taskSet']}: "
-              f"{s['passed']}/{s['total']} invalid={s['invalid']} tools={s['toolCalls']} failed={s['toolFailures']} "
-              f"inPerPass={s.get('inPerPass')} secondsPerPass={s.get('secondsPerPass')} seed={s.get('seed')}")
+def _print_task_summary(tasks):
     by_task = defaultdict(list)
     for t in tasks:
         by_task[(t["tier"], t["task"])].append(t)
@@ -94,6 +88,9 @@ def report(backup):
         print(f"| {tier}/{task} | {passed}/{len(valid)} | {len(runs) - len(valid)} | "
               f"{statistics.mean(r['tools'] for r in runs):.1f} | {sum(r['toolFailures'] for r in runs)} | "
               f"{statistics.mean(r['seconds'] for r in runs):.0f} | {short(details, 80)} |")
+
+
+def _print_tool_stats(tasks):
     calls, fails = Counter(), Counter()
     for t in tasks:
         for run_file in t["runFiles"]:
@@ -106,11 +103,74 @@ def report(backup):
     print("|---|---|---|---|")
     for tool, n in sorted(calls.items(), key=lambda p: (-fails[p[0]], -p[1])):
         print(f"| {tool} | {n} | {fails[tool]} | {fails[tool] / n:.0%} |")
+
+
+def _format_next_step(following):
+    if following is None:
+        return "（題目結束）"
+    status = "ok" if following.get("ok") else "FAIL"
+    return f"{following['tool']} {status}"
+
+
+def report(backup):
+    summaries, tasks = load(backup)
+    print(f"# {backup}")
+    for s in summaries:
+        print(f"- run {s['run']} {s['model']} {s['reasoning']} tier={s['tier']} taskSet={s['taskSet']}: "
+              f"{s['passed']}/{s['total']} invalid={s['invalid']} tools={s['toolCalls']} failed={s['toolFailures']} "
+              f"inPerPass={s.get('inPerPass')} secondsPerPass={s.get('secondsPerPass')} seed={s.get('seed')}")
+    _print_task_summary(tasks)
+    _print_tool_stats(tasks)
     print("\n## 每次工具失敗")
     for task, run_file, e, following in failures(tasks):
-        after = "（題目結束）" if following is None else f"{following['tool']} {'ok' if following.get('ok') else 'FAIL'}"
+        after = _format_next_step(following)
         print(f"- {task['task']} `{e['tool']}` {short(json.dumps(e.get('args', {}), ensure_ascii=False), 120)}\n"
               f"  → {short(e.get('result', ''))}\n  下一步：{after}（{os.path.basename(run_file)}）")
+
+
+def _collect_task_keys(data):
+    all_tasks = []
+    for _, tasks in data.values():
+        for t in tasks:
+            key = (t["tier"], t["task"])
+            if key not in all_tasks:
+                all_tasks.append(key)
+    return all_tasks
+
+
+def _task_counts_for_key(backups, data, key):
+    counts = []
+    for b in backups:
+        runs = [t for t in data[b][1] if (t["tier"], t["task"]) == key and not t["invalid"]]
+        counts.append((sum(1 for r in runs if r["ok"]), len(runs)))
+    return counts
+
+
+def _print_compare_tasks(backups, data, names):
+    all_tasks = _collect_task_keys(data)
+    print("\n| 題目 | " + " | ".join(names) + " |")
+    print("|---|" + "---|" * len(names))
+    for key in all_tasks:
+        counts = _task_counts_for_key(backups, data, key)
+        rates = {p / n for p, n in counts if n}
+        if len(rates) > 1 or any(p < n for p, n in counts):
+            print(f"| {key[0]}/{key[1]} | " + " | ".join(f"{p}/{n}" if n else "-" for p, n in counts) + " |")
+    print("\n（只列出各份結果不同或沒有全過的題目）")
+
+
+def _format_pass_rate(summaries):
+    p, t = sum(s["passed"] for s in summaries), sum(s["total"] for s in summaries)
+    return f"{p}/{t} ({p / t:.1%})" if t else "-"
+
+
+def _format_fail_rate(summaries):
+    c, f = sum(s["toolCalls"] for s in summaries), sum(s["toolFailures"] for s in summaries)
+    return f"{f}/{c} ({f / c:.1%})" if c else "-"
+
+
+def _format_per_pass(key, summaries):
+    values = [s[key] for s in summaries if s.get(key) is not None]
+    return f"{statistics.mean(values):,.1f}" if values else "-"
 
 
 def compare(backups):
@@ -123,44 +183,15 @@ def compare(backups):
     print("|---|" + "---|" * len(names))
 
     def metric(label, fn):
-        print(f"| {label} | " + " | ".join(fn(*data[b]) for b in backups) + " |")
+        print(f"| {label} | " + " | ".join(fn(data[b][0]) for b in backups) + " |")
 
-    def rate(summaries, _):
-        p, t = sum(s["passed"] for s in summaries), sum(s["total"] for s in summaries)
-        return f"{p}/{t} ({p / t:.1%})" if t else "-"
-
-    def fail_rate(summaries, _):
-        c, f = sum(s["toolCalls"] for s in summaries), sum(s["toolFailures"] for s in summaries)
-        return f"{f}/{c} ({f / c:.1%})" if c else "-"
-
-    def per_pass(key):
-        def fn(summaries, _):
-            values = [s[key] for s in summaries if s.get(key) is not None]
-            return f"{statistics.mean(values):,.1f}" if values else "-"
-        return fn
-
-    metric("輪數", lambda s, _: str(len(s)))
-    metric("模型", lambda s, _: ", ".join(sorted({x["model"] for x in s})))
-    metric("通過", rate)
-    metric("工具失敗", fail_rate)
-    metric("inPerPass", per_pass("inPerPass"))
-    metric("secondsPerPass", per_pass("secondsPerPass"))
-    all_tasks = []
-    for _, tasks in data.values():
-        for t in tasks:
-            if (t["tier"], t["task"]) not in all_tasks:
-                all_tasks.append((t["tier"], t["task"]))
-    print("\n| 題目 | " + " | ".join(names) + " |")
-    print("|---|" + "---|" * len(names))
-    for key in all_tasks:
-        counts = []
-        for b in backups:
-            runs = [t for t in data[b][1] if (t["tier"], t["task"]) == key and not t["invalid"]]
-            counts.append((sum(1 for r in runs if r["ok"]), len(runs)))
-        rates = {p / n for p, n in counts if n}
-        if len(rates) > 1 or any(p < n for p, n in counts):
-            print(f"| {key[0]}/{key[1]} | " + " | ".join(f"{p}/{n}" if n else "-" for p, n in counts) + " |")
-    print("\n（只列出各份結果不同或沒有全過的題目）")
+    metric("輪數", lambda s: str(len(s)))
+    metric("模型", lambda s: ", ".join(sorted({x["model"] for x in s})))
+    metric("通過", _format_pass_rate)
+    metric("工具失敗", _format_fail_rate)
+    metric("inPerPass", lambda s: _format_per_pass("inPerPass", s))
+    metric("secondsPerPass", lambda s: _format_per_pass("secondsPerPass", s))
+    _print_compare_tasks(backups, data, names)
 
 
 def backup(run_id, dest):

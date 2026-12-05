@@ -56,6 +56,9 @@ public sealed partial class BenchmarkComponent
         return [colonists.MaxBy(p => p.ageTracker.AgeBiologicalTicks), colonists.MaxBy(p => p.ageTracker.AgeChronologicalTicks)];
     }
 
+    private const string BlocksAllowedKey = "blocksAllowed";
+    private const string OthersAllowedKey = "othersAllowed";
+
     private static BenchTask BlocksFilterTask() =>
         new()
         {
@@ -67,18 +70,18 @@ public sealed partial class BenchmarkComponent
             Measure = map =>
             {
                 ThingFilter filter = (map.zoneManager.AllZones.FirstOrDefault(z => z.label == BlocksZoneLabel) as Zone_Stockpile)?.settings.filter;
-                if (filter == null) return new() { ["blocksAllowed"] = -1, ["othersAllowed"] = -1 };
+                if (filter == null) return new() { [BlocksAllowedKey] = -1, [OthersAllowedKey] = -1 };
                 HashSet<ThingDef> blocks = [.. ThingCategoryDefOf.StoneBlocks.DescendantThingDefs];
                 return new()
                 {
-                    ["blocksAllowed"] = blocks.Count(filter.Allows),
-                    ["othersAllowed"] = filter.AllowedThingDefs.Count(d => !blocks.Contains(d))
+                    [BlocksAllowedKey] = blocks.Count(filter.Allows),
+                    [OthersAllowedKey] = filter.AllowedThingDefs.Count(d => !blocks.Contains(d))
                 };
             },
             Check = (before, after, _) => Fails(
-                after["blocksAllowed"] == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{after["blocksAllowed"]} stone block type(s) still allowed"),
-                after["othersAllowed"] == before["othersAllowed"] ? null
-                    : string.Create(CultureInfo.InvariantCulture, $"other allowed items changed from {before["othersAllowed"]} to {after["othersAllowed"]}"))
+                after[BlocksAllowedKey] == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{after[BlocksAllowedKey]} stone block type(s) still allowed"),
+                after[OthersAllowedKey] == before[OthersAllowedKey] ? null
+                    : string.Create(CultureInfo.InvariantCulture, $"other allowed items changed from {before[OthersAllowedKey]} to {after[OthersAllowedKey]}"))
         };
 
     private static void SetAllDrafted(Map map, bool drafted)

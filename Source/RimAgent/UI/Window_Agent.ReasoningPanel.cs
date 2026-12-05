@@ -88,13 +88,13 @@ public partial class Window_Agent
             float iconRow = Pad - 2f;
             var auto = new Rect(Pad - 4f, iconRow, WindowControlSize, WindowControlSize);
             if (DecisionServiceFactory.CanUseDecisionModel()
-                && IconButton(auto, AutoReasoningTex, 18f, "RimAgent.Reasoning.RoutingTip".Translate(), routing, DropdownHoverColor, activeIcon: ToolActionColor))
+                && IconButton(auto, AutoReasoningTex, 18f, "RimAgent.Reasoning.RoutingTip".Translate(), routing, new IconButtonStyle(DropdownHoverColor, ActiveIcon: ToolActionColor)))
             {
                 if (routing) SetReasoning(settings, settings.reasoning);
                 else SetReasoningRouting(settings);
             }
             var reset = new Rect(inRect.width - Pad + 4f - WindowControlSize, iconRow, WindowControlSize, WindowControlSize);
-            if (IconButton(reset, ResetTex, 18f, "RimAgent.Reasoning.ResetTip".Translate(), active: false, DropdownHoverColor))
+            if (IconButton(reset, ResetTex, 18f, "RimAgent.Reasoning.ResetTip".Translate(), active: false, new IconButtonStyle(DropdownHoverColor)))
             {
                 SetReasoning(settings, ReasoningLevel.Auto);
             }
@@ -144,11 +144,16 @@ public partial class Window_Agent
                 DrawRoundedBox(knob, Color.white, Color.clear, KnobSize / 2f);
             }
 
+            HandleSliderDrag(track, settings, index, stopSpacing, StopX(0));
+        }
+
+        private void HandleSliderDrag(Rect track, RimAgentSettings settings, int index, float stopSpacing, float firstStopX)
+        {
             Event e = Event.current;
             if (e.type == EventType.MouseDown && e.button == 0 && Mouse.IsOver(track.ExpandedBy(0f, 6f))) _dragging = true;
             if (_dragging && (e.type == EventType.MouseDown || e.type == EventType.MouseDrag))
             {
-                int nearest = Mathf.Clamp(Mathf.RoundToInt((e.mousePosition.x - StopX(0)) / stopSpacing), 0, Stops.Length - 1);
+                int nearest = Mathf.Clamp(Mathf.RoundToInt((e.mousePosition.x - firstStopX) / stopSpacing), 0, Stops.Length - 1);
                 if (nearest != index) SetReasoning(settings, Stops[nearest]);
                 e.Use();
             }

@@ -31,11 +31,11 @@ internal sealed class LayoutProof
         // 待辦平常由模型呼叫工具產生；截圖直接填入快照。
         component.Session.Todos =
         [
-            new("確認飛船零件研究樹", true),
-            new("盤點鈾、塑鋼、高階零件", true),
-            new("研究飛船反應爐", false),
-            new("建造船體與冬眠艙 ×6", false),
-            new("撐過 15 天啟動防守", false)
+            new("確認飛船零件研究樹", IsComplete: true),
+            new("盤點鈾、塑鋼、高階零件", IsComplete: true),
+            new("研究飛船反應爐", IsComplete: false),
+            new("建造船體與冬眠艙 ×6", IsComplete: false),
+            new("撐過 15 天啟動防守", IsComplete: false)
         ];
 
         AgentUiDriver.CloseAgentWindow();

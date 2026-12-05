@@ -84,7 +84,7 @@ public sealed class McpManager
                 {
                     state = McpServerListing.Idle;
                 }
-                result.Add(new McpServerListing(entry.Name, state, [], null));
+                result.Add(new McpServerListing(entry.Name, state, [], Error: null));
             }
         }
         return result;
@@ -131,7 +131,7 @@ public sealed class McpManager
             used = connection.Item1;
             IList<McpServerTool> tools = connection.Item2
                                           ?? await connection.Item1.ListToolsAsync(cancellationToken).ConfigureAwait(false);
-            return new McpServerListing(entry.Name, McpServerListing.Running, [.. tools], null);
+            return new McpServerListing(entry.Name, McpServerListing.Running, [.. tools], Error: null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

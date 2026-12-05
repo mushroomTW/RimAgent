@@ -63,7 +63,7 @@ public static partial class GoalProgress
     {
         string progress = progressLog is not { Count: > 0 } ? string.Empty
             : "\n\nProgress notes from earlier turns on this goal, oldest first (your own earlier summaries, kept so they survive history compaction):\n<progress_log>\n"
-              + SecurityElement.Escape(string.Join("\n", progressLog)) + "\n</progress_log>";
+              + SecurityElement.Escape(string.Join('\n', progressLog)) + "\n</progress_log>";
         string confirmed = string.IsNullOrWhiteSpace(confirmationReport) ? string.Empty
             : "\n\nThe player responded to a confirmation from the previous turn. These are its actual execution results "
               + "(the earlier preview in conversation history is now stale):\n<confirmation_result>\n"

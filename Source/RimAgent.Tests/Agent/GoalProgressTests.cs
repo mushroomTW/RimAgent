@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -252,7 +253,7 @@ public class GoalProgressTests
         Assert.That(entry, Does.Not.Contain("[[GOAL"));
 
         var log = new System.Collections.Generic.List<string>();
-        for (int i = 1; i <= GoalProgress.MaxProgressEntries + 2; i++) GoalProgress.AppendProgress(log, "e" + i);
+        for (int i = 1; i <= GoalProgress.MaxProgressEntries + 2; i++) GoalProgress.AppendProgress(log, "e" + i.ToString(CultureInfo.InvariantCulture));
         Assert.That(log, Has.Count.EqualTo(GoalProgress.MaxProgressEntries));
         Assert.That(log[0], Is.EqualTo("e3"));
     }

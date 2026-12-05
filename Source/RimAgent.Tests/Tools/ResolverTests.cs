@@ -56,7 +56,7 @@ public class DefResolverTests
 
         Assert.That(r.Success, Is.False);
         Assert.That(r.Error, Does.Contain("简单食物").And.Contain("简单干肉饼"));
-        Assert.That(ambiguous, Is.EquivalentTo(new[] { defs[0], defs[1] }));
+        Assert.That(ambiguous, Is.EquivalentTo((DefInfo[])[defs[0], defs[1]]));
     }
 
     [Test]
@@ -395,6 +395,9 @@ public partial class TargetResolverTests
         Assert.That(TargetResolver.ResolveColonist("Oak [749]", colonists).Value?.Id, Is.EqualTo(749));
     }
 
+    [GeneratedRegex("CochlearImplant")]
+    private static partial Regex CochlearImplantRegex { get; }
+
     [Test]
     public void ClosestListsADefNameSharedByTwoKindsOnce()
     {
@@ -402,6 +405,6 @@ public partial class TargetResolverTests
 
         Result<DefInfo> result = DefResolver.Resolve("implant zzz", candidates, "def", string.Empty, out _);
 
-        Assert.That(Regex.Matches(result.Error, "CochlearImplant").Count, Is.EqualTo(1), result.Error);
+        Assert.That(CochlearImplantRegex.Count(result.Error), Is.EqualTo(1), result.Error);
     }
 }

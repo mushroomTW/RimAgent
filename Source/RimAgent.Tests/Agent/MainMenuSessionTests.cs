@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -61,13 +62,13 @@ public class MainMenuSessionTests
     }
 
     [Test]
-    public void MainMenuMemoryWritesOnlyGlobalFiles()
+    public async Task MainMenuMemoryWritesOnlyGlobalFiles()
     {
         var memory = new ScopedMemoryStore(new AgentMemoryStore(), new AgentMemoryStore(), saveScopeWritable: false);
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => memory.WriteAsync("plan.md", "x"));
-        Assert.DoesNotThrowAsync(() => memory.WriteAsync(MemoryScopes.GlobalPrefix + "prefs.md", "x"));
-        Assert.DoesNotThrowAsync(() => memory.WriteAsync(AgentMemoryStore.IndexFileName, "- prefs"), "provider 自己寫的索引要放行");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => memory.WriteAsync("plan.md", "x"));
+        await Assert.DoesNotThrowAsync(() => memory.WriteAsync(MemoryScopes.GlobalPrefix + "prefs.md", "x"));
+        await Assert.DoesNotThrowAsync(() => memory.WriteAsync(AgentMemoryStore.IndexFileName, "- prefs"), "provider 自己寫的索引要放行");
     }
 
     [Test]
@@ -75,7 +76,7 @@ public class MainMenuSessionTests
     {
         var world = new FakeGameWorld();
         world.SaveFiles.Add(new SaveSlotInfo { Name = "Ancient colony", WrittenUtcTicks = 1 });
-        for (int i = 0; i < 35; i++) world.SaveFiles.Add(new SaveSlotInfo { Name = "Recent " + i, WrittenUtcTicks = 1000 + i });
+        for (int i = 0; i < 35; i++) world.SaveFiles.Add(new SaveSlotInfo { Name = "Recent " + i.ToString(CultureInfo.InvariantCulture), WrittenUtcTicks = 1000 + i });
         var tools = new MainMenuSaveTools(world);
 
         Assert.That(tools.ListSaves(), Does.Not.Contain("Ancient colony").And.Contain("filter"));

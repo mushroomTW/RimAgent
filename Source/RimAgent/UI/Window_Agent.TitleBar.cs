@@ -77,14 +77,14 @@ public partial class Window_Agent
     private float DrawWindowControls(float right, float y, ColonyAgentSession session, bool sidebarShown)
     {
         var close = new Rect(right - WindowControlSize, y, WindowControlSize, WindowControlSize);
-        if (IconButton(close, CloseTex, 16f, null, active: false, CloseButHoverColor, EmergencyColor))
+        if (IconButton(close, CloseTex, 16f, tip: null, active: false, new IconButtonStyle(CloseButHoverColor, HoverIcon: EmergencyColor)))
         {
             Close();
             return close.x;
         }
 
         var collapse = new Rect(close.x - WindowControlSize - 2f, y, WindowControlSize, WindowControlSize);
-        if (IconButton(collapse, MinusTex, 16f, "RimAgent.Window.CollapseTip".Translate(), active: false, DropdownHoverColor))
+        if (IconButton(collapse, MinusTex, 16f, "RimAgent.Window.CollapseTip".Translate(), active: false, new IconButtonStyle(DropdownHoverColor)))
         {
             Collapse(session);
             return collapse.x;
@@ -92,7 +92,7 @@ public partial class Window_Agent
 
         var sidebar = new Rect(collapse.x - WindowControlSize - 2f, y, WindowControlSize, WindowControlSize);
         string tip = (sidebarShown ? "RimAgent.Plan.CloseTip" : "RimAgent.Plan.OpenTip").Translate();
-        if (IconButton(sidebar, SidebarToggleTex, 18f, tip, active: false, DropdownHoverColor)) ToggleSidebar();
+        if (IconButton(sidebar, SidebarToggleTex, 18f, tip, active: false, new IconButtonStyle(DropdownHoverColor))) ToggleSidebar();
 
         var gauge = new Rect(sidebar.x - WindowControlSize - 2f, y, WindowControlSize, WindowControlSize);
         DrawContextGaugeButton(gauge, session);

@@ -382,18 +382,25 @@ public partial class Window_Agent : Window
             return;
         }
 
-        float top = contentRect.y;
-        if (_capabilityWarning != null)
-        {
-            float warnHeight = Text.CalcHeight(_capabilityWarning, contentRect.width - 8f) + 8f;
-            var banner = new Rect(contentRect.x, top, contentRect.width, warnHeight);
-            DrawRoundedBox(banner, new Color(0.45f, 0.12f, 0.12f, 0.75f), EmergencyColor);
-            GUI.color = EmergencyColor;
-            Widgets.Label(banner.ContractedBy(4f), _capabilityWarning);
-            GUI.color = Color.white;
-            top += warnHeight + EntryGap;
-        }
+        float top = DrawCapabilityWarning(contentRect, contentRect.y);
+        DrawChatWorkspace(contentRect, top, component, session, sidebarShown);
+        DrawResizeHint(inRect);
+    }
 
+    private float DrawCapabilityWarning(Rect contentRect, float top)
+    {
+        if (_capabilityWarning == null) return top;
+        float warnHeight = Text.CalcHeight(_capabilityWarning, contentRect.width - 8f) + 8f;
+        var banner = new Rect(contentRect.x, top, contentRect.width, warnHeight);
+        DrawRoundedBox(banner, new Color(0.45f, 0.12f, 0.12f, 0.75f), EmergencyColor);
+        GUI.color = EmergencyColor;
+        Widgets.Label(banner.ContractedBy(4f), _capabilityWarning);
+        GUI.color = Color.white;
+        return top + warnHeight + EntryGap;
+    }
+
+    private void DrawChatWorkspace(Rect contentRect, float top, RimAgentGameComponent component, ColonyAgentSession session, bool sidebarShown)
+    {
         float composerWidth = Mathf.Min(contentRect.width, ComposerMaxWidth);
         float composerX = contentRect.center.x - composerWidth / 2f;
         var composer = new Rect(composerX, contentRect.yMax - ComposerHeight, composerWidth, ComposerHeight);
@@ -415,7 +422,6 @@ public partial class Window_Agent : Window
         DrawComposer(composer, component, session);
         DrawSlashPopup(popupAnchor, session);
         DrawSkillPopup(popupAnchor);
-        DrawResizeHint(inRect);
     }
 
     private static void DrawResizeHint(Rect inRect)
