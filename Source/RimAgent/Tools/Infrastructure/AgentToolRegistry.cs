@@ -84,7 +84,7 @@ public sealed class AgentToolRegistry
     }
 
 #pragma warning disable S107 // Tool registry aggregates all domain tool implementations
-    public AgentToolRegistry(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, Mcp.McpManager? mcp = null, IRiskChecker? classifier = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skills = null, PlayerInterjections? interjections = null, AgentActivityTracker? activity = null, Func<bool>? layoutsEnabled = null, FailureLoopGuard? loopGuard = null, CombatAutopilot? combatAutopilot = null, bool mainMenu = false)
+    public AgentToolRegistry(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, Mcp.McpManager? mcp = null, IRiskChecker? classifier = null, AgentMemoryStore? memory = null, Func<bool>? useLocalSearch = null, Func<string>? searxngUrl = null, Func<AgentSkillCatalog>? skills = null, PlayerInterjections? interjections = null, AgentActivityTracker? activity = null, Func<bool>? layoutsEnabled = null, FailureLoopGuard? loopGuard = null, CombatAutopilot? combatAutopilot = null, bool mainMenu = false, DefSemanticIndex? defSemantic = null)
 #pragma warning restore S107
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -98,7 +98,7 @@ public sealed class AgentToolRegistry
 
         // 主選單工具少，開讀檔又是主選單的主要用途，不必先載入工具包。
         if (mainMenu) Register(new MainMenuSaveTools(world, gate), transcript, packable: false);
-        else RegisterGameTools(world, transcript, undo, gate, interjections, layoutsEnabled, combatAutopilot);
+        else RegisterGameTools(world, transcript, undo, gate, interjections, layoutsEnabled, combatAutopilot, defSemantic);
         Register(new McpTools(mcp ?? new Mcp.McpManager(configPath: null), gate), transcript);
         Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
         foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
@@ -108,10 +108,10 @@ public sealed class AgentToolRegistry
         _outputReader = _tools.Single(t => t.Name == ToolOutputTools.ToolName);
     }
 
-    private void RegisterGameTools(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, PlayerInterjections? interjections, Func<bool>? layoutsEnabled, CombatAutopilot? combatAutopilot)
+    private void RegisterGameTools(IGameWorld world, AgentTranscript transcript, WorkUndoStack? undo, ConfirmationGate? gate, PlayerInterjections? interjections, Func<bool>? layoutsEnabled, CombatAutopilot? combatAutopilot, DefSemanticIndex? defSemantic)
     {
         Register(new ObserveTools(world, gate), transcript);
-        Register(new DefLookupTools(world), transcript);
+        Register(new DefLookupTools(world, defSemantic), transcript);
         Register(new MapOverviewTools(world), transcript);
         Register(new ChoiceTools(world, gate), transcript);
         Register(new QuestTools(world, gate), transcript);

@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using RimAgent.Game;
 
 namespace RimAgent.Tools;
@@ -14,6 +16,7 @@ public sealed class DefLookupTools
     private const int MaxAmbiguousShown = 4;
     private const int DefaultStatBudget = 30;
     private const int MaxDescriptionChars = 800;
+    private const int MaxSemanticShown = 5;
 
     private static readonly Dictionary<string, string> PlaceWorkerRules = new(StringComparer.Ordinal)
     {
@@ -25,23 +28,37 @@ public sealed class DefLookupTools
     };
 
     private readonly IDefLookupWorld _world;
+    private readonly DefSemanticIndex? _semantic;
 
-    public DefLookupTools(IDefLookupWorld world)
+    public DefLookupTools(IDefLookupWorld world, DefSemanticIndex? semantic = null)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
+        _semantic = semantic;
     }
 
     [AgentTool("lookup_def", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
-    [Description("Game encyclopedia, modded content included: looks up an item, building, plant, animal, floor, research project or health condition by name or defName. Reports description and stats; how to get it (recipes, harvest, mining, animals, traders); what uses it; research status, prerequisites and unlocks; hediff stages and lethality. Buildables add size, rotation, cost, ground support, builder skill, placement rules, power and interaction cell: use it before planning a layout. kind=mod describes an active mod by name or packageId: what it adds and which game code it patches.")]
-    public string LookupDef(
+    [Description("Game encyclopedia, modded content included: looks up an item, building, plant, animal, floor, research project, health condition, or workbench recipe or surgery by name or defName. Reports description and stats; how to get it (recipes, harvest, mining, animals, traders); what uses it; research status, prerequisites and unlocks; hediff stages and lethality. Buildables add size, rotation, cost, ground support, builder skill, placement rules, power and interaction cell: use it before planning a layout. kind=mod describes an active mod by name or packageId: what it adds and which game code it patches.")]
+    public async Task<string> LookupDefAsync(
         [Description("Name or defName, e.g. \"component\", \"ship reactor\", \"Ship_Engine\", \"plague\", \"microelectronics\".")] string name,
-        [Description("Optional: thing, terrain, research or hediff to narrow the search, or mod to look up a mod. Empty searches the first four.")] string kind = "",
-        [Description("Optional: a stat group to show in full, named as listed under \"More stat groups\", or \"all\". Empty shows the main groups.")] string detail = "")
+        [Description("Optional: thing, terrain, research, hediff or recipe (workbench bills and surgeries) to narrow the search, or mod to look up a mod. Empty searches all but mod, recipes last.")] string kind = "",
+        [Description("Optional: a stat group to show in full, named as listed under \"More stat groups\", or \"all\". Empty shows the main groups.")] string detail = "",
+        CancellationToken cancellationToken = default)
     {
+        string text = Lookup(name, kind, detail, out bool noMatch);
+        if (!noMatch || _semantic == null) return text;
+        return text + await SemanticHintAsync(name, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>只用名稱比對、不呼叫嵌入服務的版本。</summary>
+    public string LookupDef(string name, string kind = "", string detail = "") => Lookup(name, kind, detail, out _);
+
+    private string Lookup(string name, string kind, string detail, out bool noMatch)
+    {
+        noMatch = false;
         string wanted = (kind ?? string.Empty).Trim().ToLowerInvariant();
-        if (wanted.Length > 0 && wanted != DefLookupKind.Mod && !DefLookupKind.All.Contains(wanted, StringComparer.Ordinal))
+        if (wanted.Length > 0 && wanted is not (DefLookupKind.Mod or DefLookupKind.Recipe) && !DefLookupKind.All.Contains(wanted, StringComparer.Ordinal))
         {
-            return ToolText.Error($"unknown kind \"{kind}\"; use {string.Join(", ", DefLookupKind.All)}, {DefLookupKind.Mod} or leave it empty.");
+            return ToolText.Error($"unknown kind \"{kind}\"; use {string.Join(", ", DefLookupKind.All)}, {DefLookupKind.Recipe}, {DefLookupKind.Mod} or leave it empty.");
         }
 
         // 各種類的目錄合併後一起比對，名稱層級（精確 → 前綴 → 包含）才是全域的；再以參考對回種類。
@@ -49,10 +66,23 @@ public sealed class DefLookupTools
         List<DefInfo> candidates = CollectLookupCandidates(wanted, kindOf);
         Result<DefInfo> def = DefResolver.Resolve(name, candidates, wanted.Length > 0 ? wanted : "def", string.Empty, out IReadOnlyList<DefInfo> ambiguous, abbreviations: true);
         if (def.Success) return DescribeDef(def.Value, kindOf[def.Value], detail);
-        if (wanted.Length > 0 && wanted != DefLookupKind.Mod && DefResolver.IsNoMatch(def)) return def.Error + OtherKindHint(name, wanted);
-        if (ambiguous.Count is 0 or > MaxAmbiguousShown) return def.Error;
-        return string.Create(CultureInfo.InvariantCulture, $"\"{name.Trim()}\" matches {ambiguous.Count}; use the exact defName elsewhere.\n\n")
-            + string.Join("\n\n", ambiguous.Select(d => DescribeDef(d, kindOf[d], detail)));
+        if (wanted.Length == 0 && DefResolver.IsNoMatch(def))
+        {
+            Result<DefInfo> recipe = DefResolver.Resolve(name, _world.GetLookupCatalog(DefLookupKind.Recipe), DefLookupKind.Recipe, string.Empty, out IReadOnlyList<DefInfo> recipes, abbreviations: true);
+            if (recipe.Success) return DescribeDef(recipe.Value, DefLookupKind.Recipe, detail);
+            if (recipes.Count > 0) return DescribeAmbiguous(name, recipes, _ => DefLookupKind.Recipe, recipe.Error, detail);
+        }
+        noMatch = wanted != DefLookupKind.Mod && DefResolver.IsNoMatch(def);
+        if (wanted.Length > 0 && noMatch) return def.Error + OtherKindHint(name, wanted);
+        if (ambiguous.Count == 0) return def.Error;
+        return DescribeAmbiguous(name, ambiguous, d => kindOf[d], def.Error, detail);
+    }
+
+    private string DescribeAmbiguous(string name, IReadOnlyList<DefInfo> matches, Func<DefInfo, string> kindOf, string error, string detail)
+    {
+        if (matches.Count > MaxAmbiguousShown) return error;
+        return string.Create(CultureInfo.InvariantCulture, $"\"{name.Trim()}\" matches {matches.Count}; use the exact defName elsewhere.\n\n")
+            + string.Join("\n\n", matches.Select(d => DescribeDef(d, kindOf(d), detail)));
     }
 
     private string DescribeDef(DefInfo def, string resolvedKind, string detail)
@@ -76,10 +106,20 @@ public sealed class DefLookupTools
         return sb.ToString().TrimEnd('\r', '\n');
     }
 
+    /// <summary>語意備援只補候選、不直接選定：意思相近不代表就是玩家要的那個。</summary>
+    private async Task<string> SemanticHintAsync(string name, CancellationToken cancellationToken)
+    {
+        List<(DefInfo Def, string Kind)> pool = [.. DefLookupKind.All.Append(DefLookupKind.Recipe)
+            .SelectMany(k => _world.GetLookupCatalog(k).Select(d => (d, k)))];
+        IReadOnlyList<int> nearest = await _semantic!.FindAsync(name, [.. pool.Select(p => $"{p.Def.DefName} {p.Def.Label}")], MaxSemanticShown, cancellationToken).ConfigureAwait(false);
+        if (nearest.Count == 0) return string.Empty;
+        return " Closest in meaning: " + string.Join(", ", nearest.Select(i => $"{pool[i].Def.DefName} ({pool[i].Def.Label}), {pool[i].Kind}")) + ". Look one up by its defName and kind.";
+    }
+
     private string OtherKindHint(string name, string wanted)
     {
         var kindOf = new Dictionary<DefInfo, string>();
-        List<DefInfo> others = [.. CollectLookupCandidates(string.Empty, kindOf).Where(d => kindOf[d] != wanted)];
+        List<DefInfo> others = [.. CollectLookupCandidates(string.Empty, kindOf).Concat(CollectLookupCandidates(DefLookupKind.Recipe, kindOf)).Where(d => kindOf[d] != wanted)];
         Result<DefInfo> def = DefResolver.Resolve(name, others, "def", string.Empty, out IReadOnlyList<DefInfo> ambiguous, abbreviations: true);
         List<DefInfo> found = def.Success ? [def.Value] : [.. ambiguous.Take(MaxAmbiguousShown)];
         if (found.Count == 0) return string.Empty;

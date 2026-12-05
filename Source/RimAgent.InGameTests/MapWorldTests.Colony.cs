@@ -152,6 +152,25 @@ internal sealed partial class MapWorldTests
     }
 
     [Test]
+    public void HediffLookupNamesTheSurgeryThatInstallsIt()
+    {
+        if (DefDatabase<RecipeDef>.GetNamedSilentFail("InstallPegLeg") == null)
+        {
+            TestHelpers.Skip(nameof(HediffLookupNamesTheSurgeryThatInstallsIt), "no InstallPegLeg recipe");
+            return;
+        }
+        var tools = new RimAgent.Tools.DefLookupTools(_world);
+        string hediff = tools.LookupDef("PegLeg", DefLookupKind.Hediff);
+        string surgery = tools.LookupDef("InstallPegLeg", DefLookupKind.Recipe);
+
+        var failures = new List<string>();
+        if (!hediff.Contains("InstallPegLeg", StringComparison.Ordinal)) failures.Add("hediff lookup does not name the surgery: " + hediff);
+        if (!surgery.Contains("schedule_surgery", StringComparison.Ordinal)) failures.Add("recipe lookup does not point at schedule_surgery: " + surgery);
+        if (!surgery.Contains(ThingDefOf.WoodLog.label, StringComparison.Ordinal)) failures.Add("recipe lookup does not list the wood ingredient: " + surgery);
+        TestHelpers.AssertNone(failures, "peg leg surgery lookup");
+    }
+
+    [Test]
     public void SurgeryWithUnknownPartListsTheParts()
     {
         if (TestHelpers.SkipWithoutMap(nameof(SurgeryWithUnknownPartListsTheParts))) return;

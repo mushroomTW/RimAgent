@@ -43,10 +43,11 @@ internal sealed partial class RimWorldGameWorld
             DefLookupKind.Terrain => DefDatabase<TerrainDef>.AllDefsListForReading,
             DefLookupKind.Research => DefDatabase<ResearchProjectDef>.AllDefsListForReading,
             DefLookupKind.Hediff => DefDatabase<HediffDef>.AllDefsListForReading,
+            DefLookupKind.Recipe => DefDatabase<RecipeDef>.AllDefsListForReading,
             _ => null
         };
         if (defs == null) return [];
-        List<DefInfo> catalog = [.. defs.Select(d => new DefInfo(d.defName, d.label) { Note = d is ThingDef t ? t.category.ToString().ToLowerInvariant() : string.Empty })];
+        List<DefInfo> catalog = [.. defs.Select(d => new DefInfo(d.defName, d.label) { Note = CatalogNote(d) })];
         _lookupCatalogs[key] = catalog;
         return catalog;
     }
@@ -60,6 +61,7 @@ internal sealed partial class RimWorldGameWorld
             DefLookupKind.Terrain => DefDatabase<TerrainDef>.GetNamedSilentFail(defName),
             DefLookupKind.Research => DefDatabase<ResearchProjectDef>.GetNamedSilentFail(defName),
             DefLookupKind.Hediff => DefDatabase<HediffDef>.GetNamedSilentFail(defName),
+            DefLookupKind.Recipe => DefDatabase<RecipeDef>.GetNamedSilentFail(defName),
             _ => null
         };
         if (def == null) return null;
@@ -77,6 +79,7 @@ internal sealed partial class RimWorldGameWorld
             case ThingDef thing: facts.AddRange(ThingFacts(thing)); break;
             case ResearchProjectDef research: facts.AddRange(ResearchFacts(research)); break;
             case HediffDef hediff: facts.AddRange(HediffFacts(hediff)); break;
+            case RecipeDef recipe: facts.AddRange(RecipeDefFacts(recipe)); break;
         }
 
         return new DefLookupInfo
@@ -200,14 +203,41 @@ internal sealed partial class RimWorldGameWorld
 
     private static string RecipeFact(RecipeDef recipe, ThingDef product)
     {
-        List<string> benches = [.. recipe.AllRecipeUsers.Select(Name).Distinct(StringComparer.Ordinal)];
+        List<string> benches = Benches(recipe);
         var parts = new List<string> { benches.Count > 0 ? "at " + string.Join(", ", benches.Take(4)) : "no workbench lists it" };
-        if (!recipe.ingredients.NullOrEmpty()) parts.Add("ingredients " + string.Join(", ", recipe.ingredients.Select(i => i.SummaryFor(recipe))));
-        if (!recipe.skillRequirements.NullOrEmpty()) parts.Add("needs " + string.Join(", ", recipe.skillRequirements.Select(s => s.Summary)));
-        List<ResearchProjectDef> research = [.. new[] { recipe.researchPrerequisite }.Concat(recipe.researchPrerequisites ?? []).Where(r => r != null).Distinct()];
-        if (research.Count > 0) parts.Add("research " + string.Join(", ", research.Select(ResearchWithStatus)));
+        parts.AddRange(RecipeRequirements(recipe));
         int count = recipe.products.First(p => p.thingDef == product).count;
         return string.Create(CultureInfo.InvariantCulture, $"Made by \"{recipe.label ?? recipe.defName}\" ({string.Join("; ", parts)}) -> {count}.");
+    }
+
+    private static List<string> Benches(RecipeDef recipe) => [.. recipe.AllRecipeUsers.Select(Name).Distinct(StringComparer.Ordinal)];
+
+    private static IEnumerable<string> RecipeRequirements(RecipeDef recipe)
+    {
+        if (!recipe.ingredients.NullOrEmpty()) yield return "ingredients " + string.Join(", ", recipe.ingredients.Select(i => i.SummaryFor(recipe)));
+        if (!recipe.skillRequirements.NullOrEmpty()) yield return "needs " + string.Join(", ", recipe.skillRequirements.Select(s => s.Summary));
+        List<ResearchProjectDef> research = [.. new[] { recipe.researchPrerequisite }.Concat(recipe.researchPrerequisites ?? []).Where(r => r != null).Distinct()];
+        if (research.Count > 0) yield return "research " + string.Join(", ", research.Select(ResearchWithStatus));
+    }
+
+    private static IEnumerable<string> RecipeDefFacts(RecipeDef recipe)
+    {
+        if (recipe.IsSurgery)
+        {
+            string? parts = NameList((recipe.appliedOnFixedBodyParts ?? []).Select(p => p.label ?? p.defName)
+                .Concat((recipe.appliedOnFixedBodyPartGroups ?? []).Select(g => g.label ?? g.defName)), p => p);
+            yield return "Surgery: schedule it on a colonist with schedule_surgery" + (parts != null ? " (body parts: " + parts + ")" : string.Empty) + ".";
+        }
+        else
+        {
+            List<string> benches = Benches(recipe);
+            yield return benches.Count > 0 ? "Bill at " + string.Join(", ", benches.Take(4)) + "; add it with add_bill." : "No workbench lists it.";
+        }
+        foreach (string requirement in RecipeRequirements(recipe)) yield return char.ToUpperInvariant(requirement[0]) + requirement[1..] + ".";
+        string? products = NameList(recipe.products ?? [], p => string.Create(CultureInfo.InvariantCulture, $"{Name(p.thingDef)} x{p.count}"));
+        if (products != null) yield return "Makes: " + products + ".";
+        if (recipe.addsHediff != null) yield return "Adds: " + Name(recipe.addsHediff) + ".";
+        if (recipe.removesHediff != null) yield return "Removes: " + Name(recipe.removesHediff) + ".";
     }
 
     private static IEnumerable<string> ResearchFacts(ResearchProjectDef def)
@@ -229,6 +259,12 @@ internal sealed partial class RimWorldGameWorld
         if (def.lethalSeverity > 0f) yield return string.Create(CultureInfo.InvariantCulture, $"Lethal at severity {def.lethalSeverity:0.##}.");
         if (def.tendable) yield return "Can be tended by a doctor.";
         if (def.chronic) yield return "Chronic.";
+        List<RecipeDef> recipes = DefDatabase<RecipeDef>.AllDefsListForReading;
+        // 義肢、木腿這類 hediff 是手術裝上的，描述不提；模型查到這裡若沒有手術名，會以為要先研究、自己做義肢。
+        string? installs = NameList(recipes.Where(r => r.addsHediff == def), RecipeName);
+        if (installs != null) yield return "Installed by surgery: " + installs + "; schedule it with schedule_surgery.";
+        string? removes = NameList(recipes.Where(r => r.removesHediff == def), RecipeName);
+        if (removes != null) yield return "Removed by surgery: " + removes + ".";
         if (def.CompProps<HediffCompProperties_Immunizable>() != null) yield return "The body builds immunity against it; it is a race between immunity and severity.";
         if (def.stages != null && def.stages.Count > 1)
         {
@@ -262,6 +298,15 @@ internal sealed partial class RimWorldGameWorld
     }
 
     private static string Name(Def d) => d.label ?? d.defName;
+
+    private static string RecipeName(RecipeDef r) => $"{Name(r)} ({r.defName})";
+
+    private static string CatalogNote(Def def) => def switch
+    {
+        ThingDef thing => thing.category.ToString().ToLowerInvariant(),
+        RecipeDef recipe => recipe.IsSurgery ? "surgery" : "bill",
+        _ => string.Empty
+    };
 
     private static void AddNames(List<string> into, string how, IEnumerable<ThingDef> sources)
     {

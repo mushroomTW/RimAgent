@@ -31,4 +31,5 @@ public sealed class ColonyAgentSessionOptions
     public DecisionLedger? DecisionLedger { get; set; }
     /// <summary>主選單會話：只登錄不需要遊戲的工具，不提供 run_script。</summary>
     public bool MainMenu { get; set; }
+    public DefSemanticIndex? DefSemantic { get; set; }
 }

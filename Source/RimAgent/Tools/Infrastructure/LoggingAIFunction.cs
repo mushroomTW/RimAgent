@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -96,6 +97,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         CancellationToken cancellationToken)
     {
         NormalizeRectangleStart(arguments);
+        NormalizeNumberArguments(arguments);
         var entry = new TranscriptEntry
         {
             Kind = TranscriptKind.Tool,
@@ -157,9 +159,51 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         return missing.Length == 0 ? null : ToolText.Error($"missing argument(s): {string.Join(", ", missing)}. {Name} always needs: {string.Join(", ", names)} (pass \"\" for text that may be empty).");
     }
 
+    /// <summary>列表工具把 id 印成「[2]」，模型常原樣傳給整數參數；MEAI 10.11 轉不成數字時丟的 JsonException 不說是哪個參數。</summary>
+    private void NormalizeNumberArguments(AIFunctionArguments arguments)
+    {
+        if (!JsonSchema.TryGetProperty("properties", out JsonElement properties)) return;
+        foreach (string name in arguments.Keys.ToList())
+        {
+            if (!properties.TryGetProperty(name, out JsonElement property) || NumberType(property) is not { } type) continue;
+            if (ArgumentText(arguments[name]) is not { } text) continue;
+            string number = TargetResolver.StripIdDecoration(text.Trim());
+            if (type == "integer" && int.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out int whole)) arguments[name] = whole;
+            else if (type == "number" && double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double real)) arguments[name] = real;
+        }
+    }
+
+    private string? TextForNumberArgument(AIFunctionArguments arguments)
+    {
+        if (!JsonSchema.TryGetProperty("properties", out JsonElement properties)) return null;
+        foreach ((string name, object? value) in arguments)
+        {
+            if (properties.TryGetProperty(name, out JsonElement property) && NumberType(property) != null && ArgumentText(value) is { } text)
+            {
+                return ToolText.Error($"{name} must be a number, got \"{text}\".");
+            }
+        }
+        return null;
+    }
+
+    private static string? NumberType(JsonElement property)
+    {
+        if (!property.TryGetProperty("type", out JsonElement type)) return null;
+        IEnumerable<string?> types = type.ValueKind == JsonValueKind.Array ? type.EnumerateArray().Select(t => t.GetString()) : [type.GetString()];
+        return types.FirstOrDefault(t => t is "integer" or "number");
+    }
+
+    private static string? ArgumentText(object? value) => value switch
+    {
+        string s => s,
+        JsonElement { ValueKind: JsonValueKind.String } e => e.GetString(),
+        _ => null
+    };
+
     private ValueTask<object?> InvokeThroughGateAsync(AIFunctionArguments arguments, TranscriptEntry entry, string callKey, CancellationToken cancellationToken)
     {
         if (MissingArguments(arguments) is { } missing) return new ValueTask<object?>(missing);
+        if (TextForNumberArgument(arguments) is { } mistyped) return new ValueTask<object?>(mistyped);
         if (_gate != null && _gate.RequiresExplicitConfirmation(Name, callKey))
         {
             return new ValueTask<object?>(InvokeExplicitConfirmationAsync(_gate, arguments, cancellationToken));

@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using RimAgent.Game;
 
 namespace RimAgent.Tools;
 
-public static class TargetResolver
+public static partial class TargetResolver
 {
     public static readonly string[] EveryoneKeywords = ["all", "everyone", "*"];
 
@@ -76,6 +77,15 @@ public static class TargetResolver
         if (needle.Length == 0)
         {
             return Result<T>.Fail(emptyErrorMessage ?? $"Error: {kindLabel} is empty. Give a name or id.");
+        }
+
+        // 列表工具印成「[4] 储存区 1」，模型常把 id 和名稱一起抄回來；兩者指同一個才照 id。
+        if (NameWithListedId().Match(needle) is { Success: true } listed
+            && int.TryParse(listed.Groups["id"].Value, CultureInfo.InvariantCulture, out int listedId)
+            && candidates.FirstOrDefault(c => getId(c) == listedId) is { } named
+            && getNames(named).Any(n => string.Equals(n, listed.Groups["name"].Value.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result<T>.Ok(named);
         }
 
         if (int.TryParse(StripIdDecoration(needle), CultureInfo.InvariantCulture, out int id))
@@ -175,4 +185,7 @@ public static class TargetResolver
     {
         return string.Create(CultureInfo.InvariantCulture, $"[{c.Id}] {c.FullName}");
     }
+
+    [GeneratedRegex(@"^(?:\[(?<id>[0-9]+)\]\s*(?<name>.+)|(?<name>.+?)\s*\[(?<id>[0-9]+)\])$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex NameWithListedId();
 }

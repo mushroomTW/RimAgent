@@ -614,6 +614,12 @@ public partial class RimAgentGameComponent : GameComponent
         session.Transcript.EnsureInstructionIdAtLeast(maxId);
     }
 
+    // 目錄向量有幾千個，跨會話與讀檔共用；嵌入服務在第一次查不到名稱時才建立。
+    private static readonly DefSemanticIndex SharedDefSemantic = new(
+        () => RimLLMProvider.CreateEmbeddingGenerator(ColonyAgentSession.ModId),
+        () => RunLogWriter.DefaultFolder,
+        message => Log.Warning("[RimAgent] " + message));
+
     private ColonyAgentSession CreateSession()
     {
         IChatClient client = RimLLMProvider.CreateChatClient(ColonyAgentSession.ModId);
@@ -647,7 +653,8 @@ public partial class RimAgentGameComponent : GameComponent
                     SubagentModel = _ => settings.ResolveSubagentModel(_session?.CurrentAgentModel),
                     SubagentReasoning = () => settings.subagentReasoning
                 },
-                DecisionLedger = Ledger
+                DecisionLedger = Ledger,
+                DefSemantic = SharedDefSemantic
             });
         session.Reasoning = settings.reasoning;
         session.ReasoningRouting = settings.reasoningRouting;

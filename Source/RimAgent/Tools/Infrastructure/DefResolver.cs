@@ -118,6 +118,7 @@ public static partial class DefResolver
             .Where(x => x.Hits > 0)
             .OrderByDescending(x => x.Hits)
             .ThenBy(x => x.Def.DefName, StringComparer.OrdinalIgnoreCase)
+            .DistinctBy(x => x.Def.DefName, StringComparer.OrdinalIgnoreCase)
             .Take(MaxSuggestions)
             .Select(x => x.Def)];
         if (closest.Count == 0) return string.Empty;

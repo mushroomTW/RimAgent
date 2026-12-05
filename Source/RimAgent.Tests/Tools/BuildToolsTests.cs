@@ -661,6 +661,28 @@ public class BuildToolsTests
     }
 
     [Test]
+    public void SurgeriesAndBillsAreLookedUpAsRecipesAfterOtherKinds()
+    {
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Recipe, DefName = "InstallPegLeg", Label = "安装木腿", Facts = ["Surgery: schedule it on a colonist with schedule_surgery."] });
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Recipe, DefName = "Make_ComponentIndustrial", Label = "制作零部件" });
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Thing, DefName = "ComponentIndustrial", Label = "零部件" });
+
+        Assert.That(_lookup.LookupDef("install peg leg"), Does.StartWith("安装木腿 (InstallPegLeg), recipe").And.Contain("schedule_surgery"));
+        Assert.That(_lookup.LookupDef("InstallPegLeg", DefLookupKind.Thing), Does.StartWith("Error:").And.Contain("InstallPegLeg (安装木腿), recipe"));
+        Assert.That(_lookup.LookupDef("component"), Does.StartWith("零部件 (ComponentIndustrial), thing"));
+        Assert.That(_lookup.LookupDef("零部件", DefLookupKind.Recipe), Does.StartWith("制作零部件 (Make_ComponentIndustrial), recipe"));
+    }
+
+    [Test]
+    public void SeveralMatchingRecipesAreListedWhenKindIsEmpty()
+    {
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Recipe, DefName = "InstallBionicArm", Label = "安装仿生臂" });
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Recipe, DefName = "InstallBionicLeg", Label = "安装仿生腿" });
+
+        Assert.That(_lookup.LookupDef("install bionic"), Does.StartWith("\"install bionic\" matches 2").And.Contain("InstallBionicArm").And.Contain("InstallBionicLeg"));
+    }
+
+    [Test]
     public void LookupShowsDescriptionStatsFactsAndListsHiddenStatGroups()
     {
         var stats = new List<DefStatEntry>

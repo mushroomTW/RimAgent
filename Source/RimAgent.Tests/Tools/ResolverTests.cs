@@ -337,4 +337,32 @@ public partial class TargetResolverTests
             .Where(m => m.IsDefined(typeof(AgentToolAttribute), inherit: false))
             .SelectMany(m => m.GetParameters().Select(p => (m, p,
                 p.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), inherit: false).Cast<System.ComponentModel.DescriptionAttribute>().Select(d => d.Description))));
+    [Test]
+    public void ZoneNamedWithItsListedIdResolvesById()
+    {
+        List<ZoneInfo> zones = [new() { Id = 3, Label = "种植区 1" }, new() { Id = 4, Label = "储存区 1" }];
+
+        Assert.That(ZoneTools.ResolveZone("储存区 1 [4]", zones).Value?.Id, Is.EqualTo(4));
+        Assert.That(ZoneTools.ResolveZone("[4] 储存区 1", zones).Value?.Id, Is.EqualTo(4));
+        Assert.That(ZoneTools.ResolveZone("种植区 1 [4]", zones).Success, Is.False, "name and id point at different zones");
+    }
+
+    [Test]
+    public void ColonistNamedWithItsListedIdResolvesById()
+    {
+        List<ColonistInfo> colonists = [new() { Id = 748, Name = "Gennady", FullName = "Gennady Soto" }, new() { Id = 749, Name = "Oak", FullName = "Oak Lee" }];
+
+        Assert.That(TargetResolver.ResolveColonist("[748] Gennady Soto", colonists).Value?.Id, Is.EqualTo(748));
+        Assert.That(TargetResolver.ResolveColonist("Oak [749]", colonists).Value?.Id, Is.EqualTo(749));
+    }
+
+    [Test]
+    public void ClosestListsADefNameSharedByTwoKindsOnce()
+    {
+        List<DefInfo> candidates = [new("CochlearImplant", "人工耳蜗"), new("CochlearImplant", "人工耳蜗"), new("BionicEar", "仿生耳")];
+
+        Result<DefInfo> result = DefResolver.Resolve("implant zzz", candidates, "def", string.Empty, out _);
+
+        Assert.That(Regex.Matches(result.Error, "CochlearImplant").Count, Is.EqualTo(1), result.Error);
+    }
 }

@@ -123,6 +123,9 @@ public static class DefLookupKind
     public const string Hediff = "hediff";
     public const string Mod = "mod";
 
+    /// <summary>工作檯配方與手術；不在 <see cref="All"/>：空 kind 時先比其他種類，都找不到才比配方，免得「component」對到「製作零部件」。</summary>
+    public const string Recipe = "recipe";
+
     public static readonly IReadOnlyList<string> All = [Thing, Terrain, Research, Hediff];
 }
 

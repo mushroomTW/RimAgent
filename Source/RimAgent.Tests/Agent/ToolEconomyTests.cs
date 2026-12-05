@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
@@ -253,5 +254,37 @@ public class FailureLoopGuardTests
         var tool = new LoggingAIFunction(inner, new AgentTranscript(), new FakeGameWorld(), ToolCategory.Observe, ToolRisk.Query, gate: null);
         object result = await tool.InvokeAsync(new AIFunctionArguments());
         Assert.That(result.ToString(), Does.StartWith("Error: missing argument(s): caravan, option."));
+    }
+    [Test]
+    public async Task IdArgumentWrittenAsListedTextIsReadAsANumber()
+    {
+        AIFunction inner = AIFunctionFactory.Create((int table, int bill) => string.Create(CultureInfo.InvariantCulture, $"{table},{bill}"), "delete_bill");
+        var tool = new LoggingAIFunction(inner, new AgentTranscript(), new FakeGameWorld(), ToolCategory.Observe, ToolRisk.Query, gate: null);
+
+        object result = await tool.InvokeAsync(new AIFunctionArguments { ["table"] = JsonSerializer.SerializeToElement("[17587]"), ["bill"] = "#2" });
+
+        Assert.That(result.ToString(), Is.EqualTo("17587,2"));
+    }
+
+    [Test]
+    public async Task TextForANumberArgumentNamesTheArgument()
+    {
+        AIFunction inner = AIFunctionFactory.Create((int table, int bill) => string.Create(CultureInfo.InvariantCulture, $"{table},{bill}"), "delete_bill");
+        var tool = new LoggingAIFunction(inner, new AgentTranscript(), new FakeGameWorld(), ToolCategory.Observe, ToolRisk.Query, gate: null);
+
+        object result = await tool.InvokeAsync(new AIFunctionArguments { ["table"] = 1, ["bill"] = JsonSerializer.SerializeToElement("烹饪简单食物") });
+
+        Assert.That(result.ToString(), Does.StartWith("Error: bill must be a number").And.Contain("烹饪简单食物"));
+    }
+
+    [Test]
+    public async Task DecimalAndNullableNumberArgumentsWrittenAsTextAreConverted()
+    {
+        AIFunction inner = AIFunctionFactory.Create((double rate, int? limit) => string.Create(CultureInfo.InvariantCulture, $"{rate},{limit}"), "set_rate");
+        var tool = new LoggingAIFunction(inner, new AgentTranscript(), new FakeGameWorld(), ToolCategory.Observe, ToolRisk.Query, gate: null);
+
+        object result = await tool.InvokeAsync(new AIFunctionArguments { ["rate"] = JsonSerializer.SerializeToElement("0.5"), ["limit"] = "[3]" });
+
+        Assert.That(result.ToString(), Is.EqualTo("0.5,3"));
     }
 }
