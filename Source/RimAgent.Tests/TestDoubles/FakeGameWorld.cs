@@ -177,6 +177,8 @@ internal sealed partial class FakeGameWorld : IGameWorld
         new DefInfo("ComponentSpacer", "spacer component")
     ];
 
+    public IReadOnlyList<DefInfo> StorageCategories { get; set; } = [new DefInfo("Foods", "food"), new DefInfo("ResourcesRaw", "raw resources")];
+
     public IReadOnlyList<DefInfo> GrowablePlants { get; set; } =
     [
         new DefInfo("Plant_Rice", "水稻"), new DefInfo("Plant_Potato", "土豆"), new DefInfo("Plant_Corn", "玉米")

@@ -219,16 +219,17 @@ public sealed class WorkTools
     public string SetSchedule(
         [Description("Colonist names or ids separated by commas, or \"all\".")] string colonists,
         [Description("First hour, 0-23 (inclusive).")] int startHour,
-        [Description("Hour the range ends, 0-23 (exclusive); must differ from startHour, so a whole day takes two calls.")] int endHour,
+        [Description("Hour the range ends, 0-24 (exclusive): 24 means midnight, so 22 to 24 covers 22:00-23:59 and 0 to 24 the whole day.")] int endHour,
         [Description("Assignment: Anything, Work, Joy, Sleep or Meditate.")] string assignment)
     {
-        if (startHour < 0 || startHour > 23 || endHour < 0 || endHour > 23)
+        if (startHour < 0 || startHour > 23 || endHour < 0 || endHour > 24)
         {
-            return ToolText.Error("hours must be between 0 and 23.");
+            return ToolText.Error("startHour must be 0-23 and endHour 0-24.");
         }
-        if (startHour == endHour)
+        int count = startHour == 0 && endHour == 24 ? 24 : (endHour % 24 - startHour + 24) % 24;
+        if (count == 0)
         {
-            return ToolText.Error("startHour and endHour are the same; the range would be empty. Use 0 and 23 plus a second call to cover a full day.");
+            return ToolText.Error("startHour and endHour are the same hour; the range would be empty. Use 0 and 24 to cover a full day.");
         }
 
         Result<List<ColonistInfo>> pawns = TargetResolver.ResolveColonists(colonists, _world.GetColonists());
@@ -237,10 +238,10 @@ public sealed class WorkTools
         Result<DefInfo> assign = DefResolver.Resolve(assignment, _world.TimeAssignments, "time assignment");
         if (!assign.Success) return assign.Error;
 
-        var hours = new List<int>();
-        for (int h = startHour; h != endHour; h = (h + 1) % 24) hours.Add(h);
+        List<int> hours = [.. Enumerable.Range(startHour, count).Select(h => h % 24)];
+        int lastHour = hours[^1];
 
-        string schedulePreview = string.Create(CultureInfo.InvariantCulture, $"would set hours {startHour}-{(endHour + 23) % 24} ") +
+        string schedulePreview = string.Create(CultureInfo.InvariantCulture, $"would set hours {startHour}-{lastHour} ") +
             $"({hours.Count} hours) to {assign.Value.Label} for {ToolText.Names(pawns.Value)}.";
         string? blockedSchedule = ToolText.Blocked(_gate, schedulePreview);
         if (blockedSchedule != null) return blockedSchedule;
@@ -248,7 +249,7 @@ public sealed class WorkTools
         var failures = new List<string>();
         ApplyScheduleToColonists(pawns.Value, hours, assign.Value, failures);
 
-        string summary = string.Create(CultureInfo.InvariantCulture, $"Set hours {startHour}-{(endHour + 23) % 24} ({hours.Count} hours) to {assign.Value.Label} for {ToolText.Names(pawns.Value)}.");
+        string summary = string.Create(CultureInfo.InvariantCulture, $"Set hours {startHour}-{lastHour} ({hours.Count} hours) to {assign.Value.Label} for {ToolText.Names(pawns.Value)}.");
         return failures.Count == 0 ? summary : summary + " Failures: " + string.Join("; ", failures);
     }
 

@@ -47,6 +47,11 @@ internal sealed partial class RimWorldGameWorld
             .Where(d => d.category == ThingCategory.Item)
             .Select(d => new DefInfo(d.defName, d.label))]);
 
+    public IReadOnlyList<DefInfo> StorageCategories =>
+        _storageCategories ?? (_storageCategories = [.. DefDatabase<ThingCategoryDef>.AllDefsListForReading
+            .Where(c => c != ThingCategoryDefOf.Root && c.DescendantThingDefs.Any(d => d.category == ThingCategory.Item))
+            .Select(c => new DefInfo(c.defName, c.label))]);
+
     public IReadOnlyList<DefInfo> GrowablePlants =>
         _growablePlants ?? (_growablePlants = [.. DefDatabase<ThingDef>.AllDefsListForReading
             // 種植區只收 Ground 標籤（PlantUtility.CanSowOnGrower）；裝飾花卉、僅水耕的作物不算。
@@ -267,16 +272,19 @@ internal sealed partial class RimWorldGameWorld
         return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Deleted zone [{zoneId}] {label}. Stored items stay on the ground."));
     }
 
-    public CommandResult SetZoneFilter(int zoneId, IReadOnlyList<string>? allowDefNames, IReadOnlyList<string>? disallowDefNames)
+    public CommandResult SetZoneFilter(int zoneId, IReadOnlyList<string>? allowDefNames, IReadOnlyList<string>? disallowDefNames,
+        IReadOnlyList<string>? allowCategories, IReadOnlyList<string>? disallowCategories)
     {
         Zone? zone = Map.zoneManager.AllZones.FirstOrDefault(z => z.ID == zoneId);
         if (zone == null) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"no zone has id {zoneId}"));
         if (zone is not Zone_Stockpile stockpile) return CommandResult.Fail($"{zone.label} is not a stockpile and has no storage filter");
         List<string> allows = [.. (allowDefNames ?? [])];
         List<string> disallows = [.. (disallowDefNames ?? [])];
-        if (allows.Count == 0 && disallows.Count == 0) return CommandResult.Fail("nothing to allow or disallow");
-        var applied = new List<ThingDef>();
-        var removed = new List<ThingDef>();
+        List<string> allowCats = [.. (allowCategories ?? [])];
+        List<string> disallowCats = [.. (disallowCategories ?? [])];
+        if (allows.Count + disallows.Count + allowCats.Count + disallowCats.Count == 0) return CommandResult.Fail("nothing to allow or disallow");
+        string? unknownCategory = allowCats.Concat(disallowCats).FirstOrDefault(name => DefDatabase<ThingCategoryDef>.GetNamedSilentFail(name) == null);
+        if (unknownCategory != null) return CommandResult.Fail($"unknown item category {unknownCategory}");
         foreach (string defName in allows.Concat(disallows))
         {
             ThingDef? def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
@@ -284,23 +292,38 @@ internal sealed partial class RimWorldGameWorld
             // 與 StorageFilterables 一致：只有物品能放進儲存篩選器。
             if (def.category != ThingCategory.Item) return CommandResult.Fail($"{defName} is not a storable item");
         }
-        string? conflict = allows.FirstOrDefault(a => disallows.Any(d => string.Equals(a, d, StringComparison.OrdinalIgnoreCase)));
+        string? conflict = allows.Concat(allowCats).FirstOrDefault(a => disallows.Concat(disallowCats).Any(d => string.Equals(a, d, StringComparison.OrdinalIgnoreCase)));
         if (conflict != null) return CommandResult.Fail($"{conflict} is listed as both allowed and disallowed");
+        var applied = new List<string>();
+        var removed = new List<string>();
+        // 先套類別再套個別物品：「允許食物、禁止米」要米維持禁止。
+        foreach (string name in allowCats)
+        {
+            ThingCategoryDef cat = DefDatabase<ThingCategoryDef>.GetNamed(name);
+            stockpile.settings.filter.SetAllow(cat, allow: true);
+            applied.Add(cat.label + " (category)");
+        }
+        foreach (string name in disallowCats)
+        {
+            ThingCategoryDef cat = DefDatabase<ThingCategoryDef>.GetNamed(name);
+            stockpile.settings.filter.SetAllow(cat, allow: false);
+            removed.Add(cat.label + " (category)");
+        }
         foreach (string defName in allows)
         {
             ThingDef def = DefDatabase<ThingDef>.GetNamed(defName);
             stockpile.settings.filter.SetAllow(def, allow: true);
-            applied.Add(def);
+            applied.Add(def.label);
         }
         foreach (string defName in disallows)
         {
             ThingDef def = DefDatabase<ThingDef>.GetNamed(defName);
             stockpile.settings.filter.SetAllow(def, allow: false);
-            removed.Add(def);
+            removed.Add(def.label);
         }
         var parts = new List<string>();
-        if (applied.Count > 0) parts.Add("allows " + string.Join(", ", applied.Select(d => d.label).ToArray()));
-        if (removed.Count > 0) parts.Add("disallows " + string.Join(", ", removed.Select(d => d.label).ToArray()));
+        if (applied.Count > 0) parts.Add("allows " + string.Join(", ", applied));
+        if (removed.Count > 0) parts.Add("disallows " + string.Join(", ", removed));
         return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Zone [{zoneId}] {zone.label} now {string.Join("; ", parts.ToArray())}."));
     }
 

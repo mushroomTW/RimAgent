@@ -108,7 +108,24 @@ public class WorkToolsTests
     public void ScheduleSameHourIsAnError()
     {
         Assert.That(_tools.SetSchedule("all", 8, 8, "work"), Does.StartWith("Error:"));
-        Assert.That(_tools.SetSchedule("all", 8, 24, "work"), Does.StartWith("Error:"));
+        Assert.That(_tools.SetSchedule("all", 8, 25, "work"), Does.StartWith("Error:"));
+    }
+
+    [Test]
+    public void ScheduleEndingAt24RunsToMidnight()
+    {
+        string text = _tools.SetSchedule("all", 22, 24, "joy");
+
+        Assert.That(text, Does.Contain("22-23 (2 hours)"));
+        Assert.That(_world.Colonists[0].Timetable[23], Is.EqualTo("Joy"));
+        Assert.That(_world.Colonists[0].Timetable[0], Is.EqualTo("Anything"));
+    }
+
+    [Test]
+    public void ScheduleFrom0To24CoversTheWholeDay()
+    {
+        Assert.That(_tools.SetSchedule("all", 0, 24, "work"), Does.Contain("0-23 (24 hours)"));
+        Assert.That(_world.Colonists[0].Timetable, Has.All.EqualTo("Work"));
     }
 
     [Test]

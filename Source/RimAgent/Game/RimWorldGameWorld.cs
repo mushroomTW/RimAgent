@@ -92,6 +92,7 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
     private IReadOnlyList<DefInfo>? _prisonerInteractionModes;
     private IReadOnlyList<DefInfo>? _animalTraining;
     private IReadOnlyList<DefInfo>? _storageFilterables;
+    private IReadOnlyList<DefInfo>? _storageCategories;
     private IReadOnlyList<DefInfo>? _growablePlants;
 
     private static Map Map => Find.CurrentMap;

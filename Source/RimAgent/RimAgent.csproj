@@ -91,6 +91,7 @@
   <!-- WithCulture=false：Autonomous.en.md 的 .en 會被 AssignCulture 當成文化碼而改放到附屬組件。 -->
   <ItemGroup>
     <EmbeddedResource Include="Prompts\*.md" LogicalName="RimAgent.Prompts.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="Tools\Infrastructure\ChineseVariants.txt" LogicalName="RimAgent.ChineseVariants.txt" WithCulture="false" />
   </ItemGroup>
 
   <!--

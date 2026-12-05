@@ -20,6 +20,45 @@ public class DefResolverTests
         new("DoubleBed", "double bed")
     ];
 
+    [TestCase("安裝木腿", "InstallPegLeg")]
+    [TestCase("鋼鐵", "Steel")]
+    public void TraditionalNameMatchesSimplifiedLabel(string input, string expected)
+    {
+        DefInfo[] defs = [new("InstallPegLeg", "安装木腿"), new("Steel", "钢铁"), new("WoodLog", "木材")];
+
+        Assert.That(DefResolver.Resolve(input, defs, "item").Value?.DefName, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void TraditionalMissSuggestsTheSimplifiedNeighbour()
+    {
+        DefInfo[] defs = [new("Steel", "钢铁"), new("WoodLog", "木材")];
+
+        Result<DefInfo> r = DefResolver.Resolve("鐵礦", defs, "item");
+
+        Assert.That(r.Error, Does.Contain("\"鐵礦\"").And.Contain("Steel"));
+    }
+
+    [Test]
+    public void SimplifiedNameMatchesTraditionalLabel()
+    {
+        DefInfo[] defs = [new("Steel", "鋼鐵"), new("WoodLog", "木材")];
+
+        Assert.That(DefResolver.Resolve("钢铁", defs, "item").Value?.DefName, Is.EqualTo("Steel"));
+    }
+
+    [Test]
+    public void ScriptFoldedAmbiguityListsOriginalLabels()
+    {
+        DefInfo[] defs = [new("MealSimple", "简单食物"), new("PemmicanSimple", "简单干肉饼"), new("Steel", "钢铁")];
+
+        Result<DefInfo> r = DefResolver.Resolve("簡單", defs, "item", string.Empty, out IReadOnlyList<DefInfo> ambiguous);
+
+        Assert.That(r.Success, Is.False);
+        Assert.That(r.Error, Does.Contain("简单食物").And.Contain("简单干肉饼"));
+        Assert.That(ambiguous, Is.EquivalentTo(new[] { defs[0], defs[1] }));
+    }
+
     [Test]
     public void ExactDefNameWins_CaseInsensitive()
     {

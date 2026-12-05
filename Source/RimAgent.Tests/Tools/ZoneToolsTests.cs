@@ -145,6 +145,31 @@ public class ZoneToolsTests
     }
 
     [Test]
+    public void CategoryNameSetsTheWholeCategory()
+    {
+        _world.StorageFilterables = [.. _world.StorageFilterables, new DefInfo("MealSimple", "simple food"), new DefInfo("MealFine", "fine food")];
+
+        string text = _tools.SetZoneFilter("1", "food", "steel");
+
+        Assert.That(text, Is.EqualTo("Zone [1] Storage now allows food (category); disallows steel."));
+        Assert.That(_world.Calls, Does.Contain("SetZoneFilter(1,+Foods)"));
+    }
+
+    [Test]
+    public void CategoryBothAllowedAndDisallowedIsAnError()
+    {
+        Assert.That(_tools.SetZoneFilter("1", "raw resources", "raw resources"), Does.StartWith("Error:").And.Contain("both allowed and disallowed"));
+    }
+
+    [Test]
+    public void ItemNameStillWinsOverCategory()
+    {
+        _tools.SetZoneFilter("1", "corn", string.Empty);
+
+        Assert.That(_world.Calls, Does.Contain("SetZoneFilter(1)"));
+    }
+
+    [Test]
     public void AllowOnlySaysOtherItemsStayAllowed()
     {
         Assert.That(_tools.SetZoneFilter("1", "corn", string.Empty), Does.Contain("disallow"));

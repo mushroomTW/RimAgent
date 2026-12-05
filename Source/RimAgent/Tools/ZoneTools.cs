@@ -135,7 +135,7 @@ public sealed class ZoneTools
     }
 
     [AgentTool("set_zone_filter", ToolCategory.Zone, ToolRisk.Safe)]
-    [Description("Allows and/or disallows items in a stockpile's storage filter, e.g. allow \"corn, rice\", disallow \"steel\". Name at least one item on either side.")]
+    [Description("Allows and/or disallows items in a stockpile's storage filter, e.g. allow \"corn, rice\", disallow \"steel\". An item category such as \"meals\" or \"raw resources\" sets every item in it. Name at least one item on either side.")]
     public string SetZoneFilter(
         [Description("Zone id in square brackets from list_zones, or its label.")] string zone,
         [Description("Items to allow, comma-separated; empty allows nothing new.")] string allow = "",
@@ -154,19 +154,25 @@ public sealed class ZoneTools
         }
 
         var parts = new List<string>();
-        if (allows.Value.Count > 0) parts.Add("allow " + string.Join(", ", allows.Value.Select(d => d.Label)));
-        if (disallows.Value.Count > 0) parts.Add("disallow " + string.Join(", ", disallows.Value.Select(d => d.Label)));
+        if (allows.Value.Count > 0) parts.Add("allow " + string.Join(", ", allows.Value.Select(FilterLabel)));
+        if (disallows.Value.Count > 0) parts.Add("disallow " + string.Join(", ", disallows.Value.Select(FilterLabel)));
         string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would change zone [{target.Value.Id}] {target.Value.Label}'s filter: {string.Join("; ", parts)}."));
         if (blocked != null) return blocked;
 
         CommandResult result = _world.SetZoneFilter(
             target.Value.Id,
-            [.. allows.Value.Select(d => d.DefName)],
-            [.. disallows.Value.Select(d => d.DefName)]);
+            [.. allows.Value.Where(d => d.Note != CategoryNote).Select(d => d.DefName)],
+            [.. disallows.Value.Where(d => d.Note != CategoryNote).Select(d => d.DefName)],
+            [.. allows.Value.Where(d => d.Note == CategoryNote).Select(d => d.DefName)],
+            [.. disallows.Value.Where(d => d.Note == CategoryNote).Select(d => d.DefName)]);
         if (!result.Success) return ToolText.Error(result.Message);
         if (disallows.Value.Count == 0) return result.Message + " Other items keep their setting (a new stockpile allows almost everything); name them in disallow to keep them out.";
         return result.Message;
     }
+
+    private const string CategoryNote = "category";
+
+    private static string FilterLabel(DefInfo def) => def.Note == CategoryNote ? def.Label + " (category)" : def.Label;
 
     private static string? CanonicalKind(string? kind)
     {
@@ -188,11 +194,22 @@ public sealed class ZoneTools
         {
             string name = part.Trim();
             if (name.Length == 0) continue;
-            Result<DefInfo> def = DefResolver.Resolve(name, _world.StorageFilterables, "stored item");
-            if (!def.Success) return Result<List<DefInfo>>.Fail(def.Error);
-            if (!defs.Exists(d => string.Equals(d.DefName, def.Value.DefName, StringComparison.OrdinalIgnoreCase)))
+            Result<DefInfo> item = DefResolver.Resolve(name, _world.StorageFilterables, "stored item");
+            DefInfo def;
+            if (item.Success)
             {
-                defs.Add(def.Value);
+                def = item.Value;
+            }
+            else
+            {
+                // 物品優先，免得「肉」這類名稱從單一物品變成整個類別；物品對不上或不唯一時才試類別。
+                Result<DefInfo> category = DefResolver.Resolve(name, _world.StorageCategories, "item category");
+                if (!category.Success) return Result<List<DefInfo>>.Fail(item.Error);
+                def = new DefInfo(category.Value.DefName, category.Value.Label) { Note = CategoryNote };
+            }
+            if (!defs.Exists(d => d.Note == def.Note && string.Equals(d.DefName, def.DefName, StringComparison.OrdinalIgnoreCase)))
+            {
+                defs.Add(def);
             }
         }
         return Result<List<DefInfo>>.Ok(defs);

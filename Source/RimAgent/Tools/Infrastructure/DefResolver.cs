@@ -24,6 +24,30 @@ public static partial class DefResolver
     /// <param name="abbreviations">接受省略中間字詞的 defName；會動手的工具不要開，免得做到別的東西上。</param>
     public static Result<DefInfo> Resolve(string input, IReadOnlyList<DefInfo> candidates, string kindLabel, string defPrefix, out IReadOnlyList<DefInfo> ambiguous, bool abbreviations = false)
     {
+        Result<DefInfo> result = ResolveInScript(input, candidates, kindLabel, defPrefix, out ambiguous, abbreviations);
+        return IsNoMatch(result) ? ResolveScriptFolded(input, candidates, kindLabel, defPrefix, ref ambiguous, abbreviations) ?? result : result;
+    }
+
+    // 玩家常用繁體下指令，遊戲名稱卻是簡體（或反過來），兩邊都折成簡體再比一次。
+    private static Result<DefInfo>? ResolveScriptFolded(string input, IReadOnlyList<DefInfo> candidates, string kindLabel, string defPrefix, ref IReadOnlyList<DefInfo> ambiguous, bool abbreviations)
+    {
+        string original = (input ?? string.Empty).Trim();
+        if (!original.Any(IsCjk)) return null;
+        string needle = ChineseScript.Fold(original);
+        List<DefInfo> folded = [.. candidates.Select(c => new DefInfo(c.DefName, ChineseScript.Fold(c.Label)) { Note = c.Note })];
+        if (needle == original && !folded.Where((f, i) => !ReferenceEquals(f.Label, candidates[i].Label)).Any()) return null;
+
+        Result<DefInfo> result = ResolveInScript(needle, folded, kindLabel, defPrefix, out IReadOnlyList<DefInfo> foldedAmbiguous, abbreviations);
+        // 折過的 Closest 才找得到跨字體的近似名稱；訊息裡仍寫玩家原本的字。
+        if (IsNoMatch(result)) return Result<DefInfo>.Fail(result.Error.Replace($"\"{needle}\"", $"\"{original}\"", StringComparison.Ordinal));
+        DefInfo Original(DefInfo f) => candidates[folded.IndexOf(f)];
+        ambiguous = [.. foldedAmbiguous.Select(Original)];
+        if (result.Success) return Result<DefInfo>.Ok(Original(result.Value));
+        return ambiguous.Count > 0 ? Ambiguous(original, [.. ambiguous], kindLabel, out ambiguous) : result;
+    }
+
+    private static Result<DefInfo> ResolveInScript(string input, IReadOnlyList<DefInfo> candidates, string kindLabel, string defPrefix, out IReadOnlyList<DefInfo> ambiguous, bool abbreviations)
+    {
         ambiguous = [];
         string needle = (input ?? string.Empty).Trim();
         if (needle.Length == 0)

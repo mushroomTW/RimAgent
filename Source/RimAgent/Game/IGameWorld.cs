@@ -60,6 +60,7 @@ public interface IGameWorld : IDefLookupWorld
     IReadOnlyList<DefInfo> AnimalTraining { get; }
     IReadOnlyList<AllowedAreaInfo> AllowedAreas { get; }
     IReadOnlyList<DefInfo> StorageFilterables { get; }
+    IReadOnlyList<DefInfo> StorageCategories { get; }
     IReadOnlyList<DefInfo> GrowablePlants { get; }
     IReadOnlyList<DefInfo> GetTableRecipes(int tableId);
     IReadOnlyList<DefInfo> SurgeryRecipes { get; }
@@ -119,7 +120,8 @@ public interface IGameWorld : IDefLookupWorld
     /// <summary>新增儲藏／種植區：矩形含邊界，任一格越界或已有區域即整筆不做。</summary>
     CommandResult AddZone(string kind, CellRectSpec rect, string plantDefName);
     CommandResult DeleteZone(int zoneId);
-    CommandResult SetZoneFilter(int zoneId, IReadOnlyList<string> allowDefNames, IReadOnlyList<string> disallowDefNames);
+    CommandResult SetZoneFilter(int zoneId, IReadOnlyList<string> allowDefNames, IReadOnlyList<string> disallowDefNames,
+        IReadOnlyList<string> allowCategories, IReadOnlyList<string> disallowCategories);
     CommandResult AddBill(int tableId, string recipeDefName, int count, BillRepeatKind repeatMode = BillRepeatKind.Count);
     CommandResult DeleteBill(int tableId, int index);
     CommandResult ScheduleSurgery(SurgeryRequest request);

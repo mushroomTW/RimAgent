@@ -167,16 +167,22 @@ internal sealed partial class FakeGameWorld
         return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Deleted zone [{zoneId}] {zone.Label}. Stored items stay on the ground."));
     }
 
-    public CommandResult SetZoneFilter(int zoneId, IReadOnlyList<string> allowDefNames, IReadOnlyList<string> disallowDefNames)
+    public CommandResult SetZoneFilter(int zoneId, IReadOnlyList<string> allowDefNames, IReadOnlyList<string> disallowDefNames,
+        IReadOnlyList<string> allowCategories, IReadOnlyList<string> disallowCategories)
     {
-        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"SetZoneFilter({zoneId})"));
+        var categories = (allowCategories ?? []).Select(c => "+" + c).Concat((disallowCategories ?? []).Select(c => "-" + c)).ToList();
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"SetZoneFilter({zoneId}{string.Concat(categories.Select(c => "," + c))})"));
         ZoneInfo zone = Zones.FirstOrDefault(z => z.Id == zoneId);
         if (zone == null) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"no zone has id {zoneId}"));
         if (!string.Equals(zone.Kind, "Stockpile", StringComparison.OrdinalIgnoreCase))
             return CommandResult.Fail($"{zone.Label} is a growing zone and has no storage filter");
         var allows = (allowDefNames ?? []).ToList();
         var disallows = (disallowDefNames ?? []).ToList();
-        if (allows.Count == 0 && disallows.Count == 0) return CommandResult.Fail("nothing to allow or disallow");
+        if (allows.Count == 0 && disallows.Count == 0 && categories.Count == 0) return CommandResult.Fail("nothing to allow or disallow");
+        string unknownCategory = categories.Select(c => c[1..]).FirstOrDefault(c => !StorageCategories.Any(s => s.DefName == c));
+        if (unknownCategory != null) return CommandResult.Fail($"unknown item category {unknownCategory}");
+        string conflict = (allowCategories ?? []).FirstOrDefault(a => (disallowCategories ?? []).Contains(a));
+        if (conflict != null) return CommandResult.Fail($"{conflict} is listed as both allowed and disallowed");
         foreach (string defName in allows.Concat(disallows))
         {
             if (!StorageFilterables.Any(d => string.Equals(d.DefName, defName, StringComparison.OrdinalIgnoreCase)))
@@ -190,8 +196,11 @@ internal sealed partial class FakeGameWorld
         foreach (string defName in allows) banned.Remove(defName);
         foreach (string defName in disallows) banned.Add(defName);
         var parts = new List<string>();
-        if (allows.Count > 0) parts.Add("allows " + string.Join(", ", allows.Select(ItemLabel).ToArray()));
-        if (disallows.Count > 0) parts.Add("disallows " + string.Join(", ", disallows.Select(ItemLabel).ToArray()));
+        string CategoryLabel(string defName) => (StorageCategories.FirstOrDefault(c => c.DefName == defName)?.Label ?? defName) + " (category)";
+        List<string> allowed = [.. (allowCategories ?? []).Select(CategoryLabel), .. allows.Select(ItemLabel)];
+        List<string> disallowed = [.. (disallowCategories ?? []).Select(CategoryLabel), .. disallows.Select(ItemLabel)];
+        if (allowed.Count > 0) parts.Add("allows " + string.Join(", ", allowed));
+        if (disallowed.Count > 0) parts.Add("disallows " + string.Join(", ", disallowed));
         return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Zone [{zoneId}] {zone.Label} now {string.Join("; ", parts.ToArray())}."));
     }
 

@@ -171,6 +171,41 @@ internal sealed partial class MapWorldTests
     }
 
     [Test]
+    public void StockpileFilterTakesACategoryAndAFailedCallChangesNothing()
+    {
+        if (TestHelpers.SkipWithoutMap(nameof(StockpileFilterTakesACategoryAndAFailedCallChangesNothing))) return;
+        Map map = Find.CurrentMap;
+        IntVec3 cell = map.AllCells.FirstOrDefault(c => c.Standable(map) && c.GetEdifice(map) == null && map.zoneManager.ZoneAt(c) == null);
+        var zone = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager);
+        map.zoneManager.RegisterZone(zone);
+        zone.AddCell(cell);
+        try
+        {
+            ThingFilter filter = zone.settings.filter;
+            filter.SetDisallowAll();
+            var failures = new List<string>();
+            if (!_world.StorageCategories.Any(c => c.DefName == ThingCategoryDefOf.Foods.defName)) failures.Add("StorageCategories lacks Foods");
+
+            var tools = new RimAgent.Tools.ZoneTools(_world);
+            string conflict = tools.SetZoneFilter(zone.ID.ToString(CultureInfo.InvariantCulture), ThingCategoryDefOf.Foods.label + ", " + ThingDefOf.RawPotatoes.label, ThingDefOf.RawPotatoes.label);
+            if (!conflict.StartsWith("Error:", StringComparison.Ordinal)) failures.Add("conflict was not refused: " + conflict);
+            if (filter.Allows(ThingDefOf.MealSimple)) failures.Add("a refused call still allowed the Foods category");
+
+            string text = tools.SetZoneFilter(zone.ID.ToString(CultureInfo.InvariantCulture), ThingCategoryDefOf.Foods.label, ThingDefOf.RawPotatoes.label);
+            if (!filter.Allows(ThingDefOf.MealSimple)) failures.Add("Foods category did not allow simple meals: " + text);
+            if (filter.Allows(ThingDefOf.RawPotatoes)) failures.Add("the item disallowed with its category stayed allowed: " + text);
+
+            RimAgent.Tools.Result<DefInfo> steel = RimAgent.Tools.DefResolver.Resolve("鋼鐵", [new DefInfo("Steel", "钢铁")], "item");
+            if (steel.Value?.DefName != "Steel") failures.Add("Traditional name did not fold onto the Simplified label; is the variant table embedded? " + steel.Error);
+            TestHelpers.AssertNone(failures, "stockpile category filter");
+        }
+        finally
+        {
+            zone.Delete();
+        }
+    }
+
+    [Test]
     public void SurgeryWithUnknownPartListsTheParts()
     {
         if (TestHelpers.SkipWithoutMap(nameof(SurgeryWithUnknownPartListsTheParts))) return;
