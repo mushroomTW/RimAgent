@@ -87,7 +87,6 @@ public partial class Window_Agent
             GUI.color = Color.white;
             Text.Anchor = TextAnchor.UpperLeft;
             Text.Font = GameFont.Small;
-            TooltipHandler.TipRegion(modelRect, string.IsNullOrEmpty(settings.agentModel) ? "RimAgent.Model.DefaultTip".Translate().ToString() : settings.agentModel);
             if (Widgets.ButtonInvisible(modelRect)) _openModelMenu();
 
             var track = new Rect(Pad, inRect.height - Pad - TrackHeight, inRect.width - Pad * 2f, TrackHeight);

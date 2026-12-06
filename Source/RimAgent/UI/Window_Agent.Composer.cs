@@ -328,9 +328,6 @@ public partial class Window_Agent
         var options = new List<FloatMenuOption>
         {
             new("RimAgent.Model.Default".Translate(), () => SetModel(settings, string.Empty))
-            {
-                tooltip = new TipSignal("RimAgent.Model.DefaultTip".Translate())
-            }
         };
         foreach (string entry in ModelSlots.ConfiguredModels())
         {

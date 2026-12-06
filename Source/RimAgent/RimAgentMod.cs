@@ -96,7 +96,7 @@ public partial class RimAgentMod : Mod
     private static void MainMenuOnGUIPostfix()
     {
         if (LongEventHandler.AnyEventNowOrWaiting) return;
-        Window_Agent.EnsureMainMenuIcon();
+        Window_Agent.EnsureFloatingIcon();
     }
 
     public override void WriteSettings()

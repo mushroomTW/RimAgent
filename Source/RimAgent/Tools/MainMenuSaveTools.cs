@@ -46,7 +46,7 @@ public sealed class MainMenuSaveTools
     }
 
     [AgentTool("load_save", ToolCategory.Save, ToolRisk.Confirm, RequiresMap = false)]
-    [Description("Loads a save from list_saves and starts playing it. This main-menu conversation stops there; the save keeps its own conversation.")]
+    [Description("Loads a save from list_saves and starts playing it. If that save has no RimAgent conversation yet, this conversation continues into the game; otherwise the save keeps its own conversation.")]
     public string LoadSave([Description("Save name from list_saves.")] string save)
     {
         string name = (save ?? string.Empty).Trim();
@@ -57,6 +57,6 @@ public sealed class MainMenuSaveTools
         if (blocked != null) return blocked;
 
         CommandResult result = _world.LoadGame(target.Name);
-        return result.Success ? $"Loading {target.Name}. This run ends now." : ToolText.Error(result.Message);
+        return result.Success ? $"Loading {target.Name}." : ToolText.Error(result.Message);
     }
 }

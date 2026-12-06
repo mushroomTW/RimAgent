@@ -231,4 +231,30 @@ public class ImageAttachingTests
 
         Assert.That(session.ImageInputEnabled, Is.False);
     }
+
+    [Test]
+    public async Task ImageOnlyInstructionSendsImageWithoutEmptyHistoryMessage()
+    {
+        var inner = new ScriptedChatClient().Reply("I see the button.").Reply("Next turn ok.");
+        var session = new ColonyAgentSession(inner, new FakeGameWorld(), () => ToolPermissions.All, 8,
+            visionLookup: _ => true) { PreferredModel = "Test:vision" };
+
+        string reply = await session.SendAsync(string.Empty, images: [Image]);
+
+        Assert.That(reply, Is.EqualTo("I see the button."));
+        Assert.That(inner.CallCount, Is.EqualTo(1));
+        ChatMessage sentUser = inner.ReceivedMessages[0].Last(m => m.Role == ChatRole.User);
+        Assert.That(sentUser.Contents.OfType<DataContent>().Select(c => c.Data.ToArray()), Is.EqualTo((byte[][])[Image]));
+        Assert.That(sentUser.Text, Is.Not.Empty, "對話歷史不能留下空字串的使用者訊息，否則下一輪會被供應商拒收");
+
+        TranscriptEntry userEntry = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.User);
+        Assert.That(userEntry.Text, Is.Empty, "純貼圖不應顯示空白文字氣泡");
+        Assert.That(userEntry.Images, Has.Count.EqualTo(1));
+
+        string followUp = await session.SendAsync("follow up");
+        Assert.That(followUp, Is.EqualTo("Next turn ok."));
+        ChatMessage historicalUser = inner.ReceivedMessages[1].First(m => m.Role == ChatRole.User);
+        Assert.That(historicalUser.Text, Is.Not.Empty);
+        Assert.That(historicalUser.Contents.OfType<DataContent>(), Is.Empty, "下一輪不再重送舊圖片");
+    }
 }

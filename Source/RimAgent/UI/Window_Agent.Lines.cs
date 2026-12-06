@@ -240,8 +240,8 @@ public partial class Window_Agent
         }
         if (entry.Kind == TranscriptKind.User && entry.Images is { Count: > 0 })
         {
-            into.Add(new TranscriptLine { Kind = LineKind.UserImages, Height = UserImagePreviewHeight, Entry = entry });
-            total += UserImagePreviewHeight + EntryGap;
+            into.Add(new TranscriptLine { Kind = LineKind.UserImages, Height = UserImagePreviewHeight, Entry = entry, TurnStart = turnStart });
+            total += UserImagePreviewHeight + EntryGap + (turnStart ? TurnGap : 0f);
         }
         string? screenshotPath = collapsedGroup ? null : TranscriptScreenshot.TryGetPath(entry, GenFilePaths.ScreenshotFolderPath);
         if (screenshotPath != null)
@@ -305,7 +305,7 @@ public partial class Window_Agent
                     string body = ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose;
                     yield return (autoTag + body, LineKind.Text);
                 }
-                else
+                else if (!string.IsNullOrEmpty(entry.Text))
                 {
                     // 靠右的氣泡本身就標明是玩家說的，不再加標籤。
                     yield return (ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose, LineKind.PlayerBubble);

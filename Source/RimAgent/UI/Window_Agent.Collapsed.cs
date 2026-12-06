@@ -15,32 +15,17 @@ namespace RimAgent.UI;
 
 public partial class Window_Agent
 {
-    private const float MainMenuIconMargin = 16f;
+    private const float FloatingIconMargin = 16f;
 
-    /// <summary>主選單沒有底欄按鈕：沒開視窗時放一個收合頭像在右下角（右上角有 Ludeon 標誌），點開就能用。</summary>
-    internal static void EnsureMainMenuIcon()
+    internal bool IsCollapsed => _collapsed;
+
+    internal static void EnsureFloatingIcon()
     {
-        if (_mainMenuIconDismissed || Find.WindowStack.WindowOfType<Window_Agent>() != null) return;
-        Find.WindowStack.Add(new Window_Agent { _startAsMainMenuIcon = true });
+        if (Find.WindowStack.WindowOfType<Window_Agent>() != null) return;
+        Find.WindowStack.Add(new Window_Agent { _startAsFloatingIcon = true });
     }
 
-    private bool _startAsMainMenuIcon;
-
-    /// <summary>玩家在主選單關掉視窗就不再補回頭像，直到下次進出遊戲。</summary>
-    private static bool _mainMenuIconDismissed;
-
-    private static void DismissMainMenuIcon()
-    {
-        if (_mainMenuIconDismissed) return;
-        _mainMenuIconDismissed = true;
-        RimAgentGameComponent.GameTornDown += RestoreMainMenuIcon;
-    }
-
-    private static void RestoreMainMenuIcon()
-    {
-        RimAgentGameComponent.GameTornDown -= RestoreMainMenuIcon;
-        _mainMenuIconDismissed = false;
-    }
+    private bool _startAsFloatingIcon;
 
     private void Collapse(ColonyAgentSession session)
     {

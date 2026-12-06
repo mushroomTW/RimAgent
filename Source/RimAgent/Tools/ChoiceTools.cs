@@ -23,7 +23,7 @@ public sealed class ChoiceTools
     }
 
     [AgentTool("list_pending_choices", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
-    [Description("Lists events waiting for the player's decision: choice letters (a wanderer asking to join, refugees, ransom demands and the like), open dialogs and confirmation boxes, and game screens waiting for input (world map tile and destination pickers, map target pickers, menus, ritual and ceremony starts, transporter loading, new colony selection, gravship landing), each with an id, its text, numbered options and when it expires. Answer them with choose_option.")]
+    [Description("Lists what is currently waiting for a click or decision: on the main menu, main-menu buttons (New colony, Dev: Quick test, Load game dialog, Options, Mods, Credits, Quit) and open sub-windows; in game, choice letters (a wanderer asking to join, refugees, ransom demands and the like), open dialogs and confirmation boxes, and game screens waiting for input (world map tile and destination pickers, map target pickers, menus, ritual and ceremony starts, transporter loading, new colony selection, gravship landing). Each item has an id, text, numbered options and optional expiry. Answer with choose_option.")]
     public string ListPendingChoices()
     {
         IReadOnlyList<PendingChoiceInfo> choices = _world.GetPendingChoices();

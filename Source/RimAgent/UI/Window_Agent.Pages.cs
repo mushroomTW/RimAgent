@@ -82,13 +82,12 @@ public partial class Window_Agent
         Text.WordWrap = false;
         Widgets.Label(new Rect(rect.x, rect.y, _pageTitleWidth, 32f), title.Truncate(_pageTitleWidth));
         Text.WordWrap = true;
-        Text.Font = GameFont.Tiny;
+        Text.Font = GameFont.Small;
         GUI.color = MutedTextColor;
         float h = Text.CalcHeight(description, rect.width);
-        Widgets.Label(new Rect(rect.x, rect.y + 32f, rect.width, h), description);
+        Widgets.Label(new Rect(rect.x, rect.y + 34f, rect.width, h), description);
         GUI.color = Color.white;
-        Text.Font = GameFont.Small;
-        return Mathf.Max(PageHeaderHeight, 32f + h + 12f);
+        return Mathf.Max(PageHeaderHeight, 34f + h + 12f);
     }
 
     /// <summary>頁面內容用捲動區；回傳內容寬度，畫完要呼叫 EndPageScroll 記下高度。</summary>
@@ -108,34 +107,30 @@ public partial class Window_Agent
     private float DrawPageRow(float width, float y, string key, string title, string? subtitle, string? badge, out bool expanded)
     {
         expanded = ExpandedItem == key;
-        float textWidth = width - PageRowPad * 2f - (badge != null ? MeasureTiny(badge) + 16f : 0f);
-        Text.Font = GameFont.Tiny;
-        float subHeight = string.IsNullOrEmpty(subtitle) ? 0f : Text.CalcHeight(subtitle, textWidth);
         Text.Font = GameFont.Small;
-        float height = PageRowPad * 2f + 22f + subHeight;
+        float badgeWidth = badge != null ? Mathf.Ceil(Text.CalcSize(badge).x) + 16f : 0f;
+        float textWidth = width - PageRowPad * 2f - badgeWidth;
+        float subHeight = string.IsNullOrEmpty(subtitle) ? 0f : Text.CalcHeight(subtitle, textWidth);
+        float height = PageRowPad * 2f + 24f + subHeight;
         var row = new Rect(0f, y, width, height);
         if (expanded) DrawRoundedBox(row, ActiveRowColor, Color.clear, 10f);
         else if (Mouse.IsOver(row)) DrawRoundedBox(row, DropdownHoverColor, Color.clear, 10f);
 
         GUI.color = TitleColor;
         Text.WordWrap = false;
-        Widgets.Label(new Rect(PageRowPad, y + PageRowPad, textWidth, 22f), title.Truncate(textWidth));
+        Widgets.Label(new Rect(PageRowPad, y + PageRowPad, textWidth, 24f), "<b>" + EscapeRichText(title.Truncate(textWidth)) + "</b>");
         Text.WordWrap = true;
         if (subHeight > 0f)
         {
-            Text.Font = GameFont.Tiny;
             GUI.color = MutedTextColor;
-            Widgets.Label(new Rect(PageRowPad, y + PageRowPad + 22f, textWidth, subHeight), subtitle);
-            Text.Font = GameFont.Small;
+            Widgets.Label(new Rect(PageRowPad, y + PageRowPad + 24f, textWidth, subHeight), subtitle);
         }
         if (badge != null)
         {
-            Text.Font = GameFont.Tiny;
             Text.Anchor = TextAnchor.MiddleRight;
             GUI.color = MutedTextColor;
-            Widgets.Label(new Rect(width - PageRowPad - 120f, y + PageRowPad, 120f, 22f), badge);
+            Widgets.Label(new Rect(width - PageRowPad - badgeWidth, y + PageRowPad, badgeWidth, 24f), badge);
             Text.Anchor = TextAnchor.UpperLeft;
-            Text.Font = GameFont.Small;
         }
         GUI.color = Color.white;
         if (Widgets.ButtonInvisible(row)) ExpandedItem = expanded ? null : key;
@@ -144,12 +139,11 @@ public partial class Window_Agent
 
     private static float DrawPageBody(float x, float y, float width, string text)
     {
-        Text.Font = GameFont.Tiny;
+        Text.Font = GameFont.Small;
         float h = Text.CalcHeight(text, width);
         GUI.color = ToolTextColor;
         Widgets.Label(new Rect(x, y, width, h), text);
         GUI.color = Color.white;
-        Text.Font = GameFont.Small;
         return h;
     }
 
@@ -169,7 +163,7 @@ public partial class Window_Agent
         foreach (AgentSkill skill in catalog.Items)
         {
             string name = skill.Frontmatter.Name;
-            y += DrawPageRow(width, y, "skill:" + name, name, skill.Frontmatter.Description, badge: null, out bool expanded);
+            y += DrawPageRow(width, y, "skill:" + name, SkillLabel(name), SkillDescription(name, skill.Frontmatter.Description), badge: null, out bool expanded);
             if (!expanded)
             {
                 y += PageRowGap;
@@ -291,7 +285,7 @@ public partial class Window_Agent
     private float DrawMemorySection(float width, float y, string title, string keyPrefix, AgentMemoryStore store)
     {
         IReadOnlyList<MemoryFileInfo> files = MemoryFiles(store);
-        y = SidebarHeading(width, y, title, files.Count.ToString(CultureInfo.InvariantCulture));
+        y = SidebarHeading(width, y, title, files.Count.ToString(CultureInfo.InvariantCulture), GameFont.Small);
         if (files.Count == 0) return y + DrawPageBody(0f, y, width, "RimAgent.Page.Memory.Empty".Translate()) + 4f;
         foreach (MemoryFileInfo file in files)
         {
@@ -397,10 +391,10 @@ public partial class Window_Agent
         float w = width - PageRowPad * 2f - 12f;
         foreach (McpServerTool tool in tools)
         {
-            Text.Font = GameFont.Tiny;
+            Text.Font = GameFont.Small;
             GUI.color = ToolActionColor;
-            Widgets.Label(new Rect(PageRowPad + 12f, y, w, 18f), tool.Name);
-            y += 18f;
+            Widgets.Label(new Rect(PageRowPad + 12f, y, w, 22f), tool.Name);
+            y += 22f;
             if (tool.Description.Length > 0)
             {
                 float h = Text.CalcHeight(tool.Description, w);
@@ -411,7 +405,6 @@ public partial class Window_Agent
             y += 6f;
         }
         GUI.color = Color.white;
-        Text.Font = GameFont.Small;
         return y;
     }
 }

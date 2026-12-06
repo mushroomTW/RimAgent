@@ -74,21 +74,9 @@ public partial class Window_Agent
     private static readonly Texture2D CloseTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Close");
     private static readonly Texture2D MinusTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Minus");
 
-    private float DrawWindowControls(float right, float y, ColonyAgentSession session, bool sidebarShown, bool allowClose)
+    private float DrawWindowControls(float right, float y, ColonyAgentSession session, bool sidebarShown)
     {
-        float nextRight = right;
-        if (allowClose)
-        {
-            var close = new Rect(nextRight - WindowControlSize, y, WindowControlSize, WindowControlSize);
-            if (IconButton(close, CloseTex, 16f, tip: null, active: false, new IconButtonStyle(CloseButHoverColor, HoverIcon: EmergencyColor)))
-            {
-                Close();
-                return close.x;
-            }
-            nextRight = close.x - 2f;
-        }
-
-        var collapse = new Rect(nextRight - WindowControlSize, y, WindowControlSize, WindowControlSize);
+        var collapse = new Rect(right - WindowControlSize, y, WindowControlSize, WindowControlSize);
         if (IconButton(collapse, MinusTex, 16f, "RimAgent.Window.CollapseTip".Translate(), active: false, new IconButtonStyle(DropdownHoverColor)))
         {
             Collapse(session);

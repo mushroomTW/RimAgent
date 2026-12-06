@@ -237,14 +237,11 @@ internal sealed partial class StartupTests
         Expect.IsNotNull(System.Threading.SynchronizationContext.Current, "Main thread has no SynchronizationContext");
     }
 
-    /// <summary>Agent 主按鈕的 def 已載入，worker 類別解析到 RimAgent 的型別。</summary>
     [Test]
-    public static void MainButtonDefIsLoaded()
+    public static void MainButtonDefIsRemoved()
     {
         MainButtonDef def = DefDatabase<MainButtonDef>.GetNamedSilentFail("RimAgent");
-        Expect.IsNotNull(def, "MainButtonDef RimAgent not found");
-        if (def == null) return;
-        Expect.AreEqual(typeof(MainButtonWorker_ToggleAgent), def.workerClass);
+        Expect.IsNull(def, "MainButtonDef RimAgent should not be loaded");
     }
 
     /// <summary>

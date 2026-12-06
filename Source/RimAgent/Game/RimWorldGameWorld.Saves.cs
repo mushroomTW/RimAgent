@@ -151,6 +151,7 @@ internal sealed partial class RimWorldGameWorld
     public CommandResult LoadGame(string saveName)
     {
         if (!SaveGameFilesUtility.SavedGameNamedExists(saveName)) return CommandResult.Fail("save not found: " + saveName);
+        if (_mainMenu) RimAgentGameComponent.NoteMainMenuGameLaunch();
         RimAgentGameComponent.Instance?.PrepareForReload();
         // 讀檔會當場 Dispose 目前的遊戲：排成長事件，等這一幀的遊戲更新跑完才換掉。
         LongEventHandler.QueueLongEvent(() => GameDataSaveLoader.LoadGame(saveName), "LoadingLongEvent", doAsynchronously: false, exceptionHandler: null);

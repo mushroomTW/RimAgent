@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
 using RimAgent.Agent;
 using RimAgent.Game;
@@ -233,20 +234,77 @@ public partial class RimAgentGameComponent : GameComponent
         {
             if (Current.ProgramState == ProgramState.Playing) return Instance;
             if (Current.ProgramState != ProgramState.Entry) return null;
-            return _mainMenuHost ??= new RimAgentGameComponent(game: null) { _mainMenu = true };
+            RimAgentGameComponent host = _mainMenuHost ??= new RimAgentGameComponent(game: null) { _mainMenu = true };
+            host._eligibleForHandover = true;
+            return host;
         }
     }
 
-    /// <summary>
-    /// 進入遊戲時收起主選單會話，只留對話內容，回主選單時重建：
-    /// 全域記憶可能在遊戲裡改過，沿用舊快取會蓋掉新內容；MCP 關閉後不能重開，行程也不該兩份並存。
-    /// 主選單視窗不會收到 PostClose，靠 GameTornDown 取消指令並解除訂閱；A2A 指令另外取消。
-    /// </summary>
-    private static void SuspendMainMenuHost()
+    private bool _eligibleForHandover;
+    private string? _pendingContinuationInstruction;
+    private CancellationTokenSource? _continuationCts;
+
+    internal static void NoteMainMenuGameLaunch()
     {
+        if (_mainMenuHost == null) return;
+        string? active = _mainMenuHost._session?.ActiveInstruction;
+        if (!string.IsNullOrWhiteSpace(active)) _mainMenuHost._pendingContinuationInstruction = active;
+    }
+
+    internal string? TakePendingContinuation()
+    {
+        string? instruction = _pendingContinuationInstruction;
+        _pendingContinuationInstruction = null;
+        return string.IsNullOrWhiteSpace(instruction) ? null : instruction;
+    }
+
+    private static void TransitionFromMainMenu(RimAgentGameComponent target)
+    {
+        bool adopted = target.TryAdoptMainMenuConversation(_mainMenuHost, out string? continuation);
         A2A.A2AServerController.CancelActiveInstruction();
         GameTornDown?.Invoke();
-        _mainMenuHost?.SuspendForGame();
+        if (adopted && !string.IsNullOrWhiteSpace(continuation))
+        {
+            target.StartMainMenuContinuation(continuation);
+        }
+    }
+
+    internal bool TryAdoptMainMenuConversation(RimAgentGameComponent? mainMenuHost, out string? continuationInstruction)
+    {
+        continuationInstruction = null;
+        if (mainMenuHost == null) return false;
+        // 只有從主選單進入這局時才移交；在遊戲內直接讀另一個存檔不應誤繼承先前收起的主選單對話。
+        bool fromMainMenu = mainMenuHost._eligibleForHandover;
+        mainMenuHost._eligibleForHandover = false;
+        string? pending = mainMenuHost.TakePendingContinuation();
+        if (!fromMainMenu) return false;
+
+        bool hasOwnConversation = !string.IsNullOrWhiteSpace(_loadedAgentSession)
+            || (_loadedTranscript is { Count: > 0 });
+        if (hasOwnConversation)
+        {
+            mainMenuHost.SuspendForGame();
+            return false;
+        }
+        (List<TranscriptEntryData>? transcript, string? serialized) = mainMenuHost.TakeConversationForGame();
+        if ((transcript == null || transcript.Count == 0) && string.IsNullOrWhiteSpace(serialized))
+        {
+            return false;
+        }
+        _loadedTranscript = transcript;
+        _loadedAgentSession = serialized;
+        continuationInstruction = pending;
+        return true;
+    }
+
+    internal (List<TranscriptEntryData>? Transcript, string? SerializedSession) TakeConversationForGame()
+    {
+        SuspendForGame();
+        List<TranscriptEntryData>? transcript = _loadedTranscript;
+        string? serialized = _loadedAgentSession;
+        _loadedTranscript = null;
+        _loadedAgentSession = null;
+        return (transcript, serialized);
     }
 
     /// <summary>記憶頁與 MCP 頁不經會話也會建立快取，沒開過對話照樣要重置。</summary>
@@ -258,8 +316,56 @@ public partial class RimAgentGameComponent : GameComponent
             _loadedAgentSession = _session.SerializeForSave();
             _session = null;
         }
+        _pendingContinuationInstruction = null;
         ResetMcp();
         ResetMemory();
+    }
+
+    internal static string BuildMainMenuContinuationPrompt(string originalInstruction) =>
+        "[Continued from main menu — the game is now loaded and colony tools are available. " +
+        "Original player instruction: " + originalInstruction + ". " +
+        "Finish any remaining part of the request; if entering the game was the entire request, briefly confirm that the game is ready.]";
+
+    private void StartMainMenuContinuation(string instruction)
+    {
+        if (Current.ProgramState != ProgramState.Playing) return;
+        CancelContinuation();
+        if (!UI.Window_Agent.IsOpenNow) Find.WindowStack.Add(new UI.Window_Agent());
+        var cts = new CancellationTokenSource();
+        _continuationCts = cts;
+        _ = RunMainMenuContinuationAsync(Session, instruction, cts.Token);
+    }
+
+    private static async Task RunMainMenuContinuationAsync(ColonyAgentSession session, string instruction, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await session.SendAsync(
+                BuildMainMenuContinuationPrompt(instruction),
+                displayText: instruction,
+                echo: false,
+                cancellationToken: cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // 玩家手動停止或再次切換場景。
+        }
+        catch (AgentBusyException)
+        {
+            // 已有其他指令搶先執行。
+        }
+        catch (Exception ex)
+        {
+            Log.Warning("RimAgent main-menu continuation failed: " + ex);
+        }
+    }
+
+    public void CancelContinuation()
+    {
+        CancellationTokenSource? cts = Interlocked.Exchange(ref _continuationCts, null);
+        if (cts == null) return;
+        try { cts.Cancel(); }
+        finally { cts.Dispose(); }
     }
 
     public string ColonyId => _colonyId ??= Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -456,7 +562,7 @@ public partial class RimAgentGameComponent : GameComponent
         _colonyId = null;
         _lastCheckpointTick = 0;
         _autoPausedForRaid = false;
-        LongEventHandler.ExecuteWhenFinished(SuspendMainMenuHost);
+        LongEventHandler.ExecuteWhenFinished(() => TransitionFromMainMenu(this));
     }
 
     public override void LoadedGame()
@@ -482,12 +588,13 @@ public partial class RimAgentGameComponent : GameComponent
         _autoPausedForRaid = false;
         _pendingReload = SaveLedger.Shared.TakePending(ColonyId);
         SaveTools.DiscardAbandonedCheckpoints(RimWorldGameWorld.DeleteCheckpointFile, SaveLedger.Shared, ColonyId, Find.TickManager.TicksGame);
-        LongEventHandler.ExecuteWhenFinished(SuspendMainMenuHost);
+        LongEventHandler.ExecuteWhenFinished(() => TransitionFromMainMenu(this));
     }
 
     /// <summary>玩家指令的那一輪由會話的遊戲綁定擋住（見 RimWorldGameWorld.GetNotReadyReason）。</summary>
     public void PrepareForReload()
     {
+        CancelContinuation();
         CancelGoalRun();
         _runner.Invalidate();
     }
@@ -546,6 +653,12 @@ public partial class RimAgentGameComponent : GameComponent
             session.Autopilot.ReleaseAll();
             WarnOnce("RimAgent combat autopilot failed and was turned off: " + ex.Message);
         }
+    }
+
+    public override void GameComponentOnGUI()
+    {
+        if (LongEventHandler.AnyEventNowOrWaiting) return;
+        UI.Window_Agent.EnsureFloatingIcon();
     }
 
     public override void GameComponentTick()
@@ -692,7 +805,8 @@ public partial class RimAgentGameComponent : GameComponent
                 AgentPromptComposer.MainMenuPreamble,
                 pack?.PlayerNotes,
                 conduct: null,
-                pack?.Skills.Index);
+                pack?.Skills.Index,
+                ExpansionsLine());
         }
         bool fullAccess = RimAgentMod.Settings?.mode == AgentMode.Autonomous;
         string? preferred = fullAccess ? pack?.AutonomousPreamble : pack?.Preamble;

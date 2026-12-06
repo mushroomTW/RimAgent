@@ -16,6 +16,10 @@ namespace RimAgent.Agent;
 
 public sealed partial class ColonyAgentSession
 {
+    private volatile string? _activeInstruction;
+
+    public string? ActiveInstruction => _activeInstruction;
+
     public IReadOnlyList<ChatMessage> History
     {
         get
@@ -43,10 +47,12 @@ public sealed partial class ColonyAgentSession
         Action? onAccepted = null,
         AutonomousRunInfo? autonomousInfo = null,
         IReadOnlyList<byte[]>? images = null,
+        bool echo = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(userText);
-        if (string.IsNullOrWhiteSpace(userText)) return null;
+        bool hasImages = images is { Count: > 0 };
+        if (string.IsNullOrWhiteSpace(userText) && !hasImages) return null;
         // 紀錄關閉時呼叫端不建脈絡，所以只能單向推導：有脈絡必是自主任務，反之不一定。
         autonomous |= autonomousInfo != null;
         if (!TryBeginExclusiveWork())
@@ -69,7 +75,7 @@ public sealed partial class ColonyAgentSession
                 Images = images is { Count: > 0 } ? [.. images] : null
             };
             // 不切離主線程：RunLateInterjectionsAsync 內的 _world.TakeNewGameErrors() 需在主線程執行。
-            string? reply = await RunInstructionWithImagesAsync(userText.Trim(), options, images, cancellationToken);
+            string? reply = await RunInstructionWithImagesAsync(userText.Trim(), options, images, echo, cancellationToken);
             await RunLateInterjectionsAsync(cancellationToken);
             return reply;
         }
@@ -83,13 +89,17 @@ public sealed partial class ColonyAgentSession
 
 #pragma warning restore S107
 
-    private async Task<string?> RunInstructionWithImagesAsync(string text, InstructionOptions options, IReadOnlyList<byte[]>? imgs, CancellationToken ct = default)
+    private const string ImageOnlyPrompt = "[Player sent an image]";
+
+    private async Task<string?> RunInstructionWithImagesAsync(string text, InstructionOptions options, IReadOnlyList<byte[]>? imgs, bool echo = true, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(text);
-        _images.SetPlayerImages(imgs, text.Trim());
+        string trimmed = text.Trim();
+        string modelPrompt = trimmed.Length > 0 ? trimmed : ImageOnlyPrompt;
+        _images.SetPlayerImages(imgs, modelPrompt);
         try
         {
-            return await RunInstructionAsync(text.Trim(), options, echo: true, ct);
+            return await RunInstructionAsync(modelPrompt, options, echo: echo, transcriptText: trimmed, cancellationToken: ct);
         }
         finally
         {
@@ -162,6 +172,7 @@ public sealed partial class ColonyAgentSession
         string text,
         InstructionOptions options,
         bool echo,
+        string? transcriptText = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -177,7 +188,7 @@ public sealed partial class ColonyAgentSession
         _loopToolRounds = 0;
         _loopGoalMarker = null;
         string runOutcome = "finished";
-        AddUserTranscriptEntryIfEcho(echo, options, text, instructionId);
+        AddUserTranscriptEntryIfEcho(echo, options, transcriptText ?? text, instructionId);
         options.OnAccepted?.Invoke();
         Undo.BeginFrame();
         ConfirmGate.BeginToolBudget(options.MaxToolSteps, options.Autonomous, ConfirmAutonomousMajor?.Invoke() == true);
@@ -192,6 +203,7 @@ public sealed partial class ColonyAgentSession
             Autonomous = options.AutonomousInfo
         });
 
+        _activeInstruction = text;
         try
         {
             // 指令開始前的遊戲錯誤與這句無關，先丟掉；之後每次工具呼叫只回報這段期間新增的。
@@ -218,6 +230,7 @@ public sealed partial class ColonyAgentSession
         }
         finally
         {
+            _activeInstruction = null;
             _subagents.CancelBackground();
             EndRunLog(runOutcome);
             RecordToolUsage(instructionId);

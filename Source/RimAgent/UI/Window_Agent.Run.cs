@@ -76,24 +76,31 @@ public partial class Window_Agent
     private void Send(ColonyAgentSession session)
     {
         string text = _input.Trim();
-        if (text.Length == 0) return;
+        if (text.Length == 0 && _pastedImages.Count == 0) return;
+        bool isSlash = text.StartsWith('/');
         // 執行中插話；確認、壓縮等非指令的忙碌不收，輸入框內容留著等忙完再送。
         // 剛好在這瞬間跑完的照一般指令送出。
-        bool interjected = TryInterject(session, text);
-        if (!interjected && text[0] != '/' && !ProbeAndValidateImages(session)) return;
+        bool interjected = text.Length > 0 && !isSlash && TryInterject(session, text);
+        if (!interjected && !isSlash && !ProbeAndValidateImages(session)) return;
         _input = string.Empty;
-        RememberInput(text);
+        if (text.Length > 0) RememberInput(text);
         _historyIndex = -1;
         _scrollToBottom = true;
         if (interjected) return;
 
         List<byte[]> images = TakePastedImages();
-        HandleSlashOrSend(session, text, images);
+        if (isSlash && SlashCommands.TryParse(text, out SlashCommand? command, out string args))
+        {
+            if (command != null) RunSlash(session, command, args);
+            else Notice(session, "RimAgent.Slash.Unknown".Translate(text));
+            return;
+        }
+        Observe(session, session.SendAsync(text, images: images, cancellationToken: BeginRunCts().Token));
     }
 
     private static bool TryInterject(ColonyAgentSession session, string text)
     {
-        if (text[0] == '/' || !session.IsBusy) return false;
+        if (!session.IsBusy) return false;
         bool interjected = session.Interject(text);
         if (!interjected && session.IsBusy)
         {
@@ -114,17 +121,6 @@ public partial class Window_Agent
             return false;
         }
         return true;
-    }
-
-    private void HandleSlashOrSend(ColonyAgentSession session, string text, List<byte[]> images)
-    {
-        if (SlashCommands.TryParse(text, out SlashCommand? command, out string args))
-        {
-            if (command != null) RunSlash(session, command, args);
-            else Notice(session, "RimAgent.Slash.Unknown".Translate(text));
-            return;
-        }
-        Observe(session, session.SendAsync(text, images: images, cancellationToken: BeginRunCts().Token));
     }
 
     private void ProbeCapabilities()

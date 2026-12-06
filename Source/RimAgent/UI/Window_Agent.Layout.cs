@@ -507,19 +507,20 @@ public partial class Window_Agent
         }
     }
 
-    private static float SidebarHeading(float width, float y, string label, string? trailing)
+    private static float SidebarHeading(float width, float y, string label, string? trailing, GameFont font = GameFont.Tiny)
     {
-        Text.Font = GameFont.Tiny;
+        float lineHeight = font == GameFont.Tiny ? 18f : 22f;
+        Text.Font = font;
         GUI.color = MutedTextColor;
-        Widgets.Label(new Rect(0f, y, width, 18f), label);
+        Widgets.Label(new Rect(0f, y, width, lineHeight), label);
         if (trailing != null)
         {
             float w = Text.CalcSize(trailing).x;
-            Widgets.Label(new Rect(width - w, y, w, 18f), trailing);
+            Widgets.Label(new Rect(width - w, y, w, lineHeight), trailing);
         }
         GUI.color = Color.white;
         Text.Font = GameFont.Small;
-        return y + 22f;
+        return y + lineHeight + 4f;
     }
 
     private static float SidebarHint(float width, float y, string text)

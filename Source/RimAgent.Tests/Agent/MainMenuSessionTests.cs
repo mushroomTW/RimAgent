@@ -90,6 +90,20 @@ public class MainMenuSessionTests
     }
 
     [Test]
+    public void MainMenuKnowledgePointsButtonsToPendingChoices()
+    {
+        Assert.That(AgentPromptComposer.MainMenuPreamble, Does.Contain("list_pending_choices"));
+        Assert.That(AgentPromptComposer.MainMenuPreamble, Does.Contain("Dev: Quick test"));
+        Assert.That(AgentPromptComposer.MainMenuPreamble, Does.Contain("list_saves"));
+
+        var world = new FakeGameWorld();
+        var registry = new AgentToolRegistry(world, new AgentTranscript(), undo: null, gate: null, mainMenu: true);
+        AIFunction pendingChoices = registry.All.OfType<AIFunction>().Single(t => t.Name == "list_pending_choices");
+        Assert.That(pendingChoices.Description, Does.Contain("main-menu").Or.Contain("main menu").IgnoreCase);
+        Assert.That(pendingChoices.Description, Does.Contain("Quick test"));
+    }
+
+    [Test]
     public void SuspendingTheMainMenuHostResetsMemoryEvenWithoutASession()
     {
         var host = new RimAgentGameComponent(game: null);
@@ -99,5 +113,110 @@ public class MainMenuSessionTests
         host.SuspendForGame();
 
         Assert.That(global.GetValue(host), Is.Null, "記憶頁不經會話就會建快取，進遊戲時一樣要丟掉");
+    }
+
+    [Test]
+    public async Task NewGameAdoptsMainMenuConversationAndClearsMainMenuHost()
+    {
+        var client = new ScriptedChatClient().Reply("Opening Dev: Quick test.");
+        var mainMenuSession = new ColonyAgentSession(client, new FakeGameWorld(), () => ToolPermissions.All,
+            new ColonyAgentSessionOptions { MainMenu = true, MaxSteps = 8 });
+        await mainMenuSession.SendAsync("打開 Dev:快速測試，進去後幫我安排工作");
+
+        var mainMenuHost = new RimAgentGameComponent(game: null);
+        SetPrivateField(mainMenuHost, "_eligibleForHandover", true);
+        SetPrivateField(mainMenuHost, "_session", mainMenuSession);
+        SetPrivateField(mainMenuHost, "_pendingContinuationInstruction", "打開 Dev:快速測試，進去後幫我安排工作");
+
+        var inGameHost = new RimAgentGameComponent(game: null);
+        bool adopted = inGameHost.TryAdoptMainMenuConversation(mainMenuHost, out string continuation);
+
+        Assert.That(adopted, Is.True);
+        Assert.That(continuation, Is.EqualTo("打開 Dev:快速測試，進去後幫我安排工作"));
+        Assert.That(GetPrivateField<object>(inGameHost, "_loadedTranscript"), Is.Not.Null);
+        Assert.That(GetPrivateField<string>(inGameHost, "_loadedAgentSession"), Is.Not.Null.And.Not.Empty);
+
+        Assert.That(GetPrivateField<object>(mainMenuHost, "_session"), Is.Null);
+        Assert.That(GetPrivateField<object>(mainMenuHost, "_loadedTranscript"), Is.Null, "已移交給該局遊戲，退回主選單應從空白開始");
+        Assert.That(GetPrivateField<string>(mainMenuHost, "_loadedAgentSession"), Is.Null);
+    }
+
+    [Test]
+    public async Task SaveWithExistingConversationKeepsItsOwnAndInGameReloadDoesNotAdoptStaleMainMenu()
+    {
+        var client = new ScriptedChatClient().Reply("Loading save.");
+        var mainMenuSession = new ColonyAgentSession(client, new FakeGameWorld(), () => ToolPermissions.All,
+            new ColonyAgentSessionOptions { MainMenu = true, MaxSteps = 8 });
+        await mainMenuSession.SendAsync("載入舊存檔");
+
+        var mainMenuHost = new RimAgentGameComponent(game: null);
+        SetPrivateField(mainMenuHost, "_eligibleForHandover", true);
+        SetPrivateField(mainMenuHost, "_session", mainMenuSession);
+        SetPrivateField(mainMenuHost, "_pendingContinuationInstruction", "載入舊存檔");
+
+        var existingSaveHost = new RimAgentGameComponent(game: null);
+        SetPrivateField(existingSaveHost, "_loadedAgentSession", "{\"existing\":true}");
+
+        bool adoptedFirst = existingSaveHost.TryAdoptMainMenuConversation(mainMenuHost, out string firstContinuation);
+
+        Assert.That(adoptedFirst, Is.False);
+        Assert.That(firstContinuation, Is.Null);
+        Assert.That(GetPrivateField<string>(existingSaveHost, "_loadedAgentSession"), Is.EqualTo("{\"existing\":true}"));
+        Assert.That(GetPrivateField<string>(mainMenuHost, "_loadedAgentSession"), Is.Not.Null.And.Not.Empty, "未移交時主選單會話收起保留");
+
+        // 在遊戲內直接讀取另一份無對話存檔（未經過主選單），不應誤繼承先前收起的主選單對話。
+        var secondSaveHost = new RimAgentGameComponent(game: null);
+        bool adoptedSecond = secondSaveHost.TryAdoptMainMenuConversation(mainMenuHost, out string secondContinuation);
+        Assert.That(adoptedSecond, Is.False);
+        Assert.That(secondContinuation, Is.Null);
+        Assert.That(GetPrivateField<string>(secondSaveHost, "_loadedAgentSession"), Is.Null);
+    }
+
+    [Test]
+    public async Task ManualGameStartDoesNotAutoContinueUnrelatedMainMenuInstruction()
+    {
+        var client = new ScriptedChatClient().Reply("Answer.");
+        var mainMenuSession = new ColonyAgentSession(client, new FakeGameWorld(), () => ToolPermissions.All,
+            new ColonyAgentSessionOptions { MainMenu = true, MaxSteps = 8 });
+        await mainMenuSession.SendAsync("問個問題");
+        SetPrivateField(mainMenuSession, "_activeInstruction", "問個問題");
+
+        var mainMenuHost = new RimAgentGameComponent(game: null);
+        SetPrivateField(mainMenuHost, "_eligibleForHandover", true);
+        SetPrivateField(mainMenuHost, "_session", mainMenuSession);
+
+        var inGameHost = new RimAgentGameComponent(game: null);
+        bool adopted = inGameHost.TryAdoptMainMenuConversation(mainMenuHost, out string continuation);
+
+        Assert.That(adopted, Is.True);
+        Assert.That(continuation, Is.Null, "非主選單工具觸發進遊戲時，不應誤把一般問答當成跨場景續跑指令");
+    }
+
+    [Test]
+    public async Task SendAsyncWithEchoFalseContinuesWithoutDuplicateUserEntry()
+    {
+        var client = new ScriptedChatClient().Reply("Game ready and work assigned.");
+        var session = new ColonyAgentSession(client, new FakeGameWorld(), () => ToolPermissions.All, 8);
+        string prompt = RimAgentGameComponent.BuildMainMenuContinuationPrompt("打開快速測試並安排工作");
+
+        string reply = await session.SendAsync(prompt, displayText: "打開快速測試並安排工作", echo: false);
+
+        Assert.That(reply, Is.EqualTo("Game ready and work assigned."));
+        Assert.That(session.Transcript.Snapshot().Any(e => e.Kind == TranscriptKind.User), Is.False, "玩家原句已在移交紀錄中，接續執行不重複顯示使用者氣泡");
+        Assert.That(client.ReceivedMessages[0].Last(m => m.Role == ChatRole.User).Text, Does.Contain("打開快速測試並安排工作"));
+    }
+
+    private static void SetPrivateField(object target, string name, object value)
+    {
+        FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(field, Is.Not.Null, "Missing field " + name);
+        field.SetValue(target, value);
+    }
+
+    private static T GetPrivateField<T>(object target, string name)
+    {
+        FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(field, Is.Not.Null, "Missing field " + name);
+        return (T)field.GetValue(target);
     }
 }

@@ -257,6 +257,7 @@ internal sealed partial class RimWorldGameWorld
         {
             list.Add(("Dev: Quick test", () =>
             {
+                RimAgentGameComponent.NoteMainMenuGameLaunch();
                 LongEventHandler.QueueLongEvent(() =>
                 {
                     Root_Play.SetupForQuickTestPlay();

@@ -51,7 +51,6 @@ public partial class Window_Agent : Window
     private static readonly Color BgColor = new(0.094f, 0.094f, 0.094f, 0.97f);
     private static readonly Color BorderColor = new(0.23f, 0.23f, 0.23f);
     private static readonly Color TitleColor = new(0.925f, 0.925f, 0.925f);
-    private static readonly Color CloseButHoverColor = new(1f, 0.35f, 0.35f, 0.3f);
 
     private const string EmergencyHex = "FF5959"; // 亮紅橙：[危險急停]
     private const string PauseHex = "FFC846";     // 金黃：[自動暫停]
@@ -273,9 +272,12 @@ public partial class Window_Agent : Window
             ? settings.GetWindowBounds(Verse.UI.screenWidth, Verse.UI.screenHeight)
             : new Rect(10f, 40f, RimAgentSettings.DefaultWindowWidth, RimAgentSettings.DefaultWindowHeight);
         _posInitialized = true;
-        if (_startAsMainMenuIcon)
+        if (_startAsFloatingIcon)
         {
-            CollapseAt(new Vector2(Verse.UI.screenWidth - AvatarSize - MainMenuIconMargin, Verse.UI.screenHeight - AvatarSize - MainMenuIconMargin),
+            float y = Current.ProgramState == ProgramState.Entry
+                ? Verse.UI.screenHeight - AvatarSize - FloatingIconMargin
+                : FloatingIconMargin;
+            CollapseAt(new Vector2(Verse.UI.screenWidth - AvatarSize - FloatingIconMargin, y),
                 RimAgentGameComponent.Active?.ExistingSession?.Transcript.Version ?? 0);
         }
     }
@@ -317,7 +319,6 @@ public partial class Window_Agent : Window
     public override void PostClose()
     {
         base.PostClose();
-        if (Current.ProgramState == ProgramState.Entry) DismissMainMenuIcon();
         ComposerPopupPanel.CloseAll();
         // 關窗後不該再讓進行中的對話繼續跑；下一次送出會建立新的 CTS。
         RimAgentGameComponent.GameTornDown -= OnGameTornDown;
@@ -373,7 +374,7 @@ public partial class Window_Agent : Window
         }
         var main = Rect.MinMaxRect(inRect.x + NavRailWidth + MainPadX, inRect.y + 10f, mainRight - MainPadX, inRect.yMax - 14f);
 
-        float controlsLeft = DrawWindowControls(inRect.xMax - 10f, inRect.y + 10f, session, sidebarShown, allowClose: !component.IsMainMenu);
+        float controlsLeft = DrawWindowControls(inRect.xMax - 10f, inRect.y + 10f, session, sidebarShown);
         if (_collapsed) return;
         float pillLeft = DrawStatusPill(sidebarShown ? main.xMax : controlsLeft - 8f, main.y, component.IsMainMenu);
 

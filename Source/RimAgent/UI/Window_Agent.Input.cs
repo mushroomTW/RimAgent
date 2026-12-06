@@ -83,6 +83,7 @@ public partial class Window_Agent
         CancelRunCts();
         A2A.A2AServerController.CancelActiveInstruction();
         RimAgentGameComponent? component = RimAgentGameComponent.Active;
+        component?.CancelContinuation();
         component?.StopAutonomousRun();
         if (component?.IsGoalRunning == true) component.PauseGoal();
     }

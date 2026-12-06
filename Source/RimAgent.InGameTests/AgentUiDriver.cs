@@ -25,7 +25,7 @@ internal static class AgentUiDriver
     public static Window_Agent OpenAgentWindow()
     {
         Window_Agent window = Find.WindowStack.WindowOfType<Window_Agent>();
-        if (window == null || !Window_Agent.IsOpenNow)
+        if (window == null || window.IsCollapsed)
         {
             Window_Agent.Toggle();
             window = Find.WindowStack.WindowOfType<Window_Agent>();
@@ -131,7 +131,8 @@ internal sealed class AgentUiDriverTests
 
         AgentUiDriver.CloseAgentWindow();
         yield return null;
-        Expect.IsFalse(Window_Agent.IsOpenNow, "代理視窗應已關閉");
+        Window_Agent afterClose = Find.WindowStack.WindowOfType<Window_Agent>();
+        Expect.IsTrue(afterClose == null || afterClose.IsCollapsed, "代理視窗應已關閉或退回浮動收合頭像");
     }
 }
 #pragma warning restore MA0036, S1118
