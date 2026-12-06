@@ -9,6 +9,7 @@ using NUnit.Framework;
 using RimAgent.Agent;
 using RimAgent.Game;
 using RimAgent.Tools;
+using Verse;
 
 namespace RimAgent.Tests;
 
@@ -17,7 +18,7 @@ public class MainMenuSessionTests
 {
     private static readonly HashSet<string> MenuTools = new(StringComparer.Ordinal)
     {
-        "list_saves", "load_save", "list_pending_choices", "choose_option", "web_search", "read_tool_output", ToolPackTools.ToolName
+        "list_saves", "load_save", "list_pending_choices", "choose_option", "web_search", "web_fetch", "read_tool_output", ToolPackTools.ToolName
     };
 
     [Test]
@@ -204,6 +205,15 @@ public class MainMenuSessionTests
         Assert.That(reply, Is.EqualTo("Game ready and work assigned."));
         Assert.That(session.Transcript.Snapshot().Any(e => e.Kind == TranscriptKind.User), Is.False, "玩家原句已在移交紀錄中，接續執行不重複顯示使用者氣泡");
         Assert.That(client.ReceivedMessages[0].Last(m => m.Role == ChatRole.User).Text, Does.Contain("打開快速測試並安排工作"));
+    }
+
+    [Test]
+    public void LoadingGuardBlocksEntryAndMapInitializingWhileLongEventRuns()
+    {
+        Assert.That(RimWorldGameWorld.IsLoadingMainMenuOrMap(ProgramState.Entry, anyLongEvent: true), Is.True);
+        Assert.That(RimWorldGameWorld.IsLoadingMainMenuOrMap(ProgramState.MapInitializing, anyLongEvent: true), Is.True);
+        Assert.That(RimWorldGameWorld.IsLoadingMainMenuOrMap(ProgramState.Entry, anyLongEvent: false), Is.False);
+        Assert.That(RimWorldGameWorld.IsLoadingMainMenuOrMap(ProgramState.Playing, anyLongEvent: true), Is.False);
     }
 
     private static void SetPrivateField(object target, string name, object value)

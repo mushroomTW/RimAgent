@@ -12,9 +12,9 @@
 
 **Run your RimWorld colony in natural language.**
 
-An in-game AI agent for RimWorld 1.7. Inspect your colony and issue orders in natural language through 84 tools, with control over when actions require approval.
+An in-game AI agent for RimWorld 1.7. Inspect your colony and issue orders in natural language through 85 tools, with control over when actions require approval.
 
-**RimWorld 1.7** &nbsp;·&nbsp; **84 Tools** &nbsp;·&nbsp; **Proactive Care** &nbsp;·&nbsp; **MCP Extensible**
+**RimWorld 1.7** &nbsp;·&nbsp; **85 Tools** &nbsp;·&nbsp; **Proactive Care** &nbsp;·&nbsp; **MCP Extensible**
 
 [![RimWorld 1.7](https://img.shields.io/badge/RimWorld-1.7-10b981.svg?style=flat)](#prerequisites)
 [![RimLLM Framework](https://img.shields.io/badge/RimLLM_Framework-%E2%89%A5_2026.11.24.2-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
@@ -153,7 +153,7 @@ All 16 tool categories except MCP are enabled by default (Recommended preset) an
 | **Production** | Crafting bench inspection, bill creation, recipe configuration, and workload prioritization |
 | **Time** | Game pause, speed multiplier adjustment (1x, 2x, 3x, 4x), and precise waiting for in-game time intervals |
 | **MCP** | Dynamic discovery and execution of external tools from connected local MCP servers (disabled by default) |
-| **Web** | `web_search` queries online RimWorld documentation and guides via anonymous Parallel Search MCP by default; optional self-hosted SearXNG integration |
+| **Web** | `web_search` and `web_fetch` query online documentation and read specific URLs via anonymous Parallel Search MCP by default; optional self-hosted SearXNG integration for search |
 | **Memory** | `file_memory_*` suite reads, lists, searches, writes, edits, and deletes memory notes; files prefixed with `global_` are shared across all saves, while others belong strictly to the active save (up to 30 files per scope) |
 | **Subagents** | `delegate_task` delegates self-contained sub-tasks to state-altering subagents defined in `AgentPack/SubAgents/`; read-only subagents run through the Agent Framework `background_agents_*` tools |
 | **Save** | Automatic checkpoint creation and death-triggered save recovery using checkpoints or autosaves |
@@ -162,7 +162,7 @@ All 16 tool categories except MCP are enabled by default (Recommended preset) an
 
 #### Web Search
 
-`web_search` connects out-of-the-box to [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp) anonymously without requiring an API key or local setup. To use a local provider, enable **Use local SearXNG** in RimAgent settings and specify its URL (`http://127.0.0.1:8888` by default, with JSON output enabled; see [free-web-search](https://github.com/vksco/free-web-search)). Local queries aggregate Google, DuckDuckGo, and Qwant while filtering out Bing results. Search queries exit the game environment and strictly adhere to the active execution mode policy.
+`web_search` and `web_fetch` connect out-of-the-box to [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp) anonymously without requiring an API key or local setup. To use a local search provider, enable **Use local SearXNG** in RimAgent settings and specify its URL (`http://127.0.0.1:8888` by default, with JSON output enabled; see [free-web-search](https://github.com/vksco/free-web-search)). Local queries aggregate Google, DuckDuckGo, and Qwant while filtering out Bing results. Web requests exit the game environment and strictly adhere to the active execution mode policy.
 
 #### Save Checkpoints & Automatic Recovery
 

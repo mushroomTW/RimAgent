@@ -150,6 +150,7 @@ internal sealed partial class RimWorldGameWorld
 
     public CommandResult LoadGame(string saveName)
     {
+        if (LongEventHandler.AnyEventNowOrWaiting) return CommandResult.Fail(LoadingInProgressError);
         if (!SaveGameFilesUtility.SavedGameNamedExists(saveName)) return CommandResult.Fail("save not found: " + saveName);
         if (_mainMenu) RimAgentGameComponent.NoteMainMenuGameLaunch();
         RimAgentGameComponent.Instance?.PrepareForReload();

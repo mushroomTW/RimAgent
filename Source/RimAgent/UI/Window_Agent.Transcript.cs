@@ -198,7 +198,7 @@ public partial class Window_Agent
                 DrawToolGroupHeaderLine(lineRect, line, mouseOnJump, ref clickedGroup);
                 break;
             case LineKind.Table:
-                DrawTableLine(lineRect, line, mouseOnJump);
+                DrawTableLine(lineRect, line, y, visibleWidth, mouseOnJump);
                 break;
             case LineKind.ToolHeader:
                 DrawToolHeaderLine(lineRect, line, mouseOnJump, ref clickedTool);
@@ -243,8 +243,17 @@ public partial class Window_Agent
         DrawLabelWithShield(lineRect, line);
     }
 
-    private static void DrawTableLine(Rect lineRect, TranscriptLine line, bool mouseOnJump)
+    private static void DrawTableLine(Rect lineRect, TranscriptLine line, float y, float visibleWidth, bool mouseOnJump)
     {
+        if (line.BubbleWidth > 0f)
+        {
+            float bubbleRight = Mathf.Min(lineRect.xMax, visibleWidth);
+            var bubble = new Rect(Mathf.Max(0f, bubbleRight - line.BubbleWidth), y, line.BubbleWidth, line.Height);
+            GUI.Box(bubble, GUIContent.none, GetBubbleStyle());
+            if (!mouseOnJump) CopyToolHeaderOnRightClick(bubble, line.PlainText);
+            line.Table?.Draw(bubble.ContractedBy(BubblePadX, BubblePadY));
+            return;
+        }
         if (!mouseOnJump) CopyToolHeaderOnRightClick(lineRect, line.PlainText);
         line.Table?.Draw(lineRect);
     }

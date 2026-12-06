@@ -26,13 +26,19 @@ public partial class Window_Agent
     }
 
     private bool _startAsFloatingIcon;
+    private ExpandedAnchor? _expandedAnchor;
 
     private void Collapse(ColonyAgentSession session)
     {
         RimAgentMod.Settings?.UpdateBounds(windowRect);
         ComposerPopupPanel.CloseAll();
-        // 頭像放在視窗右上角；展開時反過來以頭像位置推回視窗，兩者一起移動。
-        CollapseAt(new Vector2(Mathf.Round(windowRect.xMax - AvatarSize - 8f), Mathf.Round(windowRect.y)), session.Transcript.Version);
+        Vector2 avatar = FloatingAnchor.CollapsedAvatarPos(
+            windowRect,
+            _expandedAnchor,
+            AvatarSize,
+            Verse.UI.screenWidth,
+            Verse.UI.screenHeight);
+        CollapseAt(avatar, session.Transcript.Version);
     }
 
     private void CollapseAt(Vector2 avatar, int seenVersion)
@@ -48,6 +54,7 @@ public partial class Window_Agent
         _bubbleOnLeft = true;
         windowRect = new Rect(avatar.x, avatar.y, AvatarSize, AvatarSize);
         _avatarPos = windowRect.position;
+        _expandedAnchor = null;
         _laidOutPos = windowRect.position;
         UpdateCollapsedIcon();
     }
@@ -57,13 +64,8 @@ public partial class Window_Agent
         _collapsed = false;
         resizeable = true;
         _iconPressed = false;
-        Vector2 size = InitialSize;
-        float x = _avatarPos.x + AvatarSize + 8f - size.x;
-        float y = _avatarPos.y;
-        windowRect = new Rect(
-            Mathf.Clamp(x, 0f, Mathf.Max(0f, Verse.UI.screenWidth - size.x)),
-            Mathf.Clamp(y, 0f, Mathf.Max(0f, Verse.UI.screenHeight - size.y)),
-            size.x, size.y);
+        windowRect = FloatingAnchor.ExpandedRect(_avatarPos, AvatarSize, InitialSize, Verse.UI.screenWidth, Verse.UI.screenHeight);
+        _expandedAnchor = new ExpandedAnchor(_avatarPos, windowRect.position);
         RimAgentMod.Settings?.UpdateBounds(windowRect);
     }
 
@@ -232,5 +234,37 @@ public partial class Window_Agent
         if (_bubbleText == _bubbleMeasuredText) return;
         _bubbleMeasuredText = _bubbleText;
         _bubbleWidth = _bubbleText == null ? 0f : Mathf.Min(Text.CalcSize(_bubbleText).x + 24f, AvatarBubbleMaxWidth);
+    }
+}
+
+internal readonly record struct ExpandedAnchor(Vector2 AvatarPos, Vector2 WindowPos);
+
+internal static class FloatingAnchor
+{
+    internal static Rect ExpandedRect(Vector2 avatarPos, float avatarSize, Vector2 windowSize, float screenWidth, float screenHeight)
+    {
+        bool expandRight = avatarPos.x + avatarSize / 2f < screenWidth / 2f;
+        bool expandDown = avatarPos.y + avatarSize / 2f < screenHeight / 2f;
+        float x = expandRight ? avatarPos.x : avatarPos.x + avatarSize - windowSize.x;
+        float y = expandDown ? avatarPos.y : avatarPos.y + avatarSize - windowSize.y;
+        return new Rect(
+            Mathf.Round(Mathf.Clamp(x, 0f, Mathf.Max(0f, screenWidth - windowSize.x))),
+            Mathf.Round(Mathf.Clamp(y, 0f, Mathf.Max(0f, screenHeight - windowSize.y))),
+            windowSize.x, windowSize.y);
+    }
+
+    internal static Vector2 CollapsedAvatarPos(
+        Rect windowRect,
+        ExpandedAnchor? anchor,
+        float avatarSize,
+        float screenWidth,
+        float screenHeight)
+    {
+        Vector2 pos = anchor.HasValue
+            ? anchor.Value.AvatarPos + (windowRect.position - anchor.Value.WindowPos)
+            : new Vector2(windowRect.xMax - avatarSize - 8f, windowRect.y);
+        return new Vector2(
+            Mathf.Round(Mathf.Clamp(pos.x, 0f, Mathf.Max(0f, screenWidth - avatarSize))),
+            Mathf.Round(Mathf.Clamp(pos.y, 0f, Mathf.Max(0f, screenHeight - avatarSize))));
     }
 }

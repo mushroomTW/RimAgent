@@ -14,7 +14,8 @@ public partial class Window_Agent
     private const float ComposerPad = 10f;
     private const float PastedImageSize = 60f;
     private const float PastedImageRowGap = 8f;
-    private const float InputRowHeight = 30f;
+    private const float InputRowMinHeight = 30f;
+    private const float InputRowMaxHeight = 140f;
     private const float ControlsRowHeight = 32f;
     private const float GoalBarHeight = 26f;
     private const float GoalIconSize = 16f;
@@ -38,7 +39,16 @@ public partial class Window_Agent
     private readonly List<float> _goalHeights = [];
     private float _goalHeightsTotal;
 
-    private float ComposerHeight => ComposerPad * 2f + (_pastedImages.Count > 0 ? PastedImageSize + PastedImageRowGap : 0f) + InputRowHeight + ControlsRowHeight;
+    private float ComposerHeight(float composerWidth) =>
+        ComposerPad * 2f + (_pastedImages.Count > 0 ? PastedImageSize + PastedImageRowGap : 0f) + InputRowHeight(composerWidth) + ControlsRowHeight;
+
+    private float InputRowHeight(float composerWidth)
+    {
+        if (string.IsNullOrEmpty(_input)) return InputRowMinHeight;
+        float innerWidth = composerWidth - ComposerPad * 2f - 12f;
+        float contentHeight = MeasureInputHeight(_input, innerWidth);
+        return Mathf.Clamp(contentHeight + InputVerticalPad, InputRowMinHeight, InputRowMaxHeight);
+    }
 
     private float GoalAreaHeight(IReadOnlyList<string> goals, float width, float maxListHeight)
     {
@@ -93,7 +103,7 @@ public partial class Window_Agent
             DrawPastedImages(strip, PastedImageSize);
             y += PastedImageSize + PastedImageRowGap;
         }
-        var inputRow = new Rect(rect.x + ComposerPad + 4f, y, rect.width - ComposerPad * 2f - 4f, InputRowHeight);
+        var inputRow = new Rect(rect.x + ComposerPad + 4f, y, rect.width - ComposerPad * 2f - 4f, InputRowHeight(rect.width));
         var controls = new Rect(rect.x + ComposerPad, inputRow.yMax, rect.width - ComposerPad * 2f, ControlsRowHeight);
         var sendRect = new Rect(controls.xMax - SendButtonWidth, controls.y, SendButtonWidth, SendButtonWidth);
         DrawBottomBar(inputRow, sendRect, session);

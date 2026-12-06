@@ -72,6 +72,7 @@ public class CommandGateTests
         ["file_memory_replace"] = Args(("fileName", "base.md"), ("oldString", "river"), ("newString", "lake"), ("replaceAll", false)),
         ["file_memory_replace_lines"] = Args(("fileName", "base.md"), ("edits", "[]")),
         ["web_search"] = Args(("query", "RimWorld wiki")),
+        ["web_fetch"] = Args(("url", "https://example.org/page"), ("objective", "summary")),
     };
 
     /// <summary>不經 IGameWorld 的命令（放行時不會留下 Calls）。</summary>
@@ -86,7 +87,7 @@ public class CommandGateTests
 
     private static readonly HashSet<string> NotRecordedInWorld =
     [
-        "mcp_call_tool", "file_memory_write", "file_memory_delete", "file_memory_replace", "file_memory_replace_lines", "web_search"
+        "mcp_call_tool", "file_memory_write", "file_memory_delete", "file_memory_replace", "file_memory_replace_lines", "web_search", "web_fetch"
     ];
 
     [SetUp]

@@ -12,9 +12,9 @@
 
 **以自然語言管理你的 RimWorld 殖民地。**
 
-專為 RimWorld 1.7 設計的遊戲內 AI 助手。透過 84 項工具，以自然語言查詢殖民地、下達命令，並自行選擇操作前的把關方式。
+專為 RimWorld 1.7 設計的遊戲內 AI 助手。透過 85 項工具，以自然語言查詢殖民地、下達命令，並自行選擇操作前的把關方式。
 
-**RimWorld 1.7** &nbsp;·&nbsp; **84 項工具** &nbsp;·&nbsp; **主動照顧** &nbsp;·&nbsp; **支援 MCP 擴充**
+**RimWorld 1.7** &nbsp;·&nbsp; **85 項工具** &nbsp;·&nbsp; **主動照顧** &nbsp;·&nbsp; **支援 MCP 擴充**
 
 [![RimWorld 1.7](https://img.shields.io/badge/RimWorld-1.7-10b981.svg?style=flat)](#先決條件)
 [![RimLLM Framework](https://img.shields.io/badge/RimLLM_Framework-%E2%89%A5_2026.11.24.2-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
@@ -153,7 +153,7 @@ RimAgent 可以當作 [A2A](https://a2a-protocol.org/) 伺服器，讓其他 AI 
 | **生產** (Production) | 生產加工工作台管理、清單帳單新增與排程微調 |
 | **時間** (Time) | 遊戲暫停、速度倍率切換（1x、2x、3x、4x）、精準等待指定遊戲時間推進 |
 | **MCP** | 動態載入並調用外部配置的本機 MCP 伺服器工具 |
-| **網路** (Web) | `web_search` 預設透過 Parallel Search MCP 匿名服務搜尋外網攻略資料；亦支援連接私有 SearXNG 伺服器 |
+| **網路** (Web) | `web_search` 與 `web_fetch` 預設透過 Parallel Search MCP 匿名服務搜尋外網資料與讀取指定網址；搜尋亦支援連接私有 SearXNG 伺服器 |
 | **記憶** (Memory) | `file_memory_*` 系列工具支援讀取、列出、搜尋、建立、編輯與刪除記憶檔案；檔名以 `global_` 開頭者跨存檔共用，其餘專屬於當前單一存檔（兩範圍各上限 30 份檔案） |
 | **子代理** (Subagents) | `delegate_task` 將獨立任務分配給 `AgentPack/SubAgents/` 目錄下具操作權限的子代理；唯讀子代理改用 Agent Framework 的 `background_agents_*` 背景工具 |
 | **存檔** (Save) | 遊戲檢查點建立；在殖民者不幸罹難時自動評估讀回本局檢查點或自動存檔 |
@@ -162,7 +162,7 @@ RimAgent 可以當作 [A2A](https://a2a-protocol.org/) 伺服器，讓其他 AI 
 
 #### 網路搜尋 (Web Search)
 
-`web_search` 預設直接對接 [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp) 匿名免費端點，無需配置 API 金鑰或架設伺服器。若偏好本地搜尋方案，可在模組設定中勾選「改用本機 SearXNG」並設定端點 URL（預設 `http://127.0.0.1:8888`，須支援 JSON 輸出，可參考 [free-web-search](https://github.com/vksco/free-web-search) 搭建）。本地模式會自動聚合 Google、DuckDuckGo 與 Qwant 並排除 Bing 雜訊。由於檢索請求會外傳至外部服務，網路搜尋一律遵循當前模式的指令放行規則。
+`web_search` 與 `web_fetch` 預設直接對接 [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp) 匿名免費端點，無需配置 API 金鑰或架設伺服器。若偏好本地搜尋方案，可在模組設定中勾選「改用本機 SearXNG」並設定端點 URL（預設 `http://127.0.0.1:8888`，須支援 JSON 輸出，可參考 [free-web-search](https://github.com/vksco/free-web-search) 搭建）。本地模式會自動聚合 Google、DuckDuckGo 與 Qwant 並排除 Bing 雜訊。由於網路請求會外傳至外部服務，一律遵循當前模式的指令放行規則。
 
 #### 檢查點與自動讀檔 (Save & Checkpoint)
 

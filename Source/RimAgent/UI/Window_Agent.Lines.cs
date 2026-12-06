@@ -208,6 +208,12 @@ public partial class Window_Agent
         return Text.CurFontStyle.CalcHeight(MeasureContent, width);
     }
 
+    private static float MeasureRichWidth(string richText)
+    {
+        MeasureContent.text = richText;
+        return Text.CurFontStyle.CalcSize(MeasureContent).x;
+    }
+
     private float BuildEntryLines(TranscriptEntry entry, float width, bool turnStart, List<TranscriptLine> into, bool collapsedGroup = false)
     {
         float total = 0f;
@@ -219,15 +225,25 @@ public partial class Window_Agent
             line.PlainText = text.StripTags();
             if (kind == LineKind.Table)
             {
-                LayoutTable(ref line, width);
+                if (entry.Kind == TranscriptKind.User)
+                {
+                    float maxInner = width * BubbleMaxRatio - BubblePadX * 2f;
+                    LayoutTable(ref line, maxInner);
+                    line.BubbleWidth = maxInner + BubblePadX * 2f;
+                    line.Height += BubblePadY * 2f;
+                }
+                else
+                {
+                    LayoutTable(ref line, width);
+                }
             }
             else if (kind == LineKind.PlayerBubble)
             {
                 // 短句貼齊字寬，長句到上限就換行。CalcSize 不換行，量到的是最長一行的寬度。
                 float maxInner = width * BubbleMaxRatio - BubblePadX * 2f;
-                float inner = Mathf.Min(Mathf.Ceil(Text.CalcSize(text).x) + 1f, maxInner);
+                float inner = Mathf.Min(Mathf.Ceil(MeasureRichWidth(text)) + 1f, maxInner);
                 line.BubbleWidth = inner + BubblePadX * 2f;
-                line.Height = Text.CalcHeight(text, inner) + BubblePadY * 2f;
+                line.Height = MeasureRichHeight(text, inner) + BubblePadY * 2f;
             }
             else
             {
@@ -307,8 +323,7 @@ public partial class Window_Agent
                 }
                 else if (!string.IsNullOrEmpty(entry.Text))
                 {
-                    // 靠右的氣泡本身就標明是玩家說的，不再加標籤。
-                    yield return (ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose, LineKind.PlayerBubble);
+                    foreach (var line in RenderPlayer(entry.Text)) yield return line;
                 }
                 break;
 
@@ -346,23 +361,38 @@ public partial class Window_Agent
         return !string.IsNullOrEmpty(text) && keywords.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase));
     }
 
+    private static IEnumerable<(string Text, LineKind Kind)> RenderPlayer(string text)
+    {
+        bool yielded = false;
+        foreach ((bool isTable, string content) in ReplyMarkdown.SplitRenderedSegments(text, RenderReply))
+        {
+            // 靠右的氣泡本身就標明是玩家說的，不再加標籤。
+            yield return isTable
+                ? (content, LineKind.Table)
+                : (ColorTagPrefix + TextHex + ">" + content + ColorTagClose, LineKind.PlayerBubble);
+            yielded = true;
+        }
+        if (!yielded)
+        {
+            yield return (ColorTagPrefix + TextHex + ">" + EscapeRichText(text) + ColorTagClose, LineKind.PlayerBubble);
+        }
+    }
+
     private static IEnumerable<(string Text, LineKind Kind)> RenderAssistant(TranscriptEntry entry)
     {
         string agentTag = ColorTagPrefix + AutoActionHex + ">" + "RimAgent.Tag.Agent".Translate() + ColorTagCloseSpace;
         bool tagged = false;
-        foreach (RimLLM_Framework.Mod.RimLLMMarkdownSegment segment in RimLLM_Framework.Mod.RimLLMMarkdownTable.Split(ReplyMarkdown.EscapeAngleBrackets(entry.Text)))
+        foreach ((bool isTable, string content) in ReplyMarkdown.SplitRenderedSegments(entry.Text, RenderReply))
         {
-            if (segment.IsTable)
+            if (isTable)
             {
                 // 表格不能帶前綴標籤；回覆以表格開頭時，標籤自成一行。
                 if (!tagged) yield return (agentTag, LineKind.Text);
                 tagged = true;
-                yield return (segment.Markdown, LineKind.Table);
+                yield return (content, LineKind.Table);
                 continue;
             }
-            string reply = RenderReply(segment.Markdown);
-            if (reply.Length == 0) continue;
-            yield return ((tagged ? string.Empty : agentTag) + ColorTagPrefix + TextHex + ">" + reply + ColorTagClose, LineKind.Text);
+            yield return ((tagged ? string.Empty : agentTag) + ColorTagPrefix + TextHex + ">" + content + ColorTagClose, LineKind.Text);
             tagged = true;
         }
         if (!tagged)

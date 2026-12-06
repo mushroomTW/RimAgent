@@ -300,6 +300,20 @@ public partial class SubagentTests
     }
 
     [Test]
+    public void ReadOnlySubagentReceivesWebToolsWhenAllowed()
+    {
+        var registry = new AgentToolRegistry(_world, new AgentTranscript());
+        var allowed = ToolPermissions.For(ToolCategory.Observe, ToolCategory.Web);
+        var disallowed = ToolPermissions.For(ToolCategory.Observe);
+
+        List<string> withWeb = [.. registry.SelectForSubagent(allowed, [ToolCategory.Observe, ToolCategory.Web], readOnly: true).Select(t => t.Name)];
+        List<string> withoutWeb = [.. registry.SelectForSubagent(disallowed, [ToolCategory.Observe, ToolCategory.Web], readOnly: true).Select(t => t.Name)];
+
+        Assert.That(withWeb, Does.Contain("web_search").And.Contain("web_fetch"));
+        Assert.That(withoutWeb, Does.Not.Contain("web_search").And.Not.Contain("web_fetch"));
+    }
+
+    [Test]
     public void HiddenToolsAreGoneForMainAgentScriptsAndSubagents()
     {
         var registry = new AgentToolRegistry(_world, new AgentTranscript());

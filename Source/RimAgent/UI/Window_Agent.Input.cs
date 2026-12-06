@@ -24,21 +24,26 @@ public partial class Window_Agent
 
         bool canSend = !session.IsBusy && _capabilityWarning == null;
 
-        // 目標列的編輯框是多行輸入，Enter 屬於它，不能順便送出主輸入框。
-        bool enterPressed = GUI.GetNameOfFocusedControl() != GoalEditControlName &&
-                            !HandleHistoryKeys() && !HandleSlashKeys(session) && !HandleSubcommandKeys(session) && !HandleSkillKeys() &&
-                            Event.current.type == EventType.KeyDown &&
-                            (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
+        // 目標列的編輯框是多行輸入，Enter 屬於它；且只在主輸入框聚焦時攔截 Enter。
+        bool inputFocused = GUI.GetNameOfFocusedControl() == InputControlName;
+        bool editingGoal = GUI.GetNameOfFocusedControl() == GoalEditControlName;
+        bool handledPopup = !editingGoal && (HandleHistoryKeys() || HandleSlashKeys(session) || HandleSubcommandKeys(session) || HandleSkillKeys());
+        Event e = Event.current;
+        bool isEnterKey = e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter);
+        bool isNewlineChar = e.type == EventType.KeyDown && (e.character == '\n' || e.character == '\r');
+        // Shift+Enter 交給 TextArea 換行；純 Enter 送出，並同時吃掉成對的 '\n' 字元事件免得在清空後的輸入框留下換行。
+        bool enterPressed = inputFocused && !handledPopup && !e.shift && isEnterKey;
+        if (enterPressed || (inputFocused && !handledPopup && !e.shift && isNewlineChar))
+        {
+            e.Use();
+        }
 
         HandlePasteImage(session);
         DrawInputField(inputRect, session.IsBusy);
-        if (DrawSendOrStop(session, buttonRect, canSend, enterPressed) && enterPressed)
-        {
-            Event.current.Use();
-        }
+        DrawSendOrStop(session, buttonRect, canSend, enterPressed);
     }
 
-    private bool DrawSendOrStop(ColonyAgentSession session, Rect buttonRect, bool canSend, bool enterPressed)
+    private void DrawSendOrStop(ColonyAgentSession session, Rect buttonRect, bool canSend, bool enterPressed)
     {
         bool isSlash = _input.Length > 0 && _input[0] == '/';
         if (session.IsBusy)
@@ -48,16 +53,13 @@ public partial class Window_Agent
                 StopRun();
             }
             // 忙碌時按鈕留給停止；Enter 送出斜線指令或插話（Send 依忙碌狀態分流）。
-            if (!enterPressed || _input.Trim().Length == 0) return false;
-            Send(session);
-            return true;
+            if (enterPressed && _input.Trim().Length > 0) Send(session);
+            return;
         }
 
         bool enabled = canSend || isSlash;
         bool clicked = DrawRoundIconButton(buttonRect, SendTex, ToolActionColor, AccentTextColor, "RimAgent.Send".Translate(), enabled);
-        if (!(clicked || enterPressed) || !enabled) return false;
-        Send(session);
-        return true;
+        if ((clicked || enterPressed) && enabled) Send(session);
     }
 
     private static readonly Texture2D SendTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Send");
@@ -88,24 +90,36 @@ public partial class Window_Agent
         if (component?.IsGoalRunning == true) component.PauseGoal();
     }
 
-    private static GUIStyle? _bareTextFieldStyle;
+    private const float InputScrollBarWidth = 16f;
+    private const float InputVerticalPad = 4f;
+    private static GUIStyle? _bareTextAreaStyle;
+    private static readonly GUIContent InputMeasureContent = new();
+    private Vector2 _inputScroll;
+    private bool _inputWasScrollable;
 
-    private static GUIStyle GetBareTextFieldStyle()
+    private static GUIStyle GetBareTextAreaStyle()
     {
-        if (_bareTextFieldStyle != null) return _bareTextFieldStyle;
+        if (_bareTextAreaStyle != null) return _bareTextAreaStyle;
         GameFont old = Text.Font;
         Text.Font = GameFont.Small;
-        _bareTextFieldStyle = new GUIStyle(Text.CurTextFieldStyle);
+        _bareTextAreaStyle = new GUIStyle(Text.CurTextAreaStyle) { wordWrap = true };
         Text.Font = old;
         foreach (GUIStyleState state in new[]
                  {
-                     _bareTextFieldStyle.normal, _bareTextFieldStyle.hover, _bareTextFieldStyle.focused, _bareTextFieldStyle.active,
-                     _bareTextFieldStyle.onNormal, _bareTextFieldStyle.onHover, _bareTextFieldStyle.onFocused, _bareTextFieldStyle.onActive
+                     _bareTextAreaStyle.normal, _bareTextAreaStyle.hover, _bareTextAreaStyle.focused, _bareTextAreaStyle.active,
+                     _bareTextAreaStyle.onNormal, _bareTextAreaStyle.onHover, _bareTextAreaStyle.onFocused, _bareTextAreaStyle.onActive
                  })
         {
             state.background = null;
         }
-        return _bareTextFieldStyle;
+        return _bareTextAreaStyle;
+    }
+
+    private static float MeasureInputHeight(string text, float innerWidth)
+    {
+        if (string.IsNullOrEmpty(text)) return 0f;
+        InputMeasureContent.text = text;
+        return Mathf.Ceil(GetBareTextAreaStyle().CalcHeight(InputMeasureContent, Mathf.Max(40f, innerWidth)));
     }
 
     /// <summary>剪貼簿有文字時不攔截，輸入框照常貼上文字。</summary>
@@ -167,9 +181,33 @@ public partial class Window_Agent
     {
         var innerInputRect = inputRect.ContractedBy(4f, 2f);
         string before = _input;
-        // 必須緊貼在 TextField 前呼叫，否則前面的 ButtonInvisible 會搶走控制項名稱，導致提示字不消失。
-        GUI.SetNextControlName(InputControlName);
-        _input = GUI.TextField(innerInputRect, _input ?? string.Empty, GetBareTextFieldStyle());
+        bool wasFocused = GUI.GetNameOfFocusedControl() == InputControlName;
+        GUIStyle style = GetBareTextAreaStyle();
+        float contentHeight = MeasureInputHeight(_input, innerInputRect.width);
+        bool scrollable = contentHeight > innerInputRect.height;
+        if (scrollable)
+        {
+            float viewWidth = Mathf.Max(40f, innerInputRect.width - InputScrollBarWidth);
+            float viewHeight = Mathf.Max(innerInputRect.height, MeasureInputHeight(_input, viewWidth));
+            var view = new Rect(0f, 0f, viewWidth, viewHeight);
+            Widgets.BeginScrollView(innerInputRect, ref _inputScroll, view);
+            GUI.SetNextControlName(InputControlName);
+            _input = GUI.TextArea(view, _input ?? string.Empty, style);
+            Widgets.EndScrollView();
+        }
+        else
+        {
+            _inputScroll = Vector2.zero;
+            // 必須緊貼在 TextArea 前呼叫，否則前面的 ButtonInvisible 會搶走控制項名稱，導致提示字不消失。
+            GUI.SetNextControlName(InputControlName);
+            _input = GUI.TextArea(innerInputRect, _input ?? string.Empty, style);
+        }
+        // 切換 BeginScrollView 會改變 IMGUI control ID 順序，保留既有焦點避免打字中斷。
+        if (scrollable != _inputWasScrollable)
+        {
+            _inputWasScrollable = scrollable;
+            if (wasFocused) GUI.FocusControl(InputControlName);
+        }
         ApplyPendingCaret();
         // 玩家自己改了內容就不算在瀏覽歷史：↓ 不會拿舊草稿蓋掉新字，打 / 也讓方向鍵回到斜線選單。
         if (_input != before) _historyIndex = -1;
@@ -178,9 +216,9 @@ public partial class Window_Agent
         {
             GUI.color = new Color(0.5f, 0.55f, 0.6f);
             Text.WordWrap = false;
-            Text.Anchor = TextAnchor.MiddleLeft;
+            Text.Anchor = TextAnchor.UpperLeft;
             string placeholder = (busy ? "RimAgent.PlaceholderBusy" : "RimAgent.Placeholder").Translate();
-            Widgets.Label(innerInputRect, placeholder.Truncate(innerInputRect.width));
+            Widgets.Label(new Rect(innerInputRect.x + 2f, innerInputRect.y + 3f, innerInputRect.width - 2f, innerInputRect.height), placeholder.Truncate(innerInputRect.width - 2f));
             Text.Anchor = TextAnchor.UpperLeft;
             Text.WordWrap = true;
             GUI.color = Color.white;
@@ -193,6 +231,7 @@ public partial class Window_Agent
         KeyCode key = Event.current.keyCode;
         if (key != KeyCode.UpArrow && key != KeyCode.DownArrow) return false;
         if (GUI.GetNameOfFocusedControl() != InputControlName) return false;
+        if (_historyIndex < 0 && _input.Contains('\n')) return false;
         if (_historyIndex < 0 && (SlashCommands.Match(_input).Count > 0 || SlashCommands.MatchSubcommands(_input).Count > 0 || SkillMatches().Count > 0)) return false;
 
         if (key == KeyCode.UpArrow)

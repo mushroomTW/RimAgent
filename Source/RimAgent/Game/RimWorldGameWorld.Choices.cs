@@ -35,14 +35,23 @@ internal sealed partial class RimWorldGameWorld
 
     private const string MainMenuChoiceId = "main-menu";
 
+    private const string QuickTestLabel = "Dev: Quick test";
+
+    private const string LoadingInProgressError = "a game is already loading or starting; stop calling main-menu tools and wait for it to finish.";
+
     private const string EntryWindowChoicePrefix = "entry-window-";
 
     private const int ChoiceTextLimit = 600;
 
     private const string ChoiceNotFound = "no pending choice with that id. Call list_pending_choices for the current ids.";
 
+    internal static bool IsLoadingMainMenuOrMap(ProgramState state, bool anyLongEvent) =>
+        state != ProgramState.Playing && anyLongEvent;
+
     public IReadOnlyList<PendingChoiceInfo> GetPendingChoices()
     {
+        // 正在載入或生成地圖時（Entry 或 MapInitializing）主選單已不可再點，避免模型以為前一次點擊沒生效而重複啟動新局。
+        if (IsLoadingMainMenuOrMap(Current.ProgramState, LongEventHandler.AnyEventNowOrWaiting)) return [];
         bool entry = Current.ProgramState == ProgramState.Entry;
         List<PendingChoiceInfo> result = entry ? [MainMenuChoice()] : [.. PendingUiChoices()];
         foreach (Dialog_NodeTree dialog in Find.WindowStack.Windows.OfType<Dialog_NodeTree>())
@@ -240,11 +249,14 @@ internal sealed partial class RimWorldGameWorld
 
     private static CommandResult AnswerMainMenu(int option)
     {
+        if (LongEventHandler.AnyEventNowOrWaiting) return CommandResult.Fail(LoadingInProgressError);
         List<(string Label, Action Run)> actions = MainMenuActions();
         if (option < 1 || option > actions.Count) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"option {option} does not exist"));
         (string label, Action run) = actions[option - 1];
         run();
-        return CommandResult.Ok(label);
+        return CommandResult.Ok(label == QuickTestLabel
+            ? QuickTestLabel + " (loading map now; stop calling main-menu tools — your instruction will continue automatically once the game loads)"
+            : label);
     }
 
     private static List<(string Label, Action Run)> MainMenuActions()
@@ -255,7 +267,7 @@ internal sealed partial class RimWorldGameWorld
         };
         if (Prefs.DevMode)
         {
-            list.Add(("Dev: Quick test", () =>
+            list.Add((QuickTestLabel, () =>
             {
                 RimAgentGameComponent.NoteMainMenuGameLaunch();
                 LongEventHandler.QueueLongEvent(() =>

@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using RimAgent.UI;
 using RimLLM_Framework.Mod;
@@ -55,5 +56,18 @@ public class ReplyMarkdownTests
         Assert.That(sw.ElapsedMilliseconds, Is.LessThan(500));
         Assert.That(output, Does.Contain("＜tag＞"));
         Assert.That(output.TrimStart(), Does.StartWith(">>>>>"));
+    }
+
+    [Test]
+    public void SplitRenderedSegmentsParsesMarkdownAndTablesWhileEscapingTags()
+    {
+        string input = "幫我查 **重點** 與 <color=red>紅</color>\n\n| 項目 | 數值 |\n| --- | --- |\n| 食物 | 12 |";
+        var segments = ReplyMarkdown.SplitRenderedSegments(input, RimLLMMarkdown.ToRichText).ToList();
+
+        Assert.That(segments, Has.Count.EqualTo(2));
+        Assert.That(segments[0].IsTable, Is.False);
+        Assert.That(segments[0].Content, Does.Contain("<b>重點</b>").And.Not.Contain("<color=red>"));
+        Assert.That(segments[1].IsTable, Is.True);
+        Assert.That(segments[1].Content, Does.Contain("| 食物 | 12 |"));
     }
 }

@@ -224,7 +224,8 @@ public sealed class AgentToolRegistry
             scoped.Set(category, permissions.Allows(category));
         }
         // 讀取器在唯讀過濾之後才補：沒有其他可用工具的子代理仍視為不可用。
-        return [.. WithOutputReader(Allowed(scoped).Where(t => !readOnly || t.Risk == ToolRisk.Query)).Select(t => t.Tool)];
+        // Web 工具不改動殖民地，唯讀子代理宣告 Web 類別時應一併開放。
+        return [.. WithOutputReader(Allowed(scoped).Where(t => !readOnly || t.Risk == ToolRisk.Query || t.Category == ToolCategory.Web)).Select(t => t.Tool)];
     }
 
     /// <summary>

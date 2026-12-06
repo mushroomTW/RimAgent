@@ -72,7 +72,7 @@
 | 技能 `load_skill`（AF AgentSkillsProvider） | `AgentPack/Skills/` | `AgentPackTests` |
 | 子代理（寫入走 `delegate_task`；唯讀走 AF 背景代理，LoopAgent 等任務收尾） | `AgentPack/SubAgents/` | `SubagentTests` |
 | 記憶 | 模型呼叫記憶工具 | `MemoryScopeTests`、`WebAndMemoryTests` |
-| 網頁搜尋（SearXNG／MCP） | 模組設定 | `WebAndMemoryTests` |
+| 網頁搜尋與擷取（`web_search`、`web_fetch`，SearXNG／Parallel MCP） | 模組設定 | `WebAndMemoryTests` |
 | MCP 伺服器 | `AgentPack/MCP/servers.json` | `McpTests` |
 | 執行紀錄 | 模組設定「記錄 Agent 運行過程」 | `RunLogTests`、`RunLogStatsTests` |
 | A2A 伺服器（JSON-RPC、gRPC） | 模組設定進階「讓其他 AI agent 與 RimAgent 對話」；Agent 卡片在 `http://localhost:<埠>/.well-known/agent-card.json` | `A2AServerHostTests`；遊戲內：開啟後以 A2A 用戶端送 `SendMessage`（JSON-RPC 與 gRPC 各一次），任務應出現在對話視窗並以 `[A2A]` 標示 |

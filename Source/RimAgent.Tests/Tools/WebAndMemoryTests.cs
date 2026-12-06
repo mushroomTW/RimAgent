@@ -71,6 +71,37 @@ public class WebAndMemoryTests
     }
 
     [Test]
+    public void FetchPassesUrlObjectiveAndReusesSessionId()
+    {
+        var calls = new List<(string Tool, Dictionary<string, object> Args)>();
+        var tools = new WebSearchTools((tool, args, _) =>
+        {
+            calls.Add((tool, args));
+            return Task.FromResult("Fetched page");
+        });
+
+        string search = tools.SearchAsync("RimWorld", CancellationToken.None).GetAwaiter().GetResult();
+        string fetched = tools.FetchAsync("https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram", "summary", CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.That(search, Is.EqualTo("Fetched page"));
+        Assert.That(fetched, Is.EqualTo("Fetched page"));
+        Assert.That(calls[0].Tool, Is.EqualTo("web_search"));
+        Assert.That(calls[1].Tool, Is.EqualTo("web_fetch"));
+        Assert.That((string[])calls[1].Args["urls"], Is.EqualTo(["https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram"]));
+        Assert.That(calls[1].Args["objective"], Is.EqualTo("summary"));
+        Assert.That(calls[1].Args["session_id"], Is.EqualTo(calls[0].Args["session_id"]));
+    }
+
+    [Test]
+    public void InvalidFetchUrlsAreRejectedWithoutRemoteCall()
+    {
+        var tools = new WebSearchTools((_, __, ___) => throw new AssertionException("不可呼叫遠端抓取"));
+        Assert.That(tools.FetchAsync(" ", null, CancellationToken.None).GetAwaiter().GetResult(), Does.StartWith(ToolText.ErrorPrefix));
+        Assert.That(tools.FetchAsync("file:///C:/secret.txt", null, CancellationToken.None).GetAwaiter().GetResult(), Does.StartWith(ToolText.ErrorPrefix));
+        Assert.That(tools.FetchAsync("https://user:pass@example.org/a", null, CancellationToken.None).GetAwaiter().GetResult(), Does.StartWith(ToolText.ErrorPrefix));
+    }
+
+    [Test]
     public void InvalidLocalResponseIsReportedAsFailure()
     {
         Assert.That(SearxngSearchClient.FormatResults("<html>blocked</html>"), Does.StartWith(ToolText.ErrorPrefix));

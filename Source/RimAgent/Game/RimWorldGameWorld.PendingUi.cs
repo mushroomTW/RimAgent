@@ -294,6 +294,8 @@ internal sealed partial class RimWorldGameWorld
 
     public CommandResult ChooseOption(string choiceId, int option, string? input = null)
     {
+        if (IsLoadingMainMenuOrMap(Current.ProgramState, LongEventHandler.AnyEventNowOrWaiting))
+            return CommandResult.Fail(LoadingInProgressError);
         string id = choiceId?.Trim() ?? string.Empty;
         if (Current.ProgramState == ProgramState.Entry)
         {

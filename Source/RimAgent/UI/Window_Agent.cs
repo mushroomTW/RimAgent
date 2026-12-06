@@ -407,7 +407,8 @@ public partial class Window_Agent : Window
     {
         float composerWidth = Mathf.Min(contentRect.width, ComposerMaxWidth);
         float composerX = contentRect.center.x - composerWidth / 2f;
-        var composer = new Rect(composerX, contentRect.yMax - ComposerHeight, composerWidth, ComposerHeight);
+        float composerHeight = ComposerHeight(composerWidth);
+        var composer = new Rect(composerX, contentRect.yMax - composerHeight, composerWidth, composerHeight);
         // 目標列比輸入框內縮，像 Codex 一樣貼在框頂；展開的清單最多佔可用高度的六成。
         float goalWidth = composerWidth - 16f;
         // 側邊欄顯示時目標改在側邊欄管理，輸入框上方不再重複目標列。
