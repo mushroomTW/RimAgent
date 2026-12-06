@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Agents.AI;
 using NUnit.Framework;
 using RimAgent.Agent;
 using RimAgent.Tools;
+using RimAgent.UI;
 
 namespace RimAgent.Tests;
 
@@ -308,6 +311,108 @@ public class AgentPackTests
         string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "  ", conduct: null, skillIndex: null);
 
         Assert.That(text, Is.EqualTo("CORE"));
+    }
+
+    [Test]
+    public async Task ShippedWikiReferencesPassLintChecks()
+    {
+        string root = FindAgentPack();
+        AgentPack pack = AgentPackLoader.Load(root);
+        HashSet<string> validExpansions = new(["Royalty", "Ideology", "Biotech", "Anomaly", "Odyssey"], StringComparer.Ordinal);
+        var linkPattern = new Regex(@"references/[a-z0-9\-]+\.md", RegexOptions.CultureInvariant);
+
+        Assert.That(pack.Skills.ReadSkillResource, Is.Not.Null);
+        int totalReferences = 0;
+        foreach (AgentSkill skill in pack.Skills.Items)
+        {
+            string name = skill.Frontmatter.Name;
+            string required = AgentSkillCatalog.RequiredExpansion(skill);
+            if (required != null)
+            {
+                Assert.That(validExpansions.Contains(required), Is.True, name + " 宣告了未知 DLC: " + required);
+            }
+
+            string skillDir = Path.Combine(root, "Skills", name);
+            string refsDir = Path.Combine(skillDir, "references");
+            if (!Directory.Exists(refsDir)) continue;
+
+            List<string> diskRefs = [.. Directory.GetFiles(refsDir, "*.md")
+                .Select(p => "references/" + Path.GetFileName(p))
+                .OrderBy(p => p, StringComparer.Ordinal)];
+            Assert.That(pack.Skills.ResourcesOf(name), Is.EqualTo(diskRefs), name + " 的資源清單應與磁碟一致");
+            totalReferences += diskRefs.Count;
+
+            string skillMd = await File.ReadAllTextAsync(Path.Combine(skillDir, "SKILL.md"));
+            HashSet<string> indexRefs = [.. linkPattern.Matches(skillMd).Select(m => m.Value)];
+            foreach (string linked in indexRefs)
+            {
+                Assert.That(diskRefs, Does.Contain(linked), name + "/SKILL.md 斷鏈: " + linked);
+            }
+            foreach (string diskRef in diskRefs)
+            {
+                Assert.That(indexRefs, Does.Contain(diskRef), name + " 存在未被 SKILL.md 列出的孤兒頁: " + diskRef);
+                AgentSkillResource res = await skill.GetResourceAsync(diskRef, CancellationToken.None);
+                Assert.That(res, Is.Not.Null, name + " 無法經由 AF 讀取 " + diskRef);
+
+                string pageText = await File.ReadAllTextAsync(Path.Combine(skillDir, diskRef.Replace('/', Path.DirectorySeparatorChar)));
+                foreach (Match match in linkPattern.Matches(pageText))
+                {
+                    Assert.That(diskRefs, Does.Contain(match.Value), name + "/" + diskRef + " 跨頁斷鏈: " + match.Value);
+                }
+            }
+        }
+        Assert.That(totalReferences, Is.GreaterThanOrEqualTo(24));
+    }
+
+    [Test]
+    public void ActiveExpansionsFilterHidesInactiveDlcSkillsAndEndings()
+    {
+        string root = FindAgentPack();
+
+        AgentPack baseOnly = AgentPackLoader.Load(root, activeExpansions: []);
+        List<string> baseNames = [.. baseOnly.Skills.Items.Select(s => s.Frontmatter.Name)];
+        Assert.That(baseNames, Does.Contain("rimworld-mechanics").And.Contain("endgame-ship").And.Contain("endgame-journey"));
+        Assert.That(baseNames, Does.Not.Contain("dlc-anomaly").And.Not.Contain("dlc-odyssey").And.Not.Contain("endgame-void").And.Not.Contain("endgame-royal"));
+        Assert.That(baseOnly.Skills.ResourcesOf("dlc-anomaly"), Is.Empty, "被過濾掉的 DLC 技能不應殘留在資源索引中");
+
+        AgentPack anomalyOnly = AgentPackLoader.Load(root, activeExpansions: ["Anomaly"]);
+        List<string> anomalyNames = [.. anomalyOnly.Skills.Items.Select(s => s.Frontmatter.Name)];
+        Assert.That(anomalyNames, Does.Contain("dlc-anomaly").And.Contain("endgame-void").And.Contain("rimworld-mechanics"));
+        Assert.That(anomalyNames, Does.Not.Contain("dlc-royalty").And.Not.Contain("dlc-biotech").And.Not.Contain("endgame-mechhive"));
+        Assert.That(anomalyOnly.Skills.ResourcesOf("dlc-anomaly"), Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task SkillScriptsRemainDisabledWhileMarkdownResourcesLoad()
+    {
+        string dir = Path.Combine(_root, "Skills", "mech-guide");
+        Directory.CreateDirectory(Path.Combine(dir, "references"));
+        Directory.CreateDirectory(Path.Combine(dir, "scripts"));
+        File.WriteAllText(Path.Combine(dir, "SKILL.md"), "---\nname: mech-guide\ndescription: Test guide.\nmetadata:\n  Expansion: Royalty\n---\nSee references/rules.md.");
+        File.WriteAllText(Path.Combine(dir, "references", "rules.md"), "# Rules\nAlways test.");
+        File.WriteAllText(Path.Combine(dir, "scripts", "run.py"), "print('nope')");
+
+        AgentPack pack = AgentPackLoader.Load(_root, activeExpansions: ["royalty"]);
+        AgentSkill skill = pack.Skills.Find("mech-guide");
+
+        Assert.That(skill, Is.Not.Null);
+        Assert.That(AgentSkillCatalog.RequiredExpansion(skill), Is.EqualTo("Royalty"));
+        Assert.That(pack.Skills.ResourcesOf("mech-guide"), Is.EqualTo((string[])["references/rules.md"]));
+        Assert.That(await skill.GetResourceAsync("references/rules.md", CancellationToken.None), Is.Not.Null);
+        Assert.That(await skill.GetScriptAsync("scripts/run.py", CancellationToken.None), Is.Null);
+        var registry = new AgentToolRegistry(new FakeGameWorld(), new AgentTranscript(), undo: null, gate: null, skills: () => pack.Skills);
+        Assert.That(registry.Descriptors.Any(d => d.Name == AgentSkillsProvider.RunSkillScriptToolName), Is.False);
+        Assert.That(AgentPackLoader.Load(_root, activeExpansions: []).Skills.Items, Is.Empty);
+    }
+
+    [Test]
+    public void CleanSkillContentRemovesFrontmatterAndSynthesizedTags()
+    {
+        string raw = "---\nname: demo\ndescription: d\n---\n\n# Title\nBody text.\n<available_resources>\n  <resource>references/a.md</resource>\n</available_resources>\n<available_scripts />";
+
+        string cleaned = Window_Agent.CleanSkillContent(raw);
+
+        Assert.That(cleaned, Is.EqualTo("# Title\nBody text."));
     }
 
     /// <summary>沿測試執行目錄往上找到出貨的 AgentPack。</summary>

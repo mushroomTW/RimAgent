@@ -192,7 +192,7 @@ public partial class Window_Agent
             if (!pending.Load.IsCompleted) return null;
 #pragma warning disable VSTHRD002 // 上一行已確認 Task 完成，此處不會阻塞
             string content = pending.Load.Status == TaskStatus.RanToCompletion
-                ? StripFrontmatter(pending.Load.Result)
+                ? CleanSkillContent(pending.Load.Result)
                 : pending.Load.Exception?.GetBaseException().Message ?? string.Empty;
 #pragma warning restore VSTHRD002
             _skillContent[name] = content;
@@ -261,14 +261,36 @@ public partial class Window_Agent
 
     private static async Task<string> LoadSkillContentAsync(AgentSkill skill) => await skill.GetContentAsync(CancellationToken.None).ConfigureAwait(false);
 
-    internal static string StripFrontmatter(string content)
+    internal static string CleanSkillContent(string content)
     {
         string text = (content ?? string.Empty).TrimStart('﻿');
-        if (!text.StartsWith("---", StringComparison.Ordinal)) return text.Trim();
-        int end = text.IndexOf("\n---", 3, StringComparison.Ordinal);
-        if (end < 0) return text.Trim();
-        int next = text.IndexOf('\n', end + 4);
-        return next < 0 ? string.Empty : text[(next + 1)..].Trim();
+        if (text.StartsWith("---", StringComparison.Ordinal))
+        {
+            int end = text.IndexOf("\n---", 3, StringComparison.Ordinal);
+            if (end >= 0)
+            {
+                int next = text.IndexOf('\n', end + 4);
+                text = next < 0 ? string.Empty : text[(next + 1)..];
+            }
+        }
+        text = StripSynthesizedBlock(text, "available_resources");
+        text = StripSynthesizedBlock(text, "available_scripts");
+        return text.Trim();
+    }
+
+    private static string StripSynthesizedBlock(string text, string tagName)
+    {
+        string open = "<" + tagName + ">";
+        string close = "</" + tagName + ">";
+        string selfClosing = "<" + tagName + " />";
+        int idx = text.IndexOf(open, StringComparison.Ordinal);
+        if (idx >= 0)
+        {
+            int end = text.IndexOf(close, idx + open.Length, StringComparison.Ordinal);
+            if (end >= 0) return text[..idx] + text[(end + close.Length)..];
+        }
+        int selfIdx = text.IndexOf(selfClosing, StringComparison.Ordinal);
+        return selfIdx >= 0 ? text[..selfIdx] + text[(selfIdx + selfClosing.Length)..] : text;
     }
 
     private void DrawMemoryPage(Rect rect, ScopedMemoryStore memory)

@@ -380,6 +380,18 @@
   <RimAgent.Skill.seasonal-prep.Desc>即将入冬或入夏、寒流、热浪、危险气温、毒尘或火山冬天：检查粮食、保暖、燃料与衣物并补足缺口。</RimAgent.Skill.seasonal-prep.Desc>
   <RimAgent.Skill.work-assignment.Label>工作分配</RimAgent.Skill.work-assignment.Label>
   <RimAgent.Skill.work-assignment.Desc>工作优先级或作息、新殖民者加入、没人做的工作：依覆盖率、技能与热情分配工作。</RimAgent.Skill.work-assignment.Desc>
+  <RimAgent.Skill.rimworld-mechanics.Label>核心机制参考</RimAgent.Skill.rimworld-mechanics.Label>
+  <RimAgent.Skill.rimworld-mechanics.Desc>lookup_def 查不到的 RimWorld 1.7 隐藏规则与公式：袭击点数、战斗掩体与 AI、温度房间、免疫医疗、心情崩溃、制作与商队。</RimAgent.Skill.rimworld-mechanics.Desc>
+  <RimAgent.Skill.dlc-royalty.Label>DLC：Royalty 机制</RimAgent.Skill.dlc-royalty.Label>
+  <RimAgent.Skill.dlc-royalty.Desc>Royalty DLC 系统规则：帝国爵位与许可、灵能冥想与神经热、机械簇对策。</RimAgent.Skill.dlc-royalty.Desc>
+  <RimAgent.Skill.dlc-ideology.Label>DLC：Ideology 机制</RimAgent.Skill.dlc-ideology.Label>
+  <RimAgent.Skill.dlc-ideology.Desc>Ideology DLC 系统规则：信仰改宗与角色、仪式圣物与生体塑形舱、奴隶压制与叛乱。</RimAgent.Skill.dlc-ideology.Desc>
+  <RimAgent.Skill.dlc-biotech.Label>DLC：Biotech 机制</RimAgent.Skill.dlc-biotech.Label>
+  <RimAgent.Skill.dlc-biotech.Desc>Biotech DLC 系统规则：机械师与废料包、基因代谢与血族、儿童成长阶梯与污染毒气。</RimAgent.Skill.dlc-biotech.Desc>
+  <RimAgent.Skill.dlc-anomaly.Label>DLC：Anomaly 机制</RimAgent.Skill.dlc-anomaly.Label>
+  <RimAgent.Skill.dlc-anomaly.Desc>Anomaly DLC 系统规则：巨石碑阶段、收容强度公式与生铁、实体对策、灵能仪式与食尸鬼。</RimAgent.Skill.dlc-anomaly.Desc>
+  <RimAgent.Skill.dlc-odyssey.Label>DLC：Odyssey 机制</RimAgent.Skill.dlc-odyssey.Label>
+  <RimAgent.Skill.dlc-odyssey.Desc>Odyssey DLC 系统规则：重力船与子结构上限、轨道真空危害、地标生态与重力核心推进。</RimAgent.Skill.dlc-odyssey.Desc>
   <RimAgent.Nav.Home>对话</RimAgent.Nav.Home>
   <RimAgent.Nav.Skills>技能目录</RimAgent.Nav.Skills>
   <RimAgent.Nav.Memory>记忆</RimAgent.Nav.Memory>

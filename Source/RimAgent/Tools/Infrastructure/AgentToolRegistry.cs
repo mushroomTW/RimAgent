@@ -111,7 +111,11 @@ public sealed class AgentToolRegistry
         Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
         foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
             Add(function, ToolCategory.Memory, MemoryTools.RiskOf(function.Name), transcript, requiresMap: false);
-        if (skills != null) Add(new SkillTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript, requiresMap: false);
+        if (skills != null)
+        {
+            Add(new SkillTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript, requiresMap: false);
+            Add(new SkillResourceTools(skills), ToolCategory.Observe, ToolRisk.Query, transcript, requiresMap: false);
+        }
         Register(new ToolOutputTools(Outputs), transcript);
         _outputReader = _tools.Single(t => t.Name == ToolOutputTools.ToolName);
     }

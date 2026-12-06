@@ -1,6 +1,8 @@
 ---
 name: endgame-royal
 description: Royal ascent ending (Royalty DLC): Count title, host a stellarch, leave on the imperial shuttle. Read when a quest or goal mentions the stellarch, the Empire or royal ascent.
+metadata:
+  expansion: Royalty
 ---
 
 # Royal ascent ending

@@ -256,7 +256,9 @@ public class ModelCallOptimizationTests
         var withoutSkills = new AgentToolRegistry(new FakeGameWorld(), new AgentTranscript());
 
         Assert.That(withSkills.Descriptors.Any(d => d.Name == "load_skill"), Is.True);
+        Assert.That(withSkills.Descriptors.Any(d => d.Name == "read_skill_resource"), Is.True);
         Assert.That(withoutSkills.Descriptors.Any(d => d.Name == "load_skill"), Is.False);
+        Assert.That(withoutSkills.Descriptors.Any(d => d.Name == "read_skill_resource"), Is.False);
     }
 
     /// <summary>AF 的 load_skill 名稱比對分大小寫、找不到也不列可用名稱；轉接層要補上這兩件事。</summary>
@@ -278,6 +280,39 @@ public class ModelCallOptimizationTests
         Assert.That(tools[0].Failed, Is.False);
         Assert.That(tools[1].Failed, Is.True);
         Assert.That(tools[1].Result, Does.Contain("raid-defense"));
+    }
+
+    [Test]
+    public async Task ReadSkillResourceNormalizesCaseAndSlashesAndListsAvailableOnMiss()
+    {
+        string tempRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RimAgentSkillRes_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string dir = System.IO.Path.Combine(tempRoot, "rimworld-mechanics", "references");
+            System.IO.Directory.CreateDirectory(dir);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(tempRoot, "rimworld-mechanics", "SKILL.md"),
+                "---\nname: rimworld-mechanics\ndescription: Formulas.\n---\nSee references/raid-points.md.");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "raid-points.md"), "Cap is 10000.");
+
+            AgentSkillCatalog skills = AgentSkillCatalog.Load(tempRoot);
+            _client.CallTool("read_skill_resource", new { skillName = "RimWorld-Mechanics", resourceName = @".\references\RAID-POINTS.md" })
+                   .CallTool("read_skill_resource", new { skillName = "rimworld-mechanics", resourceName = "references/missing.md" })
+                   .Reply("got it.");
+            var session = new ColonyAgentSession(_client, _world, () => _permissions, 8,
+                skillsProvider: () => skills);
+
+            await session.SendAsync("check raid cap");
+
+            List<TranscriptEntry> tools = [.. session.Transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool)];
+            Assert.That(tools[0].Failed, Is.False, tools[0].Result);
+            Assert.That(tools[0].Result, Does.Contain("Cap is 10000."));
+            Assert.That(tools[1].Failed, Is.True);
+            Assert.That(tools[1].Result, Does.Contain("references/raid-points.md"));
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(tempRoot)) System.IO.Directory.Delete(tempRoot, recursive: true);
+        }
     }
 
     /// <summary>對話中途切模式，模型會照舊模式的經驗行事；下一句要說一次，之後不再重複，也不動系統提示詞。</summary>

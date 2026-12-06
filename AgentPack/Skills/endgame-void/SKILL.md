@@ -1,6 +1,8 @@
 ---
 name: endgame-void
 description: Void endings (Anomaly DLC). Read when a void monolith exists on the map or a goal mentions the void or Anomaly.
+metadata:
+  expansion: Anomaly
 ---
 
 # Void endings

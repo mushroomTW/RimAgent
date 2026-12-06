@@ -380,6 +380,18 @@
   <RimAgent.Skill.seasonal-prep.Desc>Coming winter or summer, cold snaps, heat waves, toxic fallout: checks food, heat, fuel and clothing for the season.</RimAgent.Skill.seasonal-prep.Desc>
   <RimAgent.Skill.work-assignment.Label>Work assignment</RimAgent.Skill.work-assignment.Label>
   <RimAgent.Skill.work-assignment.Desc>Work priorities or schedules, a new colonist, a job nobody does: assigns jobs by coverage, skill and passion.</RimAgent.Skill.work-assignment.Desc>
+  <RimAgent.Skill.rimworld-mechanics.Label>Mechanics reference</RimAgent.Skill.rimworld-mechanics.Label>
+  <RimAgent.Skill.rimworld-mechanics.Desc>Core RimWorld 1.7 formulas and hidden rules not in lookup_def: raid points, combat cover/AI, temperature, rooms, immunity, mood, crafting quality and caravans.</RimAgent.Skill.rimworld-mechanics.Desc>
+  <RimAgent.Skill.dlc-royalty.Label>DLC: Royalty mechanics</RimAgent.Skill.dlc-royalty.Label>
+  <RimAgent.Skill.dlc-royalty.Desc>Royalty DLC mechanics: Empire titles, permits, psycasts, meditation focus and mech clusters.</RimAgent.Skill.dlc-royalty.Desc>
+  <RimAgent.Skill.dlc-ideology.Label>DLC: Ideology mechanics</RimAgent.Skill.dlc-ideology.Label>
+  <RimAgent.Skill.dlc-ideology.Desc>Ideology DLC mechanics: conversion, roles, rituals, relics, biosculpters, Gauranlen trees and slavery.</RimAgent.Skill.dlc-ideology.Desc>
+  <RimAgent.Skill.dlc-biotech.Label>DLC: Biotech mechanics</RimAgent.Skill.dlc-biotech.Label>
+  <RimAgent.Skill.dlc-biotech.Desc>Biotech DLC mechanics: mechanitors, wastepacks, genetics, sanguophages, children growth tiers and pollution.</RimAgent.Skill.dlc-biotech.Desc>
+  <RimAgent.Skill.dlc-anomaly.Label>DLC: Anomaly mechanics</RimAgent.Skill.dlc-anomaly.Label>
+  <RimAgent.Skill.dlc-anomaly.Desc>Anomaly DLC mechanics: monolith tiers, containment strength, bioferrite, entity counters, psychic rituals and ghouls.</RimAgent.Skill.dlc-anomaly.Desc>
+  <RimAgent.Skill.dlc-odyssey.Label>DLC: Odyssey mechanics</RimAgent.Skill.dlc-odyssey.Label>
+  <RimAgent.Skill.dlc-odyssey.Desc>Odyssey DLC mechanics: gravships, substructure limits, orbit vacuum hazards, landmarks and gravcore progression.</RimAgent.Skill.dlc-odyssey.Desc>
   <RimAgent.Nav.Home>Chat</RimAgent.Nav.Home>
   <RimAgent.Nav.Skills>Skill library</RimAgent.Nav.Skills>
   <RimAgent.Nav.Memory>Memory</RimAgent.Nav.Memory>

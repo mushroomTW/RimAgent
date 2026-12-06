@@ -3,14 +3,14 @@
   <name>RimAgent</name>
   <author>mushroomTW</author>
   <packageId>GreenMushroom.RimAgent</packageId>
-  <modVersion>2026.12.06.4</modVersion>
+  <modVersion>2026.12.07.1</modVersion>
   <url>https://github.com/mushroomTW/RimAgent</url>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
   <description><![CDATA[RimAgent — an in-game AI agent for RimWorld colony management.
 
-Open the Agent window and issue commands in natural language. RimAgent inspects the colony through 85 specialized tools, executes only authorized game actions, and logs every invocation.
+Open the Agent window and issue commands in natural language. RimAgent inspects the colony through 86 specialized tools, executes only authorized game actions, and logs every invocation.
 
 Requires RimLLM Framework 2026.11.24.2 or later (must be loaded before RimAgent). Configure model providers, API credentials, models, and fallback chains in RimLLM Framework; RimAgent provides colony tools and category permission controls.
 

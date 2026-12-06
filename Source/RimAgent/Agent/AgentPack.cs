@@ -54,7 +54,7 @@ public static class AgentPackLoader
     internal const string AutonomousFileName = "Autonomous.en.md";
 
     /// <summary>提示詞內嵌在組件裡，不隨 <paramref name="rootDir"/> 變動；擴充包只提供玩家筆記、技能與子代理。</summary>
-    public static AgentPack Load(string? rootDir)
+    public static AgentPack Load(string? rootDir, IReadOnlyCollection<string>? activeExpansions = null)
     {
         var pack = new AgentPack
         {
@@ -72,7 +72,7 @@ public static class AgentPackLoader
         {
             pack.PlayerNotes = ReadFile(rootDir, "AGENTS.md");
             pack.Subagents = LoadSubagents(Path.Combine(rootDir, "SubAgents"));
-            pack.Skills = AgentSkillCatalog.Load(Path.Combine(rootDir, "Skills"));
+            pack.Skills = AgentSkillCatalog.Load(Path.Combine(rootDir, "Skills"), activeExpansions);
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {

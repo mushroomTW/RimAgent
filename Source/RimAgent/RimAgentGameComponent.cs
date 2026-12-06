@@ -47,7 +47,7 @@ public partial class RimAgentGameComponent : GameComponent
     private List<AgentMemoryEntry> _pendingGlobalMigration = [];
     private ScopedMemoryStore? _scopedMemory;
     private AgentPack? _pack;
-    public AgentSkillCatalog Skills => (_pack ??= AgentPackLoader.Load(PackRoot))?.Skills ?? AgentSkillCatalog.Empty;
+    public AgentSkillCatalog Skills => (_pack ??= AgentPackLoader.Load(PackRoot, ActiveExpansionNames()))?.Skills ?? AgentSkillCatalog.Empty;
     /// <summary>DLC 啟用狀況；模組清單要重開遊戲才會變，建立會話時在主線程算一次。</summary>
     private string? _expansions;
     private McpManager? _mcp;
@@ -377,7 +377,7 @@ public partial class RimAgentGameComponent : GameComponent
         {
             if (_session == null)
             {
-                if (_pack == null) _pack = AgentPackLoader.Load(PackRoot);
+                if (_pack == null) _pack = AgentPackLoader.Load(PackRoot, ActiveExpansionNames());
                 if (_mcp == null) _mcp = new McpManager(McpConfigPath);
                 _session = CreateSession();
                 if (!string.IsNullOrWhiteSpace(_loadedAgentSession))
@@ -822,6 +822,13 @@ public partial class RimAgentGameComponent : GameComponent
             permissions == null || permissions.Allows(ToolCategory.Observe, SkillTools.ToolName) ? pack?.Skills.Index : null,
             _expansions,
             AgentPromptComposer.LayoutsHintApplies(RimAgentMod.Settings?.layouts ?? true, permissions));
+    }
+
+    private static IReadOnlyCollection<string> ActiveExpansionNames()
+    {
+        return [.. ModLister.AllExpansions
+            .Where(e => !e.isCore && e.Status == RimWorld.ExpansionStatus.Active)
+            .Select(e => e.defName)];
     }
 
     private static string ExpansionsLine()
