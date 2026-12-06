@@ -4,6 +4,7 @@
     <LangVersion>14.0</LangVersion>
     <!-- 讓 .editorconfig 中標為 warning 的程式碼風格規則在建置時也會檢查，不只在 IDE 顯示。 -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- 開啟 .NET 內建分析器的建議規則組；與 RimWorld 慣例衝突的規則在 .editorconfig 關閉。 -->
     <AnalysisMode>Recommended</AnalysisMode>
     <!-- 可為 null 的參考型別：產品專案全面啟用並視同錯誤。測試專案會刻意傳入 null 驗證防呆，因此不開。 -->

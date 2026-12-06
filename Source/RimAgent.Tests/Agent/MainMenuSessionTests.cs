@@ -29,7 +29,7 @@ public class MainMenuSessionTests
 
         await session.SendAsync("hi");
 
-        List<string> names = [.. client.ReceivedOptions[0].Tools!.OfType<AIFunction>().Select(t => t.Name)];
+        List<string> names = [.. client.ReceivedOptions[0].Tools.OfType<AIFunction>().Select(t => t.Name)];
         Assert.That(names, Does.Contain("list_saves").And.Contain("load_save"), "主選單直接給讀檔，不收進工具包");
         Assert.That(names.Where(n => !MenuTools.Contains(n)
             && !n.StartsWith("file_memory_", StringComparison.Ordinal)
@@ -93,7 +93,7 @@ public class MainMenuSessionTests
     public void SuspendingTheMainMenuHostResetsMemoryEvenWithoutASession()
     {
         var host = new RimAgentGameComponent(game: null);
-        FieldInfo global = typeof(RimAgentGameComponent).GetField("_globalMemory", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        FieldInfo global = typeof(RimAgentGameComponent).GetField("_globalMemory", BindingFlags.Instance | BindingFlags.NonPublic);
         global.SetValue(host, new AgentMemoryStore());
 
         host.SuspendForGame();
