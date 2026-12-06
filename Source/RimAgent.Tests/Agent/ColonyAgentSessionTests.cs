@@ -1139,6 +1139,56 @@ public class ColonyAgentSessionTests
     }
 
     [Test]
+    public void ColdStartSnapshotRunsOnCallerThreadBeforeAsyncRouting()
+    {
+        _client.Reply("你好！");
+        var decision = new FakeDecisionService();
+        decision.ReplyRoute("low", 0.95);
+        var router = new DecisionReasoningRouter(new ThreadHoppingDecisionService(decision), settingsProvider: () => new RimAgentSettings());
+        var session = new ColonyAgentSession(_client, _world, () => _permissions, maxSteps: 8, router: router)
+        {
+            ReasoningRouting = true
+        };
+
+        // 模擬 RimWorld 主線程：從非 ThreadPool 專屬執行緒呼叫 SendAsync，要求 GetOverview 在同一執行緒上執行。
+        Exception failure = null;
+        string reply = null;
+        var done = new ManualResetEventSlim();
+        var mainThread = new Thread(() =>
+        {
+            int mainId = Environment.CurrentManagedThreadId;
+            _world.OnGetOverview = () =>
+            {
+                if (Environment.CurrentManagedThreadId != mainId)
+                    throw new InvalidOperationException("Accessing map pawns off main thread");
+            };
+            try
+            {
+                reply = session.SendAsync("你好").GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+            finally
+            {
+                done.Set();
+            }
+        });
+        mainThread.Start();
+        Assert.That(done.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(failure, Is.Null);
+        Assert.That(reply, Is.EqualTo("你好！"));
+        Assert.That(session.Transcript.Snapshot().Any(e => e.Kind == TranscriptKind.Error), Is.False);
+    }
+
+    private sealed class ThreadHoppingDecisionService(IDecisionService inner) : IDecisionService
+    {
+        public Task<DecisionResult> EvaluateAsync(string state, DecisionPlan plan, CancellationToken cancellationToken = default)
+            => Task.Run(() => inner.EvaluateAsync(state, plan, cancellationToken), cancellationToken);
+    }
+
+    [Test]
     public void EveryToolHasADescriptionAndDescribedParameters()
     {
         var registry = new AgentToolRegistry(_world, new AgentTranscript());

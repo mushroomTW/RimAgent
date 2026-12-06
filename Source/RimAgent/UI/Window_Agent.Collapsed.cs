@@ -45,8 +45,7 @@ public partial class Window_Agent
     private void Collapse(ColonyAgentSession session)
     {
         RimAgentMod.Settings?.UpdateBounds(windowRect);
-        Find.WindowStack.WindowOfType<ContextPanel>()?.Close(doCloseSound: false);
-        Find.WindowStack.WindowOfType<ReasoningPanel>()?.Close(doCloseSound: false);
+        ComposerPopupPanel.CloseAll();
         // 頭像放在視窗右上角；展開時反過來以頭像位置推回視窗，兩者一起移動。
         CollapseAt(new Vector2(Mathf.Round(windowRect.xMax - AvatarSize - 8f), Mathf.Round(windowRect.y)), session.Transcript.Version);
     }

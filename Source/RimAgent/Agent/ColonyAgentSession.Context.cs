@@ -15,6 +15,34 @@ namespace RimAgent.Agent;
 
 public sealed partial class ColonyAgentSession
 {
+    public readonly record struct PerformanceTelemetry
+    {
+        public long? LastInputTokens { get; init; }
+        public long? LastCachedInputTokens { get; init; }
+        public long? LastOutputTokens { get; init; }
+        public long? LastElapsedMs { get; init; }
+        public long SessionCacheableInputTokens { get; init; }
+        public long SessionCachedInputTokens { get; init; }
+        public long SessionOutputTokens { get; init; }
+        public long SessionElapsedMs { get; init; }
+
+        public double? LastCacheHitRate => LastCachedInputTokens is >= 0 && LastInputTokens is > 0
+            ? Math.Clamp((double)LastCachedInputTokens.Value / LastInputTokens.Value, 0.0, 1.0)
+            : null;
+
+        public double? SessionCacheHitRate => SessionCacheableInputTokens > 0
+            ? Math.Clamp((double)SessionCachedInputTokens / SessionCacheableInputTokens, 0.0, 1.0)
+            : null;
+
+        public double? LastTokensPerSecond => LastOutputTokens is > 0 && LastElapsedMs is > 0
+            ? LastOutputTokens.Value * 1000.0 / LastElapsedMs.Value
+            : null;
+
+        public double? SessionTokensPerSecond => SessionOutputTokens > 0 && SessionElapsedMs > 0
+            ? SessionOutputTokens * 1000.0 / SessionElapsedMs
+            : null;
+    }
+
     public readonly struct ContextStatus
     {
         public readonly int Messages;
@@ -25,8 +53,9 @@ public sealed partial class ColonyAgentSession
         public readonly long? CompactBudget;
         /// <summary>上次真實用量加上之後新增、還沒送出的內容；與自動壓縮觸發時比的是同一個量。</summary>
         public readonly long? ProjectedInputTokens;
+        public readonly PerformanceTelemetry Telemetry;
 
-        public ContextStatus(int messages, int threshold, bool autoCompactEnabled, long? lastInputTokens, int? contextWindow, long? pendingTokens = null)
+        public ContextStatus(int messages, int threshold, bool autoCompactEnabled, long? lastInputTokens, int? contextWindow, long? pendingTokens = null, PerformanceTelemetry telemetry = default)
         {
             Messages = messages;
             Threshold = Math.Max(1, threshold);
@@ -35,6 +64,7 @@ public sealed partial class ColonyAgentSession
             ContextWindow = contextWindow;
             CompactBudget = CompactionBudget(contextWindow, Threshold);
             ProjectedInputTokens = lastInputTokens + (pendingTokens ?? 0);
+            Telemetry = telemetry;
         }
 
         /// <summary>最近一次供應商回報用量占模型視窗的比例；任一數值未知時無法計算。</summary>
@@ -61,7 +91,7 @@ public sealed partial class ColonyAgentSession
             pending = null;
         }
         return new ContextStatus(History.Count, AutoCompactThreshold, AutoCompactEnabled,
-            _tokenUsage.LastInputTokens, GetContextWindow(), pending);
+            _tokenUsage.LastInputTokens, GetContextWindow(), pending, _tokenUsage.GetTelemetry());
     }
 
     public readonly struct ContextPart

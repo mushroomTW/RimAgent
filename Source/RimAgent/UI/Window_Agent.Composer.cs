@@ -12,6 +12,8 @@ namespace RimAgent.UI;
 public partial class Window_Agent
 {
     private const float ComposerPad = 10f;
+    private const float PastedImageSize = 60f;
+    private const float PastedImageRowGap = 8f;
     private const float InputRowHeight = 30f;
     private const float ControlsRowHeight = 32f;
     private const float GoalBarHeight = 26f;
@@ -36,7 +38,7 @@ public partial class Window_Agent
     private readonly List<float> _goalHeights = [];
     private float _goalHeightsTotal;
 
-    private static float ComposerHeight => ComposerPad * 2f + InputRowHeight + ControlsRowHeight;
+    private float ComposerHeight => ComposerPad * 2f + (_pastedImages.Count > 0 ? PastedImageSize + PastedImageRowGap : 0f) + InputRowHeight + ControlsRowHeight;
 
     private float GoalAreaHeight(IReadOnlyList<string> goals, float width, float maxListHeight)
     {
@@ -84,7 +86,14 @@ public partial class Window_Agent
     private void DrawComposer(Rect rect, RimAgentGameComponent component, ColonyAgentSession session)
     {
         DrawRoundedBox(rect, ControlBgColor, ControlBorderColor, 18f);
-        var inputRow = new Rect(rect.x + ComposerPad + 4f, rect.y + ComposerPad, rect.width - ComposerPad * 2f - 4f, InputRowHeight);
+        float y = rect.y + ComposerPad;
+        if (_pastedImages.Count > 0)
+        {
+            var strip = new Rect(rect.x + ComposerPad + 4f, y, rect.width - ComposerPad * 2f - 4f, PastedImageSize);
+            DrawPastedImages(strip, PastedImageSize);
+            y += PastedImageSize + PastedImageRowGap;
+        }
+        var inputRow = new Rect(rect.x + ComposerPad + 4f, y, rect.width - ComposerPad * 2f - 4f, InputRowHeight);
         var controls = new Rect(rect.x + ComposerPad, inputRow.yMax, rect.width - ComposerPad * 2f, ControlsRowHeight);
         var sendRect = new Rect(controls.xMax - SendButtonWidth, controls.y, SendButtonWidth, SendButtonWidth);
         DrawBottomBar(inputRow, sendRect, session);
@@ -100,7 +109,13 @@ public partial class Window_Agent
         float left = rect.x;
         string modeLabel = _modeLabel.Get(session.Mode, ModeLabel);
         Rect modeRect = TextDropdownRect(left, rect, modeLabel);
-        if (DrawTextDropdown(modeRect, modeLabel, ModeDescription(session.Mode), enabled)) OpenModeMenu(settings);
+        bool modeOpen = Find.WindowStack.IsOpen<ModePanel>();
+        if (modeOpen) DrawRoundedBox(modeRect, NavActiveColor, Color.clear);
+        if (Event.current.type == EventType.MouseDown && Mouse.IsOver(modeRect)) _modeClosedPanel = ComposerPopupPanel.ClosedThisFrame<ModePanel>();
+        if (DrawTextDropdown(modeRect, modeLabel, modeOpen ? null : ModeDescription(session.Mode), enabled) && !_modeClosedPanel && settings != null)
+        {
+            ModePanel.TogglePanel(settings, new Vector2(windowRect.x + modeRect.x, windowRect.y + modeRect.y - 10f));
+        }
         left = modeRect.xMax + 2f;
 
         // 執行中停用：復原會與進行中的指令搶同一批設定。
@@ -113,6 +128,7 @@ public partial class Window_Agent
         }
 
         float right = DrawModelPill(rect, left, settings, enabled);
+        right = DrawContextTelemetryPill(rect, left, right, session);
 
         if (RimAgentGameComponent.AutonomousEnabled && !component.IsMainMenu && right - left > 40f)
         {
@@ -133,7 +149,7 @@ public partial class Window_Agent
         string modelLabel = _modelLabel.Get(settings?.agentModel ?? string.Empty, ModelShortName);
 
         float reasoningWidth = MeasureTiny(reasoning);
-        float modelWidth = Mathf.Min(MeasureTiny(modelLabel), ModelLabelMaxWidth, Mathf.Max(0f, row.xMax - left - reasoningWidth - 40f));
+        float modelWidth = Mathf.Min(MeasureTiny(modelLabel), ModelLabelMaxWidth, Mathf.Max(0f, row.xMax - left - reasoningWidth - 68f));
         float width = modelWidth + reasoningWidth + 30f;
         var pill = new Rect(row.xMax - width, row.y + 1f, width, row.height - 2f);
         bool hover = enabled && Mouse.IsOver(pill);
@@ -141,10 +157,9 @@ public partial class Window_Agent
         if (open || hover) DrawRoundedBox(pill, open ? NavActiveColor : DropdownHoverColor, Color.clear, pill.height / 2f);
 
         DrawModelPillLabels(pill, modelLabel, modelWidth, reasoning, reasoningWidth, enabled, hover || open);
-        if (hover) TooltipHandler.TipRegion(pill, "RimAgent.Reasoning.Tip".Translate());
 
         // 彈窗開著時點膠囊：按下就被「點外面關閉」關掉，放開時按鈕才觸發，不擋會立刻又開回來。
-        if (Event.current.type == EventType.MouseDown && Mouse.IsOver(pill)) _pillClosedPanel = ReasoningPanel.ClosedThisFrame;
+        if (Event.current.type == EventType.MouseDown && Mouse.IsOver(pill)) _pillClosedPanel = ComposerPopupPanel.ClosedThisFrame<ReasoningPanel>();
         if (enabled && Widgets.ButtonInvisible(pill) && !_pillClosedPanel)
         {
             ReasoningPanel.TogglePanel(() => OpenModelMenu(settings), new Vector2(windowRect.x + pill.xMax + 12f, windowRect.y + pill.y - 18f));
@@ -175,6 +190,104 @@ public partial class Window_Agent
     }
 
     private bool _pillClosedPanel;
+    private bool _modeClosedPanel;
+    private readonly TextCache<int> _cacheLabel = new();
+    private readonly TextCache<int> _speedLabel = new();
+
+    private static Color CacheHitColor(double rate) => rate >= 0.5 ? DoneColor : PauseColor;
+
+    private static string FormatTokPerSec(double tokPerSec) => tokPerSec.ToString("0.0", CultureInfo.InvariantCulture) + " tok/s";
+
+    private float DrawContextTelemetryPill(Rect row, float left, float right, ColonyAgentSession session)
+    {
+        float available = right - left - 2f;
+        if (available < WindowControlSize) return right;
+
+        ColonyAgentSession.ContextStatus status = session.GetContextStatus();
+        ColonyAgentSession.PerformanceTelemetry telemetry = status.Telemetry;
+        double? cacheRate = telemetry.LastCacheHitRate;
+        double? tokPerSec = telemetry.LastTokensPerSecond;
+
+        string? cacheText = cacheRate.HasValue
+            ? _cacheLabel.Get(Mathf.RoundToInt((float)(cacheRate.Value * 100.0)),
+                pct => "RimAgent.Telemetry.CacheShort".Translate(pct).ToString())
+            : null;
+        string? speedText = tokPerSec.HasValue
+            ? _speedLabel.Get(Mathf.RoundToInt((float)(tokPerSec.Value * 10.0)), tenths => FormatTokPerSec(tenths / 10.0))
+            : null;
+
+        const float padX = 7f;
+        const float gaugeCompact = 15f;
+        const float dotSize = 6f;
+        float cacheWidth = cacheText != null ? MeasureTiny(cacheText) : 0f;
+        float speedWidth = speedText != null ? MeasureTiny(speedText) : 0f;
+        float sepWidth = cacheText != null && speedText != null ? MeasureTiny("·") : 0f;
+
+        bool showText = cacheText != null || speedText != null;
+        float width = WindowControlSize;
+        if (showText)
+        {
+            float content = gaugeCompact;
+            if (cacheText != null) content += 6f + dotSize + 4f + cacheWidth;
+            if (speedText != null) content += (cacheText != null ? 5f + sepWidth + 5f : 6f) + speedWidth;
+            float fullWidth = padX * 2f + content;
+            if (fullWidth <= available) width = fullWidth;
+            else showText = false;
+        }
+
+        var pill = new Rect(right - width, row.y + 2f, width, row.height - 4f);
+        bool hover = Mouse.IsOver(pill);
+        bool open = Find.WindowStack.IsOpen<ContextPanel>();
+        if (open) DrawRoundedBox(pill, NavActiveColor, Color.clear, pill.height / 2f);
+        else if (hover) DrawRoundedBox(pill, DropdownHoverColor, Color.clear, pill.height / 2f);
+        else if (showText) DrawRoundedBox(pill, new Color(1f, 1f, 1f, 0.045f), Color.clear, pill.height / 2f);
+
+        if (!showText)
+        {
+            DrawContextGauge(new Rect(pill.center.x - 8.5f, pill.center.y - 8.5f, 17f, 17f), status);
+        }
+        else
+        {
+            float x = pill.x + padX;
+            DrawContextGauge(new Rect(x, pill.center.y - gaugeCompact / 2f, gaugeCompact, gaugeCompact), status);
+            x += gaugeCompact + 6f;
+            Text.Font = GameFont.Tiny;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            if (cacheText != null && cacheRate.HasValue)
+            {
+                DrawRoundedBox(new Rect(x, pill.center.y - dotSize / 2f, dotSize, dotSize),
+                    CacheHitColor(cacheRate.Value), Color.clear, dotSize / 2f);
+                x += dotSize + 4f;
+                GUI.color = hover || open ? TitleColor : ToolTextColor;
+                Widgets.Label(new Rect(x, pill.y + 1f, cacheWidth + 2f, pill.height), cacheText);
+                x += cacheWidth;
+            }
+            if (cacheText != null && speedText != null)
+            {
+                x += 5f;
+                GUI.color = FaintTextColor;
+                Widgets.Label(new Rect(x, pill.y + 1f, sepWidth + 2f, pill.height), "·");
+                x += sepWidth + 5f;
+            }
+            if (speedText != null)
+            {
+                GUI.color = ToolActionColor;
+                Widgets.Label(new Rect(x, pill.y + 1f, speedWidth + 2f, pill.height), speedText);
+            }
+            GUI.color = Color.white;
+            Text.Anchor = TextAnchor.UpperLeft;
+            Text.Font = GameFont.Small;
+        }
+
+        // 面板開著時點圓盤：按下就被「點外面關閉」關掉，放開時按鈕才觸發，不擋會立刻又開回來。
+        if (Event.current.type == EventType.MouseDown && hover)
+            _gaugeClosedPanel = ComposerPopupPanel.ClosedThisFrame<ContextPanel>();
+        if (Widgets.ButtonInvisible(pill) && !_gaugeClosedPanel)
+        {
+            ContextPanel.ToggleContextPanel(session, new Vector2(windowRect.x + pill.xMax, windowRect.y + pill.y - 10f));
+        }
+        return pill.x - 4f;
+    }
 
     private Rect TextDropdownRect(float x, Rect row, string label)
     {
@@ -208,19 +321,6 @@ public partial class Window_Agent
         Text.Font = GameFont.Small;
         if (tip != null && Mouse.IsOver(rect)) TooltipHandler.TipRegion(rect, tip);
         return enabled && Widgets.ButtonInvisible(rect);
-    }
-
-    private static void OpenModeMenu(RimAgentSettings? settings)
-    {
-        var options = new List<FloatMenuOption>();
-        foreach (AgentMode mode in new[] { AgentMode.Confirm, AgentMode.Execute, AgentMode.Auto, AgentMode.Autonomous })
-        {
-            options.Add(new FloatMenuOption(ModeLabel(mode), () => SetMode(settings, mode))
-            {
-                tooltip = new TipSignal(ModeDescription(mode))
-            });
-        }
-        Find.WindowStack.Add(new FloatMenu(options));
     }
 
     private void OpenModelMenu(RimAgentSettings? settings)

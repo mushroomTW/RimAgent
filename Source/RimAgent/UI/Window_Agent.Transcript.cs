@@ -188,6 +188,9 @@ public partial class Window_Agent
             case LineKind.Screenshot:
                 DrawScreenshotLine(lineRect, line);
                 break;
+            case LineKind.UserImages:
+                DrawUserImagesLine(lineRect, line, visibleWidth);
+                break;
             case LineKind.PlayerBubble:
                 DrawPlayerBubbleLine(lineRect, line, y, visibleWidth);
                 break;
@@ -209,6 +212,12 @@ public partial class Window_Agent
     private void DrawScreenshotLine(Rect lineRect, TranscriptLine line)
     {
         if (line.ImagePath != null) DrawScreenshotPreview(lineRect, line.ImagePath);
+    }
+
+    private void DrawUserImagesLine(Rect lineRect, TranscriptLine line, float visibleWidth)
+    {
+        if (line.Entry?.Images is not { Count: > 0 } images) return;
+        DrawUserImagePreviews(lineRect, images, visibleWidth);
     }
 
     private static void DrawPlayerBubbleLine(Rect lineRect, TranscriptLine line, float y, float visibleWidth)

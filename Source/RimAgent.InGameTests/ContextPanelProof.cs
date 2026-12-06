@@ -36,7 +36,7 @@ internal sealed class ContextPanelProof
         Expect.IsTrue(session != null, "應有代理 session");
         if (window == null || session == null) yield break;
 
-        Window_Agent.ContextPanel.ToggleContextPanel(session, new Vector2(window.windowRect.xMax, window.windowRect.y + 40f));
+        Window_Agent.ContextPanel.ToggleContextPanel(session, new Vector2(window.windowRect.xMax - 120f, window.windowRect.yMax - 80f));
         yield return null;
         Expect.IsTrue(Find.WindowStack.WindowOfType<Window_Agent.ContextPanel>() != null, "上下文面板應已開啟");
 

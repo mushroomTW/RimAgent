@@ -96,8 +96,12 @@ public sealed class AgentToolRegistry
         _loopGuard = loopGuard;
         _activity = activity;
 
-        // 主選單工具少，開讀檔又是主選單的主要用途，不必先載入工具包。
-        if (mainMenu) Register(new MainMenuSaveTools(world, gate), transcript, packable: false);
+        // 主選單工具少，開讀檔與畫面選項（list_pending_choices / choose_option）又是主選單的主要用途，不必先載入工具包。
+        if (mainMenu)
+        {
+            Register(new MainMenuSaveTools(world, gate), transcript, packable: false);
+            Register(new ChoiceTools(world, gate), transcript, packable: false);
+        }
         else
         {
             RegisterCoreGameTools(world, transcript, undo, gate, defSemantic);

@@ -77,8 +77,9 @@ public sealed class ConfirmationGate
         return _mode() switch
         {
             AgentMode.Confirm => invocation?.Risk == ToolRisk.Query || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
-            // 命令只能由分類器核可（Forced = true）放行；沒有分類結果就失敗即關閉。
-            AgentMode.Auto => invocation?.Risk == ToolRisk.Query,
+            // 命令由分類器核可（Forced = true）或玩家按下「本局不再詢問」後放行；其餘失敗即關閉。
+            AgentMode.Auto => invocation?.Risk == ToolRisk.Query
+                || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
             AgentMode.Execute => invocation != null && (invocation.Risk != ToolRisk.Confirm
                                 || (_autonomousRun && !_confirmAutonomousMajor)
                                 || IsApprovedForSession(invocation.ToolName, invocation.CallKey)),
@@ -328,10 +329,11 @@ public sealed class ConfirmationGate
 
     internal bool IsForceExecuting => _invocation.Value?.Forced == true;
 
-    internal bool NeedsClassification(ToolRisk risk)
+    internal bool NeedsClassification(ToolRisk risk, string? toolName = null, string? callKey = null)
     {
         return _mode() == AgentMode.Auto
-            && risk != ToolRisk.Query;
+            && risk != ToolRisk.Query
+            && !IsApprovedForSession(toolName, callKey);
     }
 
     internal void BeginInvocation(string? toolName, ToolRisk risk, string? callKey = null)

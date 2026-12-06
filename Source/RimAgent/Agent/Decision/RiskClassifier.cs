@@ -28,8 +28,8 @@ public sealed class RiskVerdict
     /// <summary>判定來源：llm／decision／fallback。</summary>
     public string Source { get; set; } = "llm";
 
-    /// <summary>只有「低風險且玩家明確要求」才執行；其餘由自動模式拒絕。</summary>
-    public bool ShouldReject => Failed || Risky || !Authorized;
+    /// <summary>高風險且非玩家明確要求時，交給玩家底部確認列決定（絕不絕對禁止）。</summary>
+    public bool NeedsConfirmation => !Failed && Risky && !Authorized;
 }
 
 /// <summary>兩軸分開問：動作本身危不危險（low／high），以及玩家這句話有沒有要它做這件事（authorized）；只問風險會放掉「順手多做一件小事」。任何失敗都當高風險並拒絕該命令；缺系統提示詞（Prompts/RiskClassifier.md）時直接回 fail-closed。</summary>

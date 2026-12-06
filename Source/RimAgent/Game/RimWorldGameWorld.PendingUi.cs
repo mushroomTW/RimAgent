@@ -295,6 +295,12 @@ internal sealed partial class RimWorldGameWorld
     public CommandResult ChooseOption(string choiceId, int option, string? input = null)
     {
         string id = choiceId?.Trim() ?? string.Empty;
+        if (Current.ProgramState == ProgramState.Entry)
+        {
+            return string.Equals(id, MainMenuChoiceId, StringComparison.OrdinalIgnoreCase)
+                ? AnswerMainMenu(option)
+                : AnswerDialogOrLetter(id, option);
+        }
         var before = new HashSet<Window>(Find.WindowStack.Windows);
         bool wasMapTarget = Find.Targeter.IsTargeting;
         bool wasWorldTarget = Find.WorldTargeter.IsTargeting;

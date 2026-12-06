@@ -124,8 +124,7 @@ public partial class Window_Agent
             else Notice(session, "RimAgent.Slash.Unknown".Translate(text));
             return;
         }
-        string? display = images.Count == 0 ? null : text + " " + "RimAgent.ImagesAttached".Translate(images.Count);
-        Observe(session, session.SendAsync(text, displayText: display, images: images, cancellationToken: BeginRunCts().Token));
+        Observe(session, session.SendAsync(text, images: images, cancellationToken: BeginRunCts().Token));
     }
 
     private void ProbeCapabilities()

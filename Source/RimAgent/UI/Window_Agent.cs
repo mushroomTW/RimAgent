@@ -80,6 +80,7 @@ public partial class Window_Agent : Window
         /// <summary>每句指令一次的戰鬥延遲提醒；畫法同 Text，重排該筆時要讓它重新出現。</summary>
         CombatNote,
         Screenshot,
+        UserImages,
         ToolGroupHeader,
         Table
     }
@@ -156,6 +157,7 @@ public partial class Window_Agent : Window
 
     private readonly List<TranscriptLine> _lines = [];
     private readonly Dictionary<string, Texture2D> _screenshotTextures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<byte[], Texture2D> _userImageTextures = new(ReferenceEqualityComparer.Instance);
     /// <summary>最近用到的排在最後；繪製時會把用到的移到最後，淘汰從最前面開始。</summary>
     private readonly List<string> _screenshotOrder = [];
     private readonly Dictionary<string, int> _screenshotFailedAt = new(StringComparer.OrdinalIgnoreCase);
@@ -235,6 +237,8 @@ public partial class Window_Agent : Window
         foreach (Texture2D texture in _screenshotTextures.Values) UnityEngine.Object.Destroy(texture);
         _screenshotTextures.Clear();
         _screenshotOrder.Clear();
+        foreach (Texture2D texture in _userImageTextures.Values) UnityEngine.Object.Destroy(texture);
+        _userImageTextures.Clear();
     }
 
     public static bool IsOpenNow => Find.WindowStack != null && Find.WindowStack.IsOpen<Window_Agent>();
@@ -314,8 +318,7 @@ public partial class Window_Agent : Window
     {
         base.PostClose();
         if (Current.ProgramState == ProgramState.Entry) DismissMainMenuIcon();
-        Find.WindowStack.WindowOfType<ContextPanel>()?.Close(doCloseSound: false);
-        Find.WindowStack.WindowOfType<ReasoningPanel>()?.Close(doCloseSound: false);
+        ComposerPopupPanel.CloseAll();
         // 關窗後不該再讓進行中的對話繼續跑；下一次送出會建立新的 CTS。
         RimAgentGameComponent.GameTornDown -= OnGameTornDown;
         CancelRunCts();
@@ -370,7 +373,7 @@ public partial class Window_Agent : Window
         }
         var main = Rect.MinMaxRect(inRect.x + NavRailWidth + MainPadX, inRect.y + 10f, mainRight - MainPadX, inRect.yMax - 14f);
 
-        float controlsLeft = DrawWindowControls(inRect.xMax - 10f, inRect.y + 10f, session, sidebarShown);
+        float controlsLeft = DrawWindowControls(inRect.xMax - 10f, inRect.y + 10f, session, sidebarShown, allowClose: !component.IsMainMenu);
         if (_collapsed) return;
         float pillLeft = DrawStatusPill(sidebarShown ? main.xMax : controlsLeft - 8f, main.y, component.IsMainMenu);
 

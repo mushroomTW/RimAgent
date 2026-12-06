@@ -46,8 +46,10 @@ public class ModelCallOptimizationTests
         RiskVerdict first = await classifier.ClassifyAsync(question, CancellationToken.None);
         RiskVerdict second = await classifier.ClassifyAsync(question, CancellationToken.None);
 
-        Assert.That(first.ShouldReject, Is.False);
-        Assert.That(second.ShouldReject, Is.False);
+        Assert.That(first.Failed, Is.False);
+        Assert.That(first.NeedsConfirmation, Is.False);
+        Assert.That(second.Failed, Is.False);
+        Assert.That(second.NeedsConfirmation, Is.False);
         Assert.That(classifierClient.CallCount, Is.EqualTo(1), "同樣的問題只燒一次模型");
     }
 

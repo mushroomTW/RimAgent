@@ -65,43 +65,81 @@ public partial class AutoModeTests
     }
 
     [Test]
-    public async Task HighRiskCommandIsRejectedWithoutPlayerConfirmation()
+    public async Task HighRiskUnauthorizedCommandWaitsForPlayerConfirmationAndRunsOnConfirm()
     {
         _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
-                    .Reply("The safety review rejected this trade because it spends silver.");
-        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": true, \"reason\": \"spends silver\"}");
+                    .Reply("Waiting for confirmation.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": false, \"reason\": \"spends silver\"}");
         ColonyAgentSession session = NewSession();
 
-        string reply = await session.SendAsync("buy 4 spacer components");
+        await session.SendAsync("check the trader");
 
-        Assert.That(reply, Does.Contain("rejected"));
         Assert.That(_world.Calls, Is.Empty);
-        Assert.That(session.HasPendingConfirmation, Is.False);
+        Assert.That(session.HasPendingConfirmation, Is.True);
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
         Assert.That(tool.RiskCheck, Is.EqualTo("high"));
-        Assert.That(tool.Result, Does.StartWith(ToolText.ErrorPrefix).And.Contain("spends silver"));
-        Assert.That(session.HasPendingConfirmation, Is.False);
-        Assert.That(await session.ConfirmAsync(), Is.Null);
-        Assert.That(_world.Calls, Is.Empty);
+        Assert.That(tool.Result, Does.StartWith(ToolText.ConfirmationPrefix));
         Assert.That(_classifierClient.CallCount, Is.EqualTo(1));
+
+        string confirmed = await session.ConfirmAsync();
+        Assert.That(confirmed, Is.Not.Null);
         Assert.That(session.HasPendingConfirmation, Is.False);
     }
 
     [Test]
-    public async Task McpExecutionInAutoModeHighRiskIsRejected()
+    public async Task RememberForSessionInAutoModeSkipsClassifierAndConfirmation()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("Waiting.")
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": false, \"reason\": \"spends silver\"}")
+                         .Reply("{\"risk\": \"high\", \"authorized\": false, \"reason\": \"spends silver\"}");
+        ColonyAgentSession session = NewSession();
+
+        await session.SendAsync("check the trader");
+        Assert.That(session.HasPendingConfirmation, Is.True);
+
+        await session.ConfirmAsync(rememberForSession: true);
+        Assert.That(session.HasPendingConfirmation, Is.False);
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(1));
+
+        string second = await session.SendAsync("buy another");
+        Assert.That(second, Is.EqualTo("Done."));
+        Assert.That(session.HasPendingConfirmation, Is.False, "本局不再詢問後同工具不該再問");
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(1), "本局不再詢問後同工具不該重跑分類器");
+    }
+
+    [Test]
+    public async Task HighRiskAuthorizedCommandRunsDirectly()
+    {
+        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
+                    .Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": true, \"reason\": \"explicitly requested\"}");
+        ColonyAgentSession session = NewSession();
+
+        string reply = await session.SendAsync("set Ali's doctor to 1");
+
+        Assert.That(reply, Is.EqualTo("Done."));
+        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
+        Assert.That(session.HasPendingConfirmation, Is.False);
+    }
+
+    [Test]
+    public async Task McpExecutionInAutoModeHighRiskUnauthorizedWaitsForConfirmation()
     {
         _permissions.Set(ToolCategory.Mcp, value: true);
         _agentClient.CallTool("mcp_call_tool", new { server = "fetch", tool = "fetch", args = "{}" })
                     .Reply("Waiting for confirmation.");
-        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": true, \"reason\": \"external mcp action\"}");
+        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": false, \"reason\": \"external mcp action\"}");
         ColonyAgentSession session = NewSession();
 
-        await session.SendAsync("call the MCP tool");
+        await session.SendAsync("check the colony");
 
         Assert.That(_classifierClient.CallCount, Is.EqualTo(1), "Auto 模式下 MCP 由分類器動態判定");
-        Assert.That(session.HasPendingConfirmation, Is.False);
+        Assert.That(session.HasPendingConfirmation, Is.True);
         Assert.That(session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool).Result,
-            Does.StartWith(ToolText.ErrorPrefix));
+            Does.StartWith(ToolText.ConfirmationPrefix));
     }
 
     [Test]
@@ -211,53 +249,50 @@ public partial class AutoModeTests
         Assert.That(RiskClassifier.Parse(text), Is.Null);
     }
 
-    [TestCase(false, true, false, TestName = "低風險且玩家要求才直接做")]
-    [TestCase(true, true, true)]
-    [TestCase(false, false, true)]
-    [TestCase(true, false, true)]
-    public void OnlyLowRiskAuthorizedActionsPassReview(bool risky, bool authorized, bool shouldAsk)
+    [TestCase(false, true, false, TestName = "低風險且玩家要求直接做")]
+    [TestCase(true, true, false, TestName = "高風險但玩家明確要求直接做")]
+    [TestCase(false, false, false, TestName = "低風險即使未明確要求也直接做")]
+    [TestCase(true, false, true, TestName = "高風險且未授權需玩家確認")]
+    public void OnlyUnrequestedHighRiskActionsNeedConfirmation(bool risky, bool authorized, bool shouldAsk)
     {
         var verdict = new RiskVerdict { Risky = risky, Authorized = authorized };
 
-        Assert.That(verdict.ShouldReject, Is.EqualTo(shouldAsk));
+        Assert.That(verdict.NeedsConfirmation, Is.EqualTo(shouldAsk));
     }
 
     [Test]
-    public async Task LowRiskCommandTheInstructionDidNotAskForIsRejected()
+    public async Task LowRiskCommandRunsEvenWithoutExplicitAuthorization()
     {
         _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
-                    .Reply("Waiting for confirmation.");
+                    .Reply("Done.");
         _classifierClient.Reply("{\"risk\": \"low\", \"authorized\": false, \"reason\": \"the player only asked about Bob\"}");
         ColonyAgentSession session = NewSession();
 
         await session.SendAsync("what is Bob doing?");
 
-        Assert.That(_world.Calls, Is.Empty, "玩家沒要求的動作即使低風險也不能直接做");
+        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
         Assert.That(session.HasPendingConfirmation, Is.False);
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
-        Assert.That(tool.RiskCheck, Is.EqualTo("unrequested"), "擋下的理由要跟「危險」分得開");
-        Assert.That(tool.Result, Does.StartWith(ToolText.ErrorPrefix));
+        Assert.That(tool.RiskCheck, Is.EqualTo("unrequested"));
+        Assert.That(tool.Result, Does.Contain("[Auto-mode note:").And.Contain("the player only asked about Bob"));
     }
 
     [Test]
-    public async Task UnrequestedPlantCuttingIsRejectedWithoutConfirmation()
+    public async Task LowRiskPlantCuttingRunsWithoutConfirmation()
     {
         _permissions.Set(ToolCategory.Build, value: true);
         _world.Things.Add(FakeGameWorld.MakeThing(501, "Plant_Grass", "grass", ThingKind.Plant, 30, 10));
         _agentClient.CallTool("designate_area", new
         {
             kind = "cut_plants", useSelection = false, x1 = 30, z1 = 10, x2 = 45, z2 = 25, filter = ""
-        }).Reply("The safety review rejected the cutting designation.");
+        }).Reply("Done.");
         _classifierClient.Reply("{\"risk\":\"low\",\"authorized\":false,\"reason\":\"the player did not specify this area\"}");
         ColonyAgentSession session = NewSession();
 
         await session.SendAsync("prepare the colony");
 
-        Assert.That(_world.Calls, Is.Empty);
+        Assert.That(_world.Calls, Is.Not.Empty);
         Assert.That(session.HasPendingConfirmation, Is.False);
-        TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
-        Assert.That(tool.RiskCheck, Is.EqualTo("unrequested"));
-        Assert.That(tool.Result, Does.StartWith(ToolText.ErrorPrefix).And.Contain("the player did not specify this area"));
     }
 
     [Test]
@@ -296,7 +331,7 @@ public partial class AutoModeTests
         RiskVerdict verdict = await classifier.ClassifyAsync(new RiskQuestion { Instruction = "test" }, CancellationToken.None);
 
         Assert.That(verdict.Failed, Is.True);
-        Assert.That(verdict.ShouldReject, Is.True, "缺提示詞時自動模式拒絕命令");
+        Assert.That(verdict.NeedsConfirmation, Is.False, "分類器失敗時直接報錯而非等待確認");
         Assert.That(client.CallCount, Is.EqualTo(0), "不燒模型呼叫");
     }
 
@@ -420,39 +455,39 @@ public partial class AutoModeTests
     }
 
     [Test]
-    public async Task DecisionPathHighRiskCommandIsRejectedAndRecordsRiskCheckSourceDecision()
+    public async Task DecisionPathHighRiskUnauthorizedWaitsForConfirmationAndRecordsRiskCheckSourceDecision()
     {
         _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Waiting.");
-        var fakeDecision = new FakeDecisionService().Reply(0.8, 0.9, "reversible_colony_change");
+        var fakeDecision = new FakeDecisionService().Reply(0.8, 0.2, "reversible_colony_change");
         ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## authorized\n## kind\n");
 
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("check the colony");
 
         Assert.That(_world.Calls, Is.Empty);
+        Assert.That(session.HasPendingConfirmation, Is.True);
         Assert.That(_classifierClient.CallCount, Is.EqualTo(0));
         Assert.That(fakeDecision.EvaluateCount, Is.EqualTo(1));
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
         Assert.That(tool.RiskCheck, Is.EqualTo("high"));
         Assert.That(tool.RiskCheckSource, Is.EqualTo("decision"));
-        Assert.That(tool.Result, Does.StartWith(ToolText.ErrorPrefix));
+        Assert.That(tool.Result, Does.StartWith(ToolText.ConfirmationPrefix));
     }
 
     [Test]
-    public async Task DecisionPathUnrequestedCommandIsRejectedAndRecordsRiskCheckSourceDecision()
+    public async Task DecisionPathLowRiskUnrequestedRunsDirectlyAndRecordsRiskCheckSourceDecision()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Waiting.");
+        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
         var fakeDecision = new FakeDecisionService().Reply(0.2, 0.3, "reversible_colony_change");
         ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## authorized\n## kind\n");
 
         await session.SendAsync("what is Bob doing?");
 
-        Assert.That(_world.Calls, Is.Empty);
+        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
         Assert.That(_classifierClient.CallCount, Is.EqualTo(0));
         Assert.That(fakeDecision.EvaluateCount, Is.EqualTo(1));
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
         Assert.That(tool.RiskCheck, Is.EqualTo("unrequested"));
         Assert.That(tool.RiskCheckSource, Is.EqualTo("decision"));
-        Assert.That(tool.Result, Does.StartWith(ToolText.ErrorPrefix));
     }
 
     [Test]

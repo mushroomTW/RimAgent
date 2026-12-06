@@ -42,6 +42,8 @@ public sealed class TranscriptEntry
     public bool GoalRun { get; set; }
     /// <summary>User 專用：玩家在 agent 執行中插的話，屬於進行中的指令，不另起回合。</summary>
     public bool Interjection { get; set; }
+    /// <summary>User 專用：玩家隨這句指令貼上的圖片（JPEG），僅供對話視窗顯示，不存檔。</summary>
+    public IReadOnlyList<byte[]>? Images { get; set; }
 
     public string ToolName { get; set; } = string.Empty;
     public ToolCategory ToolCategory { get; set; }

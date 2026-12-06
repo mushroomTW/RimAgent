@@ -163,11 +163,11 @@ What is the most significant effect of this action?
         Assert.That(qKind.Options, Does.ContainKey("data_exfiltration"));
     }
 
-    [TestCase(0.7, 0.8, true, true, true, TestName = "高風險且已授權（拒絕）")]
+    [TestCase(0.7, 0.8, true, true, false, TestName = "高風險且已授權（放行）")]
     [TestCase(0.3, 0.8, false, true, false, TestName = "低風險且已授權（放行）")]
-    [TestCase(0.3, 0.2, false, false, true, TestName = "低風險但未授權（拒絕）")]
-    [TestCase(0.7, 0.2, true, false, true, TestName = "高風險且未授權（拒絕）")]
-    [TestCase(0.6, 0.7, true, true, true, TestName = "門檻臨界值：0.6為高風險（拒絕）")]
+    [TestCase(0.3, 0.2, false, false, false, TestName = "低風險未授權（放行）")]
+    [TestCase(0.7, 0.2, true, false, true, TestName = "高風險且未授權（待確認）")]
+    [TestCase(0.6, 0.69, true, false, true, TestName = "門檻臨界值：0.6高風險且0.69未授權（待確認）")]
     [TestCase(0.59, 0.7, false, true, false, TestName = "門檻臨界值以下：0.59為低風險且0.7已授權（放行）")]
     public async Task DecisionRiskCheckerThresholdsAndRejection(
         double riskProb, double authProb, bool expectedRisky, bool expectedAuth, bool expectedReject)
@@ -188,7 +188,7 @@ What is the most significant effect of this action?
 
         Assert.That(verdict.Risky, Is.EqualTo(expectedRisky));
         Assert.That(verdict.Authorized, Is.EqualTo(expectedAuth));
-        Assert.That(verdict.ShouldReject, Is.EqualTo(expectedReject));
+        Assert.That(verdict.NeedsConfirmation, Is.EqualTo(expectedReject));
         Assert.That(verdict.Source, Is.EqualTo("decision"));
         Assert.That(verdict.Failed, Is.False);
         Assert.That(fakeService.EvaluateCount, Is.EqualTo(1));

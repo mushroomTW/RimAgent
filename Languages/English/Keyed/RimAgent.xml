@@ -128,7 +128,7 @@
   <RimAgent.Settings.Mode.Execute>Execute mode</RimAgent.Settings.Mode.Execute>
   <RimAgent.Settings.Mode.ExecuteDesc>Routine actions run directly; major actions require confirmation. A separate setting controls confirmation during proactive care.</RimAgent.Settings.Mode.ExecuteDesc>
   <RimAgent.Settings.Mode.Auto>Auto mode</RimAgent.Settings.Mode.Auto>
-  <RimAgent.Settings.Mode.AutoDesc>A second model call judges each action (including MCP tools) on two axes: how risky it is, and whether your instruction asked for it. Only low-risk actions you asked for run directly; the rest wait for your Confirm. One extra request per action.</RimAgent.Settings.Mode.AutoDesc>
+  <RimAgent.Settings.Mode.AutoDesc>Low-risk actions and high-risk actions you explicitly requested run automatically; unrequested high-risk or external actions ask for your confirmation.</RimAgent.Settings.Mode.AutoDesc>
   <RimAgent.Settings.ClassifierModel>Judging risk:</RimAgent.Settings.ClassifierModel>
   <RimAgent.Settings.ClassifierModelTip>Model and reasoning used by Auto mode for risk classification.</RimAgent.Settings.ClassifierModelTip>
   <RimAgent.Settings.CompactModel>Tidying old chat:</RimAgent.Settings.CompactModel>
@@ -264,7 +264,13 @@
   <RimAgent.Context.WindowKnown>Model context limit: {0} tokens.</RimAgent.Context.WindowKnown>
   <RimAgent.Context.WindowUnknown>Model context limit: unknown.</RimAgent.Context.WindowUnknown>
   <RimAgent.Context.Tooltip>Input tokens for the latest main-model request are reported by the provider; unavailable if not reported.&#10;{0}&#10;{1}</RimAgent.Context.Tooltip>
+  <RimAgent.Telemetry.CacheShort>Cache {0}%</RimAgent.Telemetry.CacheShort>
   <RimAgent.ContextPanel.Title>Context breakdown</RimAgent.ContextPanel.Title>
+  <RimAgent.ContextPanel.CacheHit>Cache hit rate</RimAgent.ContextPanel.CacheHit>
+  <RimAgent.ContextPanel.TokenSpeed>Output speed</RimAgent.ContextPanel.TokenSpeed>
+  <RimAgent.ContextPanel.SessionRate>session {0}%</RimAgent.ContextPanel.SessionRate>
+  <RimAgent.ContextPanel.SessionAvg>avg {0}</RimAgent.ContextPanel.SessionAvg>
+  <RimAgent.ContextPanel.NotReported>N/A</RimAgent.ContextPanel.NotReported>
   <RimAgent.ContextPanel.Used>{0}% used</RimAgent.ContextPanel.Used>
   <RimAgent.ContextPanel.WindowUnknown>Model context limit unknown</RimAgent.ContextPanel.WindowUnknown>
   <RimAgent.ContextPanel.Free>Free space</RimAgent.ContextPanel.Free>

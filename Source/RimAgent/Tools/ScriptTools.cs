@@ -152,7 +152,7 @@ internal sealed class ScriptTools
     private async Task<string?> TryBatchClassifyAsync(List<Call> calls, CancellationToken cancellationToken)
     {
         if (_gate == null || _classifier == null || _gate.Mode != AgentMode.Auto) return null;
-        List<Call> actionCalls = [.. calls.Where(c => c.Function is LoggingAIFunction fn && _gate.NeedsClassification(fn.Risk))];
+        List<Call> actionCalls = [.. calls.Where(c => c.Function is LoggingAIFunction fn && _gate.NeedsClassification(fn.Risk, fn.Name, LoggingAIFunction.CallKey(c.Arguments)))];
         if (actionCalls.Count < 2) return null;
 
         var previewed = new List<(Call Call, string Preview)>(actionCalls.Count);
@@ -185,12 +185,16 @@ internal sealed class ScriptTools
             }, cancellationToken);
         }
 
-        if (verdict.ShouldReject)
+        if (verdict.Failed)
         {
             string riskCheck = LoggingAIFunction.RiskCheckLabel(verdict);
             string reason = string.IsNullOrEmpty(verdict.Reason) ? riskCheck : verdict.Reason;
-            return ToolText.Error("safety review rejected " + ToolName + " (" + riskCheck + "): " + reason
-                + ". This batch cannot be confirmed in Auto mode; split out only the authorized low-risk actions or explain the reason.");
+            return ToolText.Error("safety review failed for " + ToolName + " (" + riskCheck + "): " + reason);
+        }
+        if (verdict.NeedsConfirmation)
+        {
+            // 批次內含需確認的高風險操作：不套用整批核可，交給各步驟逐一判斷並把高風險項目排入玩家確認列。
+            return null;
         }
 
         foreach ((Call call, _) in previewed) call.BatchVerdict = verdict;

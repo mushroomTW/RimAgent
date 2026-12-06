@@ -11,7 +11,7 @@ namespace RimAgent.UI;
 public partial class Window_Agent
 {
     /// <summary>各類別是字元估算；供應商有回報總量時按比例縮放，只看分布不看絕對精準度。</summary>
-    internal sealed class ContextPanel : Window
+    internal sealed class ContextPanel : ComposerPopupPanel
     {
         private const float PanelWidth = 340f;
         private const float RowHeight = 22f;
@@ -42,7 +42,6 @@ public partial class Window_Agent
         private readonly ColonyAgentSession _session;
         private IReadOnlyList<ColonyAgentSession.ContextPart> _parts = [];
         private float _nextRefresh;
-        private static int _closedFrame = -1;
 
         private IReadOnlyList<ColonyAgentSession.ContextPart>? _viewSource;
         private long? _viewTotal;
@@ -65,26 +64,15 @@ public partial class Window_Agent
             _viewDeferred = [.. all.Where(p => p.Deferred && p.Count > 0)];
         }
 
-        public static bool ClosedThisFrame => _closedFrame == Time.frameCount;
-
         public override Vector2 InitialSize => new(PanelWidth, 420f);
-        protected override float Margin => 0f;
 
-        private ContextPanel(ColonyAgentSession session, Vector2 anchor)
+        private ContextPanel(ColonyAgentSession session, Vector2 position, float anchorBottom)
+            : base(new Rect(position.x, position.y, PanelWidth, 420f), anchorBottom)
         {
             _session = session;
-            layer = WindowLayer.GameUI;
-            doWindowBackground = false;
-            drawShadow = false;
-            closeOnClickedOutside = true;
-            absorbInputAroundWindow = false;
-            preventCameraMotion = false;
-            closeOnAccept = false;
-            soundAppear = null;
-            windowRect = new Rect(anchor.x, anchor.y, PanelWidth, 420f);
         }
 
-        public static void ToggleContextPanel(ColonyAgentSession session, Vector2 anchorTopRight)
+        public static void ToggleContextPanel(ColonyAgentSession session, Vector2 anchorBottomRight)
         {
             ContextPanel existing = Find.WindowStack.WindowOfType<ContextPanel>();
             if (existing != null)
@@ -92,24 +80,9 @@ public partial class Window_Agent
                 existing.Close(doCloseSound: false);
                 return;
             }
-            float x = Mathf.Clamp(anchorTopRight.x - PanelWidth, 0f, Mathf.Max(0f, Verse.UI.screenWidth - PanelWidth));
-            Find.WindowStack.Add(new ContextPanel(session, new Vector2(x, anchorTopRight.y)));
-        }
-
-        protected override void SetInitialSizeAndPosition()
-        {
-            windowRect.y = Mathf.Clamp(windowRect.y, 0f, Mathf.Max(0f, Verse.UI.screenHeight - windowRect.height));
-        }
-
-        public override void PostClose()
-        {
-            base.PostClose();
-            MarkClosed();
-        }
-
-        private static void MarkClosed()
-        {
-            _closedFrame = Time.frameCount;
+            float x = Mathf.Clamp(anchorBottomRight.x - PanelWidth, 0f, Mathf.Max(0f, Verse.UI.screenWidth - PanelWidth));
+            float y = Mathf.Clamp(anchorBottomRight.y - 420f, 0f, Mathf.Max(0f, Verse.UI.screenHeight - 420f));
+            Find.WindowStack.Add(new ContextPanel(session, new Vector2(x, y), anchorBottomRight.y));
         }
 
         public override void DoWindowContents(Rect inRect)
@@ -134,6 +107,8 @@ public partial class Window_Agent
             {
                 y = DrawRow(RowRect(y, width), PartColors[deferred.Key], PartLabel(deferred), deferred.Tokens, window: null, exact: false);
             }
+
+            y = DrawTelemetrySection(y, width, status.Telemetry);
 
             y += 6f;
             Widgets.DrawBoxSolid(new Rect(Pad, y, width, 1f), DividerColor);
@@ -168,7 +143,68 @@ public partial class Window_Agent
             GUI.color = Color.white;
             Text.Font = GameFont.Small;
 
-            if (Mathf.Abs(windowRect.height - y) > 0.5f) windowRect.height = y;
+            SyncAnchoredHeight(y);
+        }
+
+        private static float DrawTelemetrySection(float y, float width, ColonyAgentSession.PerformanceTelemetry telemetry)
+        {
+            y += 6f;
+            Widgets.DrawBoxSolid(new Rect(Pad, y, width, 1f), DividerColor);
+            y += 6f;
+
+            string cacheValue;
+            Color cacheColor;
+            if (telemetry.LastCacheHitRate is { } cacheRate)
+            {
+                int pct = Mathf.RoundToInt((float)(cacheRate * 100.0));
+                cacheValue = pct.ToString(CultureInfo.InvariantCulture) + "%";
+                if (telemetry.SessionCacheHitRate is { } sessionRate)
+                {
+                    int sessionPct = Mathf.RoundToInt((float)(sessionRate * 100.0));
+                    cacheValue += " (" + "RimAgent.ContextPanel.SessionRate".Translate(sessionPct) + ")";
+                }
+                cacheColor = CacheHitColor(cacheRate);
+            }
+            else
+            {
+                cacheValue = "RimAgent.ContextPanel.NotReported".Translate();
+                cacheColor = MutedTextColor;
+            }
+            y = DrawTelemetryRow(y, width, "RimAgent.ContextPanel.CacheHit".Translate(), cacheValue, cacheColor);
+
+            string speedValue;
+            Color speedColor;
+            if (telemetry.LastTokensPerSecond is { } speed)
+            {
+                speedValue = FormatTokPerSec(speed);
+                if (telemetry.SessionTokensPerSecond is { } avg)
+                {
+                    speedValue += " (" + "RimAgent.ContextPanel.SessionAvg".Translate(avg.ToString("0.0", CultureInfo.InvariantCulture)) + ")";
+                }
+                speedColor = ToolActionColor;
+            }
+            else
+            {
+                speedValue = "—";
+                speedColor = MutedTextColor;
+            }
+            y = DrawTelemetryRow(y, width, "RimAgent.ContextPanel.TokenSpeed".Translate(), speedValue, speedColor);
+            return y;
+        }
+
+        private static float DrawTelemetryRow(float y, float width, string label, string value, Color valueColor)
+        {
+            var row = new Rect(Pad, y, width, RowHeight);
+            Text.Font = GameFont.Small;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            GUI.color = ToolTextColor;
+            Widgets.Label(row, label);
+            Text.Anchor = TextAnchor.MiddleRight;
+            GUI.color = valueColor;
+            Widgets.Label(row, value);
+            Text.Anchor = TextAnchor.UpperLeft;
+            GUI.color = Color.white;
+            return row.yMax;
         }
 
         private bool EnsureSessionAndRefresh()

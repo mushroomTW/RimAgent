@@ -265,7 +265,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         {
             return new ValueTask<object?>(InvokeExplicitConfirmationAsync(_gate, arguments, cancellationToken));
         }
-        if (_gate != null && _classifier != null && _gate.NeedsClassification(_risk))
+        if (_gate != null && _classifier != null && _gate.NeedsClassification(_risk, Name, callKey))
         {
             if (batchVerdict != null)
             {
@@ -398,7 +398,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         gate.ForceExecute();
         try
         {
-            return await base.InvokeCoreAsync(arguments, cancellationToken);
+            return AppendUnrequestedNote(await base.InvokeCoreAsync(arguments, cancellationToken), verdict);
         }
         finally
         {
@@ -430,22 +430,36 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         entry.RiskCheck = riskCheck;
         entry.RiskCheckSource = string.IsNullOrEmpty(verdict.Source) ? "llm" : verdict.Source;
 
-        if (verdict.ShouldReject)
+        if (verdict.Failed)
         {
             string reason = string.IsNullOrEmpty(verdict.Reason) ? riskCheck : verdict.Reason;
-            return ToolText.Error("safety review rejected " + Name + " (" + riskCheck + "): " + reason
-                + ". This action cannot be confirmed in Auto mode; do not retry it unchanged.");
+            return ToolText.Error("safety review failed for " + Name + " (" + riskCheck + "): " + reason);
+        }
+        if (verdict.NeedsConfirmation)
+        {
+            gate.NoteBlocked(preview);
+            return preview;
         }
 
         gate.ForceExecute();
         try
         {
-            return await base.InvokeCoreAsync(arguments, cancellationToken);
+            return AppendUnrequestedNote(await base.InvokeCoreAsync(arguments, cancellationToken), verdict);
         }
         finally
         {
             gate.ClearForce();
         }
+    }
+
+    private static object? AppendUnrequestedNote(object? result, RiskVerdict verdict)
+    {
+        if (verdict.Authorized || verdict.Failed || verdict.Risky) return result;
+        string note = string.IsNullOrEmpty(verdict.Reason)
+            ? "action went beyond the literal instruction"
+            : verdict.Reason;
+        return (result?.ToString() ?? string.Empty)
+            + "\n[Auto-mode note: executed as low-risk, though classifier noted: " + note + ". Stay aligned with the player's intent.]";
     }
 
     private async Task<object?> InvokePreviewAsync(ConfirmationGate gate, AIFunctionArguments arguments, CancellationToken cancellationToken)
@@ -493,7 +507,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     }
 
     /// <summary>失敗紀錄的鍵依參數名排序，模型重送時常打亂順序，仍視為同一個呼叫。</summary>
-    private static string CallKey(AIFunctionArguments? arguments)
+    internal static string CallKey(IDictionary<string, object?>? arguments)
     {
         if (arguments == null || arguments.Count == 0) return string.Empty;
         return string.Join(", ", arguments

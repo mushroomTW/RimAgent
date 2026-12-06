@@ -10,7 +10,13 @@ namespace RimAgent.Tests;
 
 internal sealed partial class FakeGameWorld
 {
-    public ColonyOverview GetOverview() => Overview;
+    public Action OnGetOverview { get; set; }
+
+    public ColonyOverview GetOverview()
+    {
+        OnGetOverview?.Invoke();
+        return Overview;
+    }
 
     public int GetHostileCount() => Overview.HostileCount;
 

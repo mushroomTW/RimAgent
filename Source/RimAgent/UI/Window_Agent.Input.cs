@@ -132,10 +132,19 @@ public partial class Window_Agent
 
     private void DrawPastedImages(Rect rect, float thumbSize)
     {
+        const float gap = 8f;
+        const float badgeSize = 16f;
         for (int i = 0; i < _pastedImages.Count; i++)
         {
-            var thumbRect = new Rect(rect.x + i * (thumbSize + 3f), rect.y, thumbSize, thumbSize);
-            GUI.DrawTexture(thumbRect, _pastedImages[i].Thumbnail, ScaleMode.ScaleToFit);
+            var thumbRect = new Rect(rect.x + i * (thumbSize + gap), rect.y, thumbSize, thumbSize);
+            bool hover = Mouse.IsOver(thumbRect);
+            DrawRoundedBox(thumbRect, GoalBarColor, hover ? TitleColor : ControlBorderColor, 8f);
+            GUI.DrawTexture(thumbRect.ContractedBy(3f), _pastedImages[i].Thumbnail, ScaleMode.ScaleToFit);
+            var badge = new Rect(thumbRect.xMax - badgeSize - 2f, thumbRect.y + 2f, badgeSize, badgeSize);
+            DrawRoundedBox(badge, new Color(0.06f, 0.06f, 0.06f, 0.85f), Color.clear, badgeSize / 2f);
+            GUI.color = hover ? EmergencyColor : TitleColor;
+            GUI.DrawTexture(badge.ContractedBy(3f), CloseTex);
+            GUI.color = Color.white;
             TooltipHandler.TipRegion(thumbRect, "RimAgent.PastedImageTip".Translate());
             if (!Widgets.ButtonInvisible(thumbRect)) continue;
             UnityEngine.Object.Destroy(_pastedImages[i].Thumbnail);
@@ -155,22 +164,16 @@ public partial class Window_Agent
 
     private void DrawInputField(Rect inputRect, bool busy)
     {
-        GUI.SetNextControlName(InputControlName);
         var innerInputRect = inputRect.ContractedBy(4f, 2f);
-        if (_pastedImages.Count > 0)
-        {
-            float thumbSize = inputRect.height - 6f;
-            float thumbsWidth = _pastedImages.Count * (thumbSize + 3f);
-            innerInputRect.width -= thumbsWidth;
-            DrawPastedImages(new Rect(innerInputRect.xMax + 2f, inputRect.y + 3f, thumbsWidth, thumbSize), thumbSize);
-        }
         string before = _input;
+        // 必須緊貼在 TextField 前呼叫，否則前面的 ButtonInvisible 會搶走控制項名稱，導致提示字不消失。
+        GUI.SetNextControlName(InputControlName);
         _input = GUI.TextField(innerInputRect, _input ?? string.Empty, GetBareTextFieldStyle());
         ApplyPendingCaret();
         // 玩家自己改了內容就不算在瀏覽歷史：↓ 不會拿舊草稿蓋掉新字，打 / 也讓方向鍵回到斜線選單。
         if (_input != before) _historyIndex = -1;
 
-        if (_input.Length == 0 && GUI.GetNameOfFocusedControl() != InputControlName)
+        if (_input.Length == 0 && string.IsNullOrEmpty(Input.compositionString) && GUI.GetNameOfFocusedControl() != InputControlName)
         {
             GUI.color = new Color(0.5f, 0.55f, 0.6f);
             Text.WordWrap = false;

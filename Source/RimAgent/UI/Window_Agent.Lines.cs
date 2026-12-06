@@ -238,6 +238,11 @@ public partial class Window_Agent
             total += line.Height + EntryGap + (turnStart ? TurnGap : 0f);
             turnStart = false;
         }
+        if (entry.Kind == TranscriptKind.User && entry.Images is { Count: > 0 })
+        {
+            into.Add(new TranscriptLine { Kind = LineKind.UserImages, Height = UserImagePreviewHeight, Entry = entry });
+            total += UserImagePreviewHeight + EntryGap;
+        }
         string? screenshotPath = collapsedGroup ? null : TranscriptScreenshot.TryGetPath(entry, GenFilePaths.ScreenshotFolderPath);
         if (screenshotPath != null)
         {

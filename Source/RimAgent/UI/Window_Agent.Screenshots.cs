@@ -14,6 +14,40 @@ namespace RimAgent.UI;
 
 public partial class Window_Agent
 {
+    private const float UserImagePreviewHeight = 112f;
+
+    private void DrawUserImagePreviews(Rect lineRect, System.Collections.Generic.IReadOnlyList<byte[]> images, float visibleWidth)
+    {
+        const float gap = 6f;
+        const float maxTileWidth = 160f;
+        float right = Mathf.Min(lineRect.xMax, visibleWidth);
+        float maxTotal = Mathf.Max(60f, right * BubbleMaxRatio);
+        float tileWidth = Mathf.Min(maxTileWidth, (maxTotal - gap * (images.Count - 1)) / images.Count);
+        float totalWidth = tileWidth * images.Count + gap * (images.Count - 1);
+        float x = Mathf.Max(0f, right - totalWidth);
+        for (int i = 0; i < images.Count; i++)
+        {
+            var tile = new Rect(x + i * (tileWidth + gap), lineRect.y, tileWidth, lineRect.height);
+            DrawRoundedBox(tile, BubbleColor, BubbleBorderColor, 10f);
+            Texture2D? texture = GetUserImageTexture(images[i]);
+            if (texture != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(tile.ContractedBy(4f), texture, ScaleMode.ScaleToFit);
+            }
+        }
+        GUI.color = Color.white;
+    }
+
+    private Texture2D? GetUserImageTexture(byte[] jpeg)
+    {
+        if (_userImageTextures.TryGetValue(jpeg, out Texture2D? cached)) return cached;
+        Texture2D? preview = TryCreatePreviewTexture(jpeg);
+        if (preview == null) return null;
+        _userImageTextures[jpeg] = preview;
+        return preview;
+    }
+
     private void DrawScreenshotPreview(Rect rect, string path)
     {
         DrawRoundedBox(rect, ControlBgColor, ControlBorderColor);

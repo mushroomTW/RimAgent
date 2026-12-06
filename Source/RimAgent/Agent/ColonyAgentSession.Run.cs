@@ -65,7 +65,8 @@ public sealed partial class ColonyAgentSession
                 DisplayText = displayText,
                 ReasoningOverride = reasoningOverride,
                 OnAccepted = onAccepted,
-                AutonomousInfo = autonomousInfo
+                AutonomousInfo = autonomousInfo,
+                Images = images is { Count: > 0 } ? [.. images] : null
             };
             // 不切離主線程：RunLateInterjectionsAsync 內的 _world.TakeNewGameErrors() 需在主線程執行。
             string? reply = await RunInstructionWithImagesAsync(userText.Trim(), options, images, cancellationToken);
@@ -154,6 +155,7 @@ public sealed partial class ColonyAgentSession
         public ReasoningLevel? ReasoningOverride { get; init; }
         public Action? OnAccepted { get; init; }
         public AutonomousRunInfo? AutonomousInfo { get; init; }
+        public IReadOnlyList<byte[]>? Images { get; init; }
     }
 
     private async Task<string?> RunInstructionAsync(
@@ -175,7 +177,7 @@ public sealed partial class ColonyAgentSession
         _loopToolRounds = 0;
         _loopGoalMarker = null;
         string runOutcome = "finished";
-        AddUserTranscriptEntryIfEcho(echo, options.DisplayText, text, instructionId, options.Autonomous, options.GoalRun);
+        AddUserTranscriptEntryIfEcho(echo, options, text, instructionId);
         options.OnAccepted?.Invoke();
         Undo.BeginFrame();
         ConfirmGate.BeginToolBudget(options.MaxToolSteps, options.Autonomous, ConfirmAutonomousMajor?.Invoke() == true);
@@ -194,6 +196,8 @@ public sealed partial class ColonyAgentSession
         {
             // 指令開始前的遊戲錯誤與這句無關，先丟掉；之後每次工具呼叫只回報這段期間新增的。
             _world.TakeNewGameErrors();
+            // 趁尚未 await 切離主線程前先取快照：_world.GetOverview() 需在主線程讀取 map.mapPawns。
+            (string? snapshot, string? snapshotStamp) = ColdStartSnapshot();
             if (Volatile.Read(ref _session) == null)
             {
                 Volatile.Write(ref _session, await RestoreOrCreateSession(cancellationToken));
@@ -201,7 +205,7 @@ public sealed partial class ColonyAgentSession
             }
 
             AgentResponse response = await RunWithRetryOnContextTooLongAsync(
-                text, instructionId, options.ReasoningOverride, cancellationToken).ConfigureAwait(false);
+                text, instructionId, options.ReasoningOverride, snapshot, snapshotStamp, cancellationToken).ConfigureAwait(false);
 
             string reply = RecordReply(response, instructionId, options.GoalRun, ref runOutcome);
             Undo.EndFrame(text);
@@ -251,21 +255,20 @@ public sealed partial class ColonyAgentSession
 
     private void AddUserTranscriptEntryIfEcho(
         bool echo,
-        string? displayText,
+        InstructionOptions options,
         string text,
-        int instructionId,
-        bool autonomous,
-        bool goalRun)
+        int instructionId)
     {
         if (echo)
         {
             Transcript.Add(new TranscriptEntry
             {
                 Kind = TranscriptKind.User,
-                Text = displayText ?? text,
+                Text = options.DisplayText ?? text,
                 InstructionId = instructionId,
-                Autonomous = autonomous,
-                GoalRun = goalRun
+                Autonomous = options.Autonomous,
+                GoalRun = options.GoalRun,
+                Images = options.Images
             });
         }
     }
@@ -358,6 +361,8 @@ public sealed partial class ColonyAgentSession
         string text,
         int instructionId,
         ReasoningLevel? reasoningOverride,
+        string? snapshot,
+        string? snapshotStamp,
         CancellationToken cancellationToken)
     {
         RimLLMChatOptions options = await BuildRunOptionsAsync(text, reasoningOverride, cancellationToken).ConfigureAwait(false);
@@ -366,7 +371,6 @@ public sealed partial class ColonyAgentSession
         string modelText = DecisionReports.Prepend(reports, text);
         AgentMode runMode = Mode;
         if (ModeChangeNotice(runMode) is { } modeNotice) modelText = modeNotice + "\n\n" + modelText;
-        (string? snapshot, string? snapshotStamp) = ColdStartSnapshot();
         if (snapshot != null) modelText = snapshot + "\n\n" + modelText;
         void CommitSuccess()
         {
@@ -595,7 +599,7 @@ public sealed partial class ColonyAgentSession
             Volatile.Write(ref _todoSnapshot, []);
             Volatile.Write(ref _serializedSession, null);
             Volatile.Write(ref _saveSnapshot, null);
-            _tokenUsage.Reset();
+            _tokenUsage.Reset(clearTelemetry: true);
             _pendingConfirmation = null;
             _pendingGoalObjective = null;
             _confirmedGoalObjective = null;

@@ -10,7 +10,7 @@ public partial class Window_Agent
     private static readonly Texture2D AutoReasoningTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Sparkles");
     private static readonly Texture2D ResetTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Reset");
 
-    internal sealed class ReasoningPanel : Window
+    internal sealed class ReasoningPanel : ComposerPopupPanel
     {
         private const float PanelWidth = 300f;
         private const float PanelHeight = 118f;
@@ -21,30 +21,17 @@ public partial class Window_Agent
         /// <summary>滑軌只放明確的強度；「預設」由右上的重設鈕切回，「自動」由左上的星芒切換。</summary>
         internal static readonly ReasoningLevel[] Stops = [ReasoningLevel.Off, ReasoningLevel.Low, ReasoningLevel.Medium, ReasoningLevel.High];
 
-        private static int _closedFrame = -1;
         private readonly Action _openModelMenu;
         private bool _dragging;
 
-        public static bool ClosedThisFrame => _closedFrame == Time.frameCount;
-
         public override Vector2 InitialSize => new(PanelWidth, PanelHeight);
-        protected override float Margin => 0f;
 
         private ReasoningPanel(Action openModelMenu, Vector2 position)
+            : base(new Rect(position.x, position.y, PanelWidth, PanelHeight))
         {
             _openModelMenu = openModelMenu;
-            layer = WindowLayer.GameUI;
-            doWindowBackground = false;
-            drawShadow = false;
-            closeOnClickedOutside = true;
-            absorbInputAroundWindow = false;
-            preventCameraMotion = false;
-            closeOnAccept = false;
-            soundAppear = null;
-            windowRect = new Rect(position.x, position.y, PanelWidth, PanelHeight);
         }
 
-        /// <param name="anchorBottomRight">彈窗右下角要對齊的螢幕座標（膠囊的右上方）。</param>
         public static void TogglePanel(Action openModelMenu, Vector2 anchorBottomRight)
         {
             ReasoningPanel existing = Find.WindowStack.WindowOfType<ReasoningPanel>();
@@ -56,22 +43,6 @@ public partial class Window_Agent
             float x = Mathf.Clamp(anchorBottomRight.x - PanelWidth, 0f, Mathf.Max(0f, Verse.UI.screenWidth - PanelWidth));
             float y = Mathf.Clamp(anchorBottomRight.y - PanelHeight, 0f, Mathf.Max(0f, Verse.UI.screenHeight - PanelHeight));
             Find.WindowStack.Add(new ReasoningPanel(openModelMenu, new Vector2(x, y)));
-        }
-
-        protected override void SetInitialSizeAndPosition()
-        {
-            // 位置在建構時依膠囊算好；基底版本會把視窗置中。
-        }
-
-        public override void PostClose()
-        {
-            base.PostClose();
-            MarkClosed();
-        }
-
-        private static void MarkClosed()
-        {
-            _closedFrame = Time.frameCount;
         }
 
         public override void DoWindowContents(Rect inRect)

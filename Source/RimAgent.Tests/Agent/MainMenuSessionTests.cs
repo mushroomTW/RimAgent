@@ -17,7 +17,7 @@ public class MainMenuSessionTests
 {
     private static readonly HashSet<string> MenuTools = new(StringComparer.Ordinal)
     {
-        "list_saves", "load_save", "web_search", "read_tool_output", ToolPackTools.ToolName
+        "list_saves", "load_save", "list_pending_choices", "choose_option", "web_search", "read_tool_output", ToolPackTools.ToolName
     };
 
     [Test]
@@ -30,7 +30,7 @@ public class MainMenuSessionTests
         await session.SendAsync("hi");
 
         List<string> names = [.. client.ReceivedOptions[0].Tools.OfType<AIFunction>().Select(t => t.Name)];
-        Assert.That(names, Does.Contain("list_saves").And.Contain("load_save"), "主選單直接給讀檔，不收進工具包");
+        Assert.That(names, Does.Contain("list_saves").And.Contain("load_save").And.Contain("list_pending_choices").And.Contain("choose_option"), "主選單直接給讀檔與畫面選項，不收進工具包");
         Assert.That(names.Where(n => !MenuTools.Contains(n)
             && !n.StartsWith("file_memory_", StringComparison.Ordinal)
             && !n.StartsWith("todos_", StringComparison.Ordinal)), Is.Empty);
@@ -86,7 +86,7 @@ public class MainMenuSessionTests
     [Test]
     public void MainMenuPreambleKeepsTheReviewRule()
     {
-        Assert.That(AgentPromptComposer.MainMenuPreamble, Does.Contain("safety review rejection is final"));
+        Assert.That(AgentPromptComposer.MainMenuPreamble, Does.Contain("wait for confirmation"));
     }
 
     [Test]

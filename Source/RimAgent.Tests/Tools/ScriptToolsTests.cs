@@ -263,9 +263,9 @@ public class ScriptToolsTests
     }
 
     [Test]
-    public async Task AutoModeBatchRejectionRunsNothing()
+    public async Task AutoModeBatchHighRiskUnauthorizedQueuesConfirmation()
     {
-        var checker = new CountingRiskChecker(new RiskVerdict { Risky = true, Authorized = true, Reason = "too destructive" });
+        var checker = new CountingRiskChecker(new RiskVerdict { Risky = true, Authorized = false, Reason = "too destructive" });
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
         var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
@@ -274,8 +274,8 @@ public class ScriptToolsTests
             "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
             "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":5,\"z1\":5,\"x2\":6,\"z2\":6}]}]");
 
-        Assert.That(checker.Calls, Is.EqualTo(1));
-        Assert.That(text, Does.StartWith("Error: safety review rejected run_script (high): too destructive"));
-        Assert.That(_world.Calls, Is.Empty, "批次被拒時一步都不執行");
+        Assert.That(_world.Calls, Is.Empty, "高風險未授權步驟等待玩家確認，尚未執行");
+        Assert.That(gate.HasPendingApprovals, Is.True);
+        Assert.That(text, Does.Contain(ToolText.ConfirmationPrefix));
     }
 }

@@ -33,13 +33,18 @@ internal sealed partial class RimWorldGameWorld
 
     private const string DialogChoicePrefix = "dialog-";
 
+    private const string MainMenuChoiceId = "main-menu";
+
+    private const string EntryWindowChoicePrefix = "entry-window-";
+
     private const int ChoiceTextLimit = 600;
 
     private const string ChoiceNotFound = "no pending choice with that id. Call list_pending_choices for the current ids.";
 
     public IReadOnlyList<PendingChoiceInfo> GetPendingChoices()
     {
-        List<PendingChoiceInfo> result = [.. PendingUiChoices()];
+        bool entry = Current.ProgramState == ProgramState.Entry;
+        List<PendingChoiceInfo> result = entry ? [MainMenuChoice()] : [.. PendingUiChoices()];
         foreach (Dialog_NodeTree dialog in Find.WindowStack.Windows.OfType<Dialog_NodeTree>())
         {
             DiaNode? node = CurrentNode(dialog);
@@ -62,6 +67,11 @@ internal sealed partial class RimWorldGameWorld
                 Options = [.. MessageBoxButtons(box).Select(b => new ChoiceOptionInfo { Number = b.Number, Text = b.Text })]
             });
         }
+        if (entry || Current.Game == null)
+        {
+            if (entry) AddOpenEntryWindows(result);
+            return result;
+        }
         int now = Find.TickManager.TicksGame;
         foreach (ChoiceLetter letter in Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>())
         {
@@ -80,6 +90,15 @@ internal sealed partial class RimWorldGameWorld
 
     private static CommandResult AnswerDialogOrLetter(string id, int option)
     {
+        if (TryParseChoiceId(id, EntryWindowChoicePrefix, out int entryWindowId))
+        {
+            Window? window = Find.WindowStack.Windows.FirstOrDefault(w => w.ID == entryWindowId && IsEntrySubWindow(w));
+            if (window == null) return CommandResult.Fail(ChoiceNotFound);
+            if (option != 1) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"option {option} does not exist"));
+            string name = window.GetType().Name;
+            window.Close(doCloseSound: false);
+            return CommandResult.Ok("Closed " + name);
+        }
         if (TryParseChoiceId(id, DialogChoicePrefix, out int windowId))
         {
             Window? window = Find.WindowStack.Windows.FirstOrDefault(w => w.ID == windowId);
@@ -206,5 +225,67 @@ internal sealed partial class RimWorldGameWorld
         string label = OptionText(chosen);
         DiaOptionActivateMethod.Invoke(chosen, parameters: null);
         return CommandResult.Ok(label);
+    }
+
+    private static PendingChoiceInfo MainMenuChoice()
+    {
+        List<(string Label, Action Run)> actions = MainMenuActions();
+        return new PendingChoiceInfo
+        {
+            Id = MainMenuChoiceId,
+            Title = "Main menu",
+            Options = [.. actions.Select((a, i) => new ChoiceOptionInfo { Number = i + 1, Text = a.Label })]
+        };
+    }
+
+    private static CommandResult AnswerMainMenu(int option)
+    {
+        List<(string Label, Action Run)> actions = MainMenuActions();
+        if (option < 1 || option > actions.Count) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"option {option} does not exist"));
+        (string label, Action run) = actions[option - 1];
+        run();
+        return CommandResult.Ok(label);
+    }
+
+    private static List<(string Label, Action Run)> MainMenuActions()
+    {
+        var list = new List<(string, Action)>
+        {
+            ("New colony", () => Find.WindowStack.Add(new Page_SelectScenario()))
+        };
+        if (Prefs.DevMode)
+        {
+            list.Add(("Dev: Quick test", () =>
+            {
+                LongEventHandler.QueueLongEvent(() =>
+                {
+                    Root_Play.SetupForQuickTestPlay();
+                    PageUtility.InitGameStart();
+                }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+            }));
+        }
+        list.Add(("Load game dialog", () => Find.WindowStack.Add(new Dialog_SaveFileList_Load())));
+        list.Add(("Options", () => Find.WindowStack.Add(new Dialog_Options())));
+        list.Add(("Mods", () => Find.WindowStack.Add(new Page_ModsConfig())));
+        list.Add(("Credits", () => Find.WindowStack.Add(new Screen_Credits())));
+        list.Add(("Quit to OS", Root.Shutdown));
+        return list;
+    }
+
+    private static bool IsEntrySubWindow(Window w) =>
+        w is Page or Dialog_Options or Dialog_SaveFileList_Load or Screen_Credits;
+
+    private static void AddOpenEntryWindows(List<PendingChoiceInfo> result)
+    {
+        foreach (Window window in Find.WindowStack.Windows)
+        {
+            if (!IsEntrySubWindow(window)) continue;
+            result.Add(new PendingChoiceInfo
+            {
+                Id = EntryWindowChoicePrefix + window.ID.ToString(CultureInfo.InvariantCulture),
+                Title = window.GetType().Name,
+                Options = [new ChoiceOptionInfo { Number = 1, Text = "Close" }]
+            });
+        }
     }
 }

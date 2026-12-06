@@ -18,7 +18,15 @@ public sealed partial class ColonyAgentSession
 {
     private sealed class TokenTrackingChatClient : DelegatingChatClient
     {
+        private readonly Lock _telemetryLock = new();
         private long _lastInputTokens = -1;
+        private long? _lastCachedInputTokens;
+        private long? _lastOutputTokens;
+        private long? _lastElapsedMs;
+        private long _sessionCacheableInputTokens;
+        private long _sessionCachedInputTokens;
+        private long _sessionOutputTokens;
+        private long _sessionElapsedMs;
         private string? _lastModel;
         public string? LastModel => Volatile.Read(ref _lastModel);
         public void ResetModel() => Volatile.Write(ref _lastModel, null);
@@ -37,11 +45,41 @@ public sealed partial class ColonyAgentSession
 
         public ContextMeter Meter { get; } = new();
 
-        public void Reset()
+        public PerformanceTelemetry GetTelemetry()
+        {
+            long? lastInput = LastInputTokens;
+            lock (_telemetryLock)
+            {
+                return new PerformanceTelemetry
+                {
+                    LastInputTokens = lastInput,
+                    LastCachedInputTokens = _lastCachedInputTokens,
+                    LastOutputTokens = _lastOutputTokens,
+                    LastElapsedMs = _lastElapsedMs,
+                    SessionCacheableInputTokens = _sessionCacheableInputTokens,
+                    SessionCachedInputTokens = _sessionCachedInputTokens,
+                    SessionOutputTokens = _sessionOutputTokens,
+                    SessionElapsedMs = _sessionElapsedMs
+                };
+            }
+        }
+
+        public void Reset(bool clearTelemetry = false)
         {
             Interlocked.Exchange(ref _lastInputTokens, -1);
             ResetModel();
             Meter.Reset();
+            if (!clearTelemetry) return;
+            lock (_telemetryLock)
+            {
+                _lastCachedInputTokens = null;
+                _lastOutputTokens = null;
+                _lastElapsedMs = null;
+                _sessionCacheableInputTokens = 0;
+                _sessionCachedInputTokens = 0;
+                _sessionOutputTokens = 0;
+                _sessionElapsedMs = 0;
+            }
         }
 
         public override async Task<ChatResponse> GetResponseAsync(
@@ -56,12 +94,37 @@ public sealed partial class ColonyAgentSession
             Volatile.Write(ref _lastModel, response.ModelId);
             long? tokens = response.Usage?.InputTokenCount;
             Interlocked.Exchange(ref _lastInputTokens, tokens.HasValue && tokens.Value >= 0 ? tokens.Value : -1);
+            RecordTelemetry(response.Usage, elapsedMs);
             // 備援可能換成別的模型回答，以回應的 ModelId 為準；要求的 ModelId 只在回應沒帶時補位。
             Meter.Observe(sent, tokens, response.ModelId ?? options?.ModelId);
             Meter.ObserveOutput(response.Messages, response.Usage?.OutputTokenCount, response.Usage?.ReasoningTokenCount);
             try { ResponseObserved?.Invoke(response, elapsedMs); }
             catch { /* 選用紀錄失敗不影響模型回覆。 */ }
             return response;
+        }
+
+        private void RecordTelemetry(UsageDetails? usage, long elapsedMs)
+        {
+            long? input = usage?.InputTokenCount is >= 0 ? usage.InputTokenCount : null;
+            long? cached = usage?.CachedInputTokenCount is >= 0 ? usage.CachedInputTokenCount : null;
+            long? output = usage?.OutputTokenCount is >= 0 ? usage.OutputTokenCount : null;
+            long? ms = elapsedMs > 0 ? elapsedMs : null;
+            lock (_telemetryLock)
+            {
+                _lastCachedInputTokens = cached;
+                _lastOutputTokens = output;
+                _lastElapsedMs = ms;
+                if (cached.HasValue && input is > 0)
+                {
+                    _sessionCacheableInputTokens += input.Value;
+                    _sessionCachedInputTokens += Math.Min(cached.Value, input.Value);
+                }
+                if (output is > 0 && ms.HasValue)
+                {
+                    _sessionOutputTokens += output.Value;
+                    _sessionElapsedMs += ms.Value;
+                }
+            }
         }
     }
 

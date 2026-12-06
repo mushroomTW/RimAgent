@@ -128,7 +128,7 @@
   <RimAgent.Settings.Mode.Execute>执行模式</RimAgent.Settings.Mode.Execute>
   <RimAgent.Settings.Mode.ExecuteDesc>一般操作直接执行，重大操作先确认。主动照顾的重大操作由模组设置决定是否确认。</RimAgent.Settings.Mode.ExecuteDesc>
   <RimAgent.Settings.Mode.Auto>自动模式</RimAgent.Settings.Mode.Auto>
-  <RimAgent.Settings.Mode.AutoDesc>另起一次模型调用判定每个动作（含 MCP 工具）两件事：动作本身的风险，以及你这句话有没有要求它。只有低风险且你要求的才直接执行，其余等你确认。每个动作多一次请求。</RimAgent.Settings.Mode.AutoDesc>
+  <RimAgent.Settings.Mode.AutoDesc>低风险与你明确要求的操作自动执行；未经要求的高风险或外部操作交由你确认。</RimAgent.Settings.Mode.AutoDesc>
   <RimAgent.Settings.ClassifierModel>判断危不危险：</RimAgent.Settings.ClassifierModel>
   <RimAgent.Settings.ClassifierModelTip>自动模式判定风险时使用的模型与思考强度。</RimAgent.Settings.ClassifierModelTip>
   <RimAgent.Settings.CompactModel>整理旧对话：</RimAgent.Settings.CompactModel>
@@ -264,7 +264,13 @@
   <RimAgent.Context.WindowKnown>模型上下文上限：{0} token。</RimAgent.Context.WindowKnown>
   <RimAgent.Context.WindowUnknown>模型上下文上限：未知。</RimAgent.Context.WindowUnknown>
   <RimAgent.Context.Tooltip>最近一次主模型请求的输入 token 由供应商报告；未提供时显示未报告。&#10;{0}&#10;{1}</RimAgent.Context.Tooltip>
+  <RimAgent.Telemetry.CacheShort>缓存 {0}%</RimAgent.Telemetry.CacheShort>
   <RimAgent.ContextPanel.Title>上下文分布</RimAgent.ContextPanel.Title>
+  <RimAgent.ContextPanel.CacheHit>缓存命中率</RimAgent.ContextPanel.CacheHit>
+  <RimAgent.ContextPanel.TokenSpeed>输出速率</RimAgent.ContextPanel.TokenSpeed>
+  <RimAgent.ContextPanel.SessionRate>本局 {0}%</RimAgent.ContextPanel.SessionRate>
+  <RimAgent.ContextPanel.SessionAvg>均 {0}</RimAgent.ContextPanel.SessionAvg>
+  <RimAgent.ContextPanel.NotReported>未报告</RimAgent.ContextPanel.NotReported>
   <RimAgent.ContextPanel.Used>已使用 {0}%</RimAgent.ContextPanel.Used>
   <RimAgent.ContextPanel.WindowUnknown>模型上下文上限未知</RimAgent.ContextPanel.WindowUnknown>
   <RimAgent.ContextPanel.Free>剩余空间</RimAgent.ContextPanel.Free>
