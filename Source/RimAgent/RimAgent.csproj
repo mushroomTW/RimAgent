@@ -71,6 +71,7 @@
     <PackageReference Include="Microsoft.Agents.AI" Version="$(AgentsAiVersion)" ExcludeAssets="runtime" />
     <!-- MEAI 版本跟框架出貨的 DLL 一致；Agent Framework 只間接要求較舊的版本，編譯時會與框架衝突（CS1705）。 -->
     <PackageReference Include="Microsoft.Extensions.AI" Version="$(ExtensionsAiVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="$(ExtensionsAiAbstractionsVersion)" ExcludeAssets="runtime" />
     <!-- RimWorld 參考組件（Krafs.Rimworld.Ref）：提供 Assembly-CSharp/UnityStubs/Waylith/ObjectPool 等編譯參考，執行期由遊戲提供。 -->
     <PackageReference Include="Krafs.Rimworld.Ref" Version="$(RimWorldRefVersion)" ExcludeAssets="runtime" />
     <!-- 官方 MCP SDK（stdio client）：遊戲內 agent 呼叫本機 MCP 伺服器。執行期 DLL 見下方出貨白名單。 -->

@@ -25,7 +25,7 @@
     <PackageReference Include="A2A.Grpc" Version="$(A2AVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="Grpc.AspNetCore.Server" Version="$(GrpcVersion)" ExcludeAssets="runtime" />
     <!-- MEAI 由 RimLLM Framework 出貨，版本對齊框架那份。 -->
-    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="$(ExtensionsAiVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="$(ExtensionsAiAbstractionsVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="Google.Protobuf" Version="$(ProtobufVersion)" ExcludeAssets="runtime" />
     <!-- 遊戲沒有 ASP.NET Core 共用框架：執行期 DLL 從同版本的 runtime pack 取出，隨 Mod 出貨到 A2A/。 -->
     <PackageDownload Include="Microsoft.AspNetCore.App.Runtime.win-x64" Version="[$(AspNetCoreShippedVersion)]" />

@@ -32,6 +32,8 @@
     <!-- 跨專案與打包路徑共用的套件版本集中定義 -->
     <AgentsAiVersion>1.28.0</AgentsAiVersion>
     <ExtensionsAiVersion>10.11.1</ExtensionsAiVersion>
+    <!-- 框架為了 OpenAI 2.15.0 改用 MEAI.OpenAI 11.0.1，連帶出貨 Abstractions 11；主套件 MEAI 11 要求 Microsoft.Extensions.* 11.0，超過遊戲附帶的 10.0，故仍停在 10.11.1。 -->
+    <ExtensionsAiAbstractionsVersion>11.0.1</ExtensionsAiAbstractionsVersion>
     <McpCoreVersion>2.4.1</McpCoreVersion>
     <RimWorldRefVersion>1.7.5028</RimWorldRefVersion>
     <A2AVersion>1.0.0-preview4</A2AVersion>

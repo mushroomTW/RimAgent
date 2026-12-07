@@ -16,6 +16,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Agents.AI" Version="$(AgentsAiVersion)" />
     <PackageReference Include="Microsoft.Extensions.AI" Version="$(ExtensionsAiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="$(ExtensionsAiAbstractionsVersion)" />
     <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.0" ExcludeAssets="all" />
     <PackageReference Include="ModelContextProtocol.Core" Version="$(McpCoreVersion)" />
   </ItemGroup>
