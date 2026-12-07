@@ -82,6 +82,12 @@ internal sealed class AutonomousRunner
         }
     }
 
+    internal static ReasoningLevel ReasoningFor(AutonomousTrigger trigger) => trigger switch
+    {
+        AutonomousTrigger.Raid or AutonomousTrigger.ColonistDied or AutonomousTrigger.Reloaded or AutonomousTrigger.Choice => ReasoningLevel.Medium,
+        _ => ReasoningLevel.Low
+    };
+
     /// <summary>送出一輪主 LLM 的自主任務並回寫排程器；<c>Completed</c> 為 true 表示模型正常回覆（<c>Reply</c> 仍可能為 null），session 被占用、取消、失敗或已作廢時為 false。</summary>
     public async Task<(bool Completed, string? Reply)> RunTaskAsync(AutonomousRunRequest request, int generation, CancellationToken cancellationToken)
     {
@@ -99,7 +105,7 @@ internal sealed class AutonomousRunner
                 request.Instruction,
                 autonomous: true,
                 maxToolSteps: request.MaxToolSteps,
-                reasoningOverride: ReasoningLevel.Low,
+                reasoningOverride: ReasoningFor(request.Trigger),
                 autonomousInfo: request.RunInfo,
                 cancellationToken: cancellationToken);
             bool succeeded = reply != null

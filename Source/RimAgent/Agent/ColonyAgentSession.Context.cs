@@ -131,6 +131,8 @@ public sealed partial class ColonyAgentSession
         string? core = null;
         if (_instructions != null) core = _instructions();
         if (string.IsNullOrWhiteSpace(core)) core = AgentPromptComposer.FallbackPreamble;
+        string? lessons = ToolUsage?.LessonsPrompt();
+        if (!string.IsNullOrWhiteSpace(lessons)) core = core + "\n\n" + lessons;
         string? packIndex = selected.Packs.Count > 0 ? ToolPackTools.Index(selected.Packs) : null;
         string? subagentText = subagents.Count > 0 ? SubagentTools.Instructions(subagents) : null;
         int subagentCount = subagents.Count;
@@ -144,9 +146,15 @@ public sealed partial class ColonyAgentSession
             subagentText = string.Join("\n\n", new[] { subagentText, provided.Instructions }.Where(t => !string.IsNullOrWhiteSpace(t)));
             subagentCount += _subagents.Subagents.Count(s => s != null && s.ReadOnly);
         }
+        if (!_mainMenu)
+        {
+            AIContext todoContext = ProviderToolHost.Provide(_todos);
+            tools.AddRange(todoContext.Tools ?? []);
+            if (!string.IsNullOrWhiteSpace(todoContext.Instructions)) core = core + "\n\n" + todoContext.Instructions;
+        }
 #pragma warning restore MAAI001
         string? memory = null;
-        if (permissions.Allows(ToolCategory.Memory)) memory = MemoryTools.Instructions + "\n\n" + _memory.Index;
+        if (permissions.Allows(ToolCategory.Memory)) memory = MemoryTools.FormatPrompt(_memory.Index);
 
         long toolTokens = tools.Sum(EstimateToolTokens);
         (long deferredTokens, int deferredPacks) = CountDeferredPacks(tools, selected);
@@ -469,7 +477,7 @@ public sealed partial class ColonyAgentSession
                 AddNotice("Nothing to compact: model history is empty.");
                 return null;
             }
-            List<ChatMessage> after = await SummarizeAsync(before, cancellationToken).ConfigureAwait(false);
+            List<ChatMessage> after = await SummarizeAsync(before, ManualSummaryPreservedGroups, cancellationToken).ConfigureAwait(false);
             // 摘要只會把多組折成一則，不可能變多；一樣多代表沒折到
             // （歷史太短，或策略吞掉了摘要失敗），誠實回報而不是謊稱成功。
             if (after.Count >= before.Count)
@@ -505,13 +513,14 @@ public sealed partial class ColonyAgentSession
     }
 
 #pragma warning disable MAAI001 // 同建構式：AF 1.21 壓縮 API 評估中，鎖定版本並以回歸測試保護。
-    private async Task<List<ChatMessage>> SummarizeAsync(List<ChatMessage> before, CancellationToken cancellationToken)
+    private async Task<List<ChatMessage>> SummarizeAsync(List<ChatMessage> before, int preserveRecentCount, CancellationToken cancellationToken)
     {
+        string? customPrompt = _compactionPrompt?.Invoke();
         var strategy = new SummarizationCompactionStrategy(
             _summarizer,
             CompactionTriggers.Always,
-            ManualSummaryPreservedGroups,
-            summarizationPrompt: null,
+            preserveRecentCount,
+            summarizationPrompt: string.IsNullOrWhiteSpace(customPrompt) ? null : customPrompt,
             target: null);
         return [.. (await CompactionProvider.CompactAsync(strategy, before, logger: null, cancellationToken).ConfigureAwait(false))];
     }
@@ -525,7 +534,7 @@ public sealed partial class ColonyAgentSession
         if (before.Count == 0) return false;
         try
         {
-            List<ChatMessage> after = await SummarizeAsync(before, cancellationToken).ConfigureAwait(false);
+            List<ChatMessage> after = await SummarizeAsync(before, ManualSummaryPreservedGroups, cancellationToken).ConfigureAwait(false);
             // 摘要策略會吞掉失敗，也可能吞掉取消；停止時不可往下清空歷史。
             cancellationToken.ThrowIfCancellationRequested();
             if (after.Count >= before.Count) return false;

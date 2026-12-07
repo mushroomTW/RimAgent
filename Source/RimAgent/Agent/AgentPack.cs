@@ -25,6 +25,8 @@ public sealed class AgentPack
     public string AutonomousPreamble { get; set; } = string.Empty;
     public string PlayerNotes { get; set; } = string.Empty;
     public string Conduct { get; set; } = string.Empty;
+    /// <summary>缺檔時回退 AF 預設摘要提示詞。</summary>
+    public string CompactionPrompt { get; set; } = string.Empty;
     /// <summary>缺檔時分類器 fail-closed。</summary>
     public string ClassifierPrompt { get; set; } = string.Empty;
     /// <summary>缺檔時回退 LLM 分類器。</summary>
@@ -61,6 +63,7 @@ public static class AgentPackLoader
             Preamble = ReadPrompt("Briefing.md"),
             AutonomousPreamble = ReadPrompt("AutonomousBriefing.md"),
             Conduct = ReadPrompt("Conduct.md"),
+            CompactionPrompt = ReadPrompt("CompactionSummary.md"),
             ClassifierPrompt = ReadPrompt("RiskClassifier.md"),
             DecisionRiskCriteria = ReadPrompt("DecisionRisk.md"),
             DecisionGoalCriteria = ReadPrompt("DecisionGoal.md"),

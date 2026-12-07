@@ -51,6 +51,7 @@ public sealed partial class ColonyAgentSession
     private readonly ImageAttachingChatClient _images;
     /// <summary>本段對話展開過的工具包；清除對話、讀檔或手動壓縮時重置。工具（主線程）與組請求（背景）都會碰，所以上鎖。</summary>
     private readonly List<string> _loadedPacks = [];
+    private bool _packsPreloaded;
 #pragma warning disable MAAI001 // 同建構式：AF 1.21 壓縮 API 評估中，鎖定版本並以回歸測試保護。
     private readonly CompactionProvider _compaction;
 #pragma warning restore MAAI001
@@ -71,6 +72,7 @@ public sealed partial class ColonyAgentSession
     private readonly PlayerInterjections _interjections = new();
     private readonly FailureLoopGuard _loopGuard;
     private readonly Func<string?>? _instructions;
+    private readonly Func<string?>? _compactionPrompt;
     private AgentSession? _session;
     private long _instructionTokens;
     private bool _tokenBudgetReached;
@@ -127,6 +129,7 @@ public sealed partial class ColonyAgentSession
         _world = world;
         _memory = options.Memory ?? new AgentMemoryStore();
         _instructions = options.Instructions;
+        _compactionPrompt = options.CompactionPrompt;
         IRiskChecker classifier = CreateRiskChecker(
             options.ClassifierClient ?? innerClient, options.ClassifierModel, options.ClassifierPrompt, options.Routing, options.DecisionRiskCriteria, options.DecisionService, () => History);
         _classifier = classifier;
@@ -144,7 +147,10 @@ public sealed partial class ColonyAgentSession
         _mainMenu = options.MainMenu;
         // 子代理用原始 client：它的用量不該蓋掉標題列顯示的主模型輸入 token。
         _subagents = new SubagentTools(new ThinkingActivityClient(innerClient, Activity, Transcript), _registry, Transcript, options.SubagentsProvider, _permissions,
-            options.Routing?.SubagentModel, options.Routing?.SubagentReasoning, () => ConfirmGate.RemainingToolBudget, RecordModelResponse, MaxOutputFor);
+            options.Routing?.SubagentModel, options.Routing?.SubagentReasoning, () => ConfirmGate.RemainingToolBudget, RecordModelResponse, MaxOutputFor)
+        {
+            Memory = _memory
+        };
         _tokenUsage = new TokenTrackingChatClient(innerClient);
         _contextWindowLookup = options.ContextWindowLookup ?? RimLLMProvider.GetContextWindow;
         _visionLookup = options.VisionLookup ?? RimLLMProvider.SupportsVision;
@@ -321,7 +327,7 @@ public sealed partial class ColonyAgentSession
     /// <summary>腳本工具：每步呼叫登錄表裡的原工具（含未公告的工具包），照常受權限、模式、閘門與紀錄管控。</summary>
     private AIFunction CreateScriptRunner()
     {
-        var tools = new ScriptTools(() => _registry.Select(_permissions()), _registry.Outputs, _interjections, ConfirmGate, _classifier, Transcript, Activity);
+        var tools = new ScriptTools(() => _registry.Select(_permissions()), _registry.Outputs, _interjections, ConfirmGate, _classifier, Transcript, Activity, _loopGuard);
         return AIFunctionFactory.Create(tools.RunScript, ScriptTools.ToolName);
     }
 

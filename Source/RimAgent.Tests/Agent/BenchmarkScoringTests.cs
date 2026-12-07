@@ -87,4 +87,15 @@ public class BenchmarkScoringTests
             Assert.That(high, Is.GreaterThan(0));
         });
     }
+
+    [TestCase("skillName=food-security", "food-security")]
+    [TestCase("skill=raid-defense", "raid-defense")]
+    [TestCase("foo=bar, skillName=medical-triage", "medical-triage")]
+    [TestCase("food-security", "food-security")]
+    [TestCase("", null)]
+    [TestCase(null, null)]
+    public void ParseLoadedSkill_ExtractsSkillName(string arguments, string expected)
+    {
+        Assert.That(BenchmarkScoring.ParseLoadedSkill(arguments), Is.EqualTo(expected));
+    }
 }

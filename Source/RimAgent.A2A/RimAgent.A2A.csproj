@@ -12,7 +12,7 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <!-- 不可超過遊戲的執行環境（RimWorld.runtimeconfig.json 的 Microsoft.NETCore.App 10.0.15）。 -->
-    <AspNetCoreShippedVersion>10.0.12</AspNetCoreShippedVersion>
+    <AspNetCoreShippedVersion>10.0.15</AspNetCoreShippedVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -65,7 +65,7 @@
       <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.aspnetcore.server\$(GrpcVersion)\lib\net10.0\Grpc.AspNetCore.Server.dll" />
       <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.core.api\$(GrpcVersion)\lib\netstandard2.1\Grpc.Core.Api.dll" />
       <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.net.common\$(GrpcVersion)\lib\net8.0\Grpc.Net.Common.dll" />
-      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.net.client\$(GrpcVersion)\lib\net8.0\Grpc.Net.Client.dll" />
+      <A2AShippedAssemblies Include="$(NuGetPackageRoot)grpc.net.client\2.84.0\lib\net8.0\Grpc.Net.Client.dll" />
       <A2AShippedAssemblies Include="$(NuGetPackageRoot)google.protobuf\$(ProtobufVersion)\lib\net8.0\Google.Protobuf.dll" />
       <A2AShippedAssemblies Include="$(NuGetPackageRoot)google.api.commonprotos\$(GoogleCommonProtosVersion)\lib\netstandard2.0\Google.Api.CommonProtos.dll" />
     </ItemGroup>

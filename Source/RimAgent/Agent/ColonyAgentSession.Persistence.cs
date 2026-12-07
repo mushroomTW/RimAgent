@@ -106,15 +106,52 @@ public sealed partial class ColonyAgentSession
         }
     }
 
+    private static readonly TimeSpan StoredHistorySummarizeTimeout = TimeSpan.FromSeconds(30);
+
+    private async Task CompactOrTrimStoredHistoryAsync(CancellationToken cancellationToken)
+    {
+        if (!AutoCompactEnabled || cancellationToken.IsCancellationRequested) return;
+        AgentSession? session = _session;
+        if (session == null || _agent.ChatHistoryProvider is not InMemoryChatHistoryProvider provider) return;
+        List<ChatMessage> messages = provider.GetMessages(session);
+        int start = FindUserBoundaryTrimStart(messages, StoredHistoryMessageLimit);
+        if (start <= 0) return;
+
+        List<ChatMessage> prefix = messages.GetRange(0, start);
+        List<ChatMessage> suffix = messages.GetRange(start, messages.Count - start);
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(StoredHistorySummarizeTimeout);
+            List<ChatMessage> summary = await SummarizeAsync(prefix, preserveRecentCount: 0, timeoutCts.Token).ConfigureAwait(false);
+            if (summary.Count > 0 && summary.Count < prefix.Count)
+            {
+                provider.SetMessages(session, [.. summary, .. suffix]);
+                _tokenUsage.Reset();
+                return;
+            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            Verse.Log.Warning("RimAgent: stored-history summarization failed, falling back to trim: " + ex.Message);
+        }
+        provider.SetMessages(session, suffix);
+    }
+
     /// <summary>自動壓縮開啟時的存量上限：請求端的折疊只縮送出的內容，session 內存的歷史會隨遊戲無限成長並拖慢存讀檔。超過門檻兩倍時從最舊的完整一輪往後裁到門檻以內；只在玩家訊息處下刀，工具呼叫與結果不被拆開，也不留下開頭不是玩家訊息的歷史（部分供應商會拒收）。不用 <c>InMemoryChatHistoryProviderOptions.ChatReducer</c>：MEAI 現成的 <c>MessageCountingChatReducer</c> 會丟掉函式呼叫與結果、也不保證從玩家訊息開頭，且 reducer 建構時固定，無法隨「自動壓縮」設定即時開關。</summary>
     private void TrimStoredHistory(AgentSession session)
     {
         if (!AutoCompactEnabled) return;
         if (_agent.ChatHistoryProvider is not InMemoryChatHistoryProvider provider) return;
         List<ChatMessage> messages = provider.GetMessages(session);
-        int threshold = StoredHistoryMessageLimit;
-        if (messages.Count <= threshold * 2) return;
+        int start = FindUserBoundaryTrimStart(messages, StoredHistoryMessageLimit);
+        if (start <= 0) return;
+        provider.SetMessages(session, messages.GetRange(start, messages.Count - start));
+    }
 
+    private static int FindUserBoundaryTrimStart(List<ChatMessage> messages, int threshold)
+    {
+        if (messages.Count <= threshold * 2) return -1;
         int start = -1;
         for (int i = 1; i < messages.Count; i++)
         {
@@ -122,8 +159,7 @@ public sealed partial class ColonyAgentSession
             start = i;
             if (messages.Count - i <= threshold) break;
         }
-        if (start <= 0) return;
-        provider.SetMessages(session, messages.GetRange(start, messages.Count - start));
+        return start;
     }
 
     private async Task<AgentSession> RestoreOrCreateSession(CancellationToken cancellationToken)

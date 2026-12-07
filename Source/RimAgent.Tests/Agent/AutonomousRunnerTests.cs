@@ -277,4 +277,15 @@ public class AutonomousRunnerTests
         List<AutonomousWatch> watch = [.. _scheduler.CaptureWatch()];
         Assert.That(watch.Single(w => w.Trigger == (int)AutonomousTrigger.Fire).LastTick, Is.EqualTo(expectedStart));
     }
+
+    [TestCase(AutonomousTrigger.Raid, ReasoningLevel.Medium)]
+    [TestCase(AutonomousTrigger.ColonistDied, ReasoningLevel.Medium)]
+    [TestCase(AutonomousTrigger.Reloaded, ReasoningLevel.Medium)]
+    [TestCase(AutonomousTrigger.Choice, ReasoningLevel.Medium)]
+    [TestCase(AutonomousTrigger.Interval, ReasoningLevel.Low)]
+    [TestCase(AutonomousTrigger.Alert, ReasoningLevel.Low)]
+    public void ReasoningForEscalatesHighStakesTriggersToMedium(AutonomousTrigger trigger, ReasoningLevel expected)
+    {
+        Assert.That(AutonomousRunner.ReasoningFor(trigger), Is.EqualTo(expected));
+    }
 }

@@ -515,7 +515,11 @@ public sealed partial class BenchmarkComponent : GameComponent
     /// <summary>這題成功讀過的技能名稱。</summary>
     private static List<string> SkillsRead(IEnumerable<TranscriptEntry> tools) =>
         [.. tools.Where(t => t.ToolName == SkillTools.ToolName && !t.Failed && !t.Cancelled)
-            .Select(t => t.ArgumentValues != null && t.ArgumentValues.TryGetValue("skill", out object name) ? Convert.ToString(name, CultureInfo.InvariantCulture) : t.Arguments)];
+            .Select(t =>
+                t.ArgumentValues != null && (t.ArgumentValues.TryGetValue("skillName", out object name) || t.ArgumentValues.TryGetValue("skill", out name))
+                    ? Convert.ToString(name, CultureInfo.InvariantCulture)
+                    : BenchmarkScoring.ParseLoadedSkill(t.Arguments))
+            .Where(s => !string.IsNullOrEmpty(s))];
 
     private static List<BenchmarkRow> CreateRows(IEnumerable<BenchTask> tasks) =>
         [.. tasks.Select(t => new BenchmarkRow { Id = t.Id, Tier = t.Tier, Instruction = t.Instruction })];

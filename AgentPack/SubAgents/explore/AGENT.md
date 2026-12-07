@@ -1,7 +1,7 @@
 ---
 name: explore
-description: Web research and read-only lookup for RimWorld mechanics, mods, guides, colony state, or memory; run multiple in parallel for independent questions.
-categories: Web, Observe, Work, Build, Trade, Medical, Prisoner, Animal, Zone, Production, Memory
+description: Web research and read-only lookup for RimWorld mechanics, mods, guides, or colony state; run multiple in parallel for independent questions.
+categories: Web, Observe, Work, Build, Trade, Medical, Prisoner, Animal, Zone, Production
 read_only: true
 ---
 

@@ -39,7 +39,9 @@ internal sealed class ScriptTools
     private readonly IRiskChecker? _classifier;
     private readonly AgentTranscript? _transcript;
     private readonly AgentActivityTracker? _activity;
+    private readonly FailureLoopGuard? _loopGuard;
 
+#pragma warning disable S107 // 建構子參數皆為選用相依元件，無需重構
     public ScriptTools(
         Func<IList<AITool>> availableTools,
         ToolOutputStore? outputs = null,
@@ -47,7 +49,8 @@ internal sealed class ScriptTools
         ConfirmationGate? gate = null,
         IRiskChecker? classifier = null,
         AgentTranscript? transcript = null,
-        AgentActivityTracker? activity = null)
+        AgentActivityTracker? activity = null,
+        FailureLoopGuard? loopGuard = null)
     {
         _availableTools = availableTools ?? throw new ArgumentNullException(nameof(availableTools));
         _outputs = outputs;
@@ -56,7 +59,9 @@ internal sealed class ScriptTools
         _classifier = classifier;
         _transcript = transcript;
         _activity = activity;
+        _loopGuard = loopGuard;
     }
+#pragma warning restore S107
 
     internal const int AutoFoldThreshold = 4;
 
@@ -90,7 +95,12 @@ internal sealed class ScriptTools
         [Description("true folds repeated successful action calls into one summary line; large for_each batches (4+) fold automatically.")] bool compact = false,
         CancellationToken cancellationToken = default)
     {
-        if (!TryParse(steps, out List<Call> calls, out string? error)) return ToolText.Error(error);
+        if (!TryParse(steps, out List<Call> calls, out string? error))
+        {
+            string errorText = ToolText.Error(error);
+            string? redirect = _loopGuard?.Observe(ToolName, errorText);
+            return redirect == null ? errorText : errorText + redirect;
+        }
 
         string? batchRejection = await TryBatchClassifyAsync(calls, cancellationToken);
         if (batchRejection != null) return batchRejection;
@@ -154,6 +164,8 @@ internal sealed class ScriptTools
         if (_gate == null || _classifier == null || _gate.Mode != AgentMode.Auto) return null;
         List<Call> actionCalls = [.. calls.Where(c => c.Function is LoggingAIFunction fn && _gate.NeedsClassification(fn.Risk, fn.Name, LoggingAIFunction.CallKey(c.Arguments)))];
         if (actionCalls.Count < 2) return null;
+        // 含動態目標、刪單、切圖或外部 MCP 呼叫的腳本退回逐一審查，避免預覽與執行間 TOCTOU。
+        if (actionCalls.Any(c => AgentToolRegistry.IsUnsafeForBatchClassification(c.Function.Name))) return null;
 
         var previewed = new List<(Call Call, string Preview)>(actionCalls.Count);
         foreach (Call call in actionCalls)
@@ -173,6 +185,11 @@ internal sealed class ScriptTools
             previewSummary.Append(i + 1).Append(". ").AppendLine(preview);
         }
 
+        string rawArgs = argsSummary.ToString().TrimEnd();
+        string rawPreview = previewSummary.ToString().TrimEnd();
+        // 合併摘要若超過截斷上限，退回逐一審查，避免中段呼叫落入截斷盲區。
+        if (rawArgs.Length > ToolOutputLimit.MaxResultChars || rawPreview.Length > ToolOutputLimit.MaxResultChars) return null;
+
         RiskVerdict verdict;
         using (_activity?.Begin(AgentActivityKind.Checking, ToolName))
         {
@@ -180,8 +197,8 @@ internal sealed class ScriptTools
             {
                 Instruction = _transcript?.CurrentInstructionText ?? string.Empty,
                 ToolName = ToolName,
-                Arguments = ToolOutputLimit.Apply(argsSummary.ToString().TrimEnd()),
-                Preview = ToolOutputLimit.Apply(previewSummary.ToString().TrimEnd())
+                Arguments = rawArgs,
+                Preview = rawPreview
             }, cancellationToken);
         }
 

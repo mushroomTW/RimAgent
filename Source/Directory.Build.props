@@ -31,17 +31,17 @@
 
     <!-- 跨專案與打包路徑共用的套件版本集中定義 -->
     <AgentsAiVersion>1.28.0</AgentsAiVersion>
-    <ExtensionsAiVersion>10.11.0</ExtensionsAiVersion>
-    <McpCoreVersion>2.4.0</McpCoreVersion>
-    <RimWorldRefVersion>1.7.4982-unstable</RimWorldRefVersion>
+    <ExtensionsAiVersion>10.11.1</ExtensionsAiVersion>
+    <McpCoreVersion>2.4.1</McpCoreVersion>
+    <RimWorldRefVersion>1.7.5028</RimWorldRefVersion>
     <A2AVersion>1.0.0-preview4</A2AVersion>
-    <GrpcVersion>2.84.0</GrpcVersion>
+    <GrpcVersion>2.85.0</GrpcVersion>
     <ProtobufVersion>3.36.2</ProtobufVersion>
     <GoogleCommonProtosVersion>2.17.0</GoogleCommonProtosVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Meziantou.Analyzer" Version="3.0.341" PrivateAssets="all" ExcludeAssets="runtime" />
-    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.36.0.15337" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.344" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" PrivateAssets="all" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>

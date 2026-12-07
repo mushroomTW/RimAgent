@@ -26,7 +26,9 @@ public sealed partial class ColonyAgentSession
         {
             AgentSession? session = Volatile.Read(ref _session);
             if (session == null || _agent.ChatHistoryProvider is not InMemoryChatHistoryProvider provider) return [];
+#pragma warning disable S2365 // 公開屬性須回傳當下防禦性複本，避免呼叫端讀到背景寫入中的歷史清單。
             return [.. provider.GetMessages(session)];
+#pragma warning restore S2365
         }
     }
 
@@ -222,6 +224,7 @@ public sealed partial class ColonyAgentSession
             string reply = RecordReply(response, instructionId, options.GoalRun, ref runOutcome);
             Undo.EndFrame(text);
             HandleBlockedConfirmations(text, options.GoalRun, options.DisplayText, instructionId);
+            await CompactOrTrimStoredHistoryAsync(cancellationToken).ConfigureAwait(false);
             return reply;
         }
         catch (Exception ex)
@@ -342,13 +345,47 @@ public sealed partial class ColonyAgentSession
         if (_session is not { } session || _agent.ChatHistoryProvider is not InMemoryChatHistoryProvider provider) return;
         List<ChatMessage> history = provider.GetMessages(session);
         IReadOnlyList<ChatMessage> sent = _runOptions.LastRequest;
-        if (sent.Count <= history.Count) return;
-        List<ChatMessage> added = [.. sent.Skip(history.Count), .. _runOptions.UnsentStep()];
+        List<ChatMessage> added = [.. SliceNewMessages(sent, history), .. _runOptions.UnsentStep()];
         if (!added.Exists(m => m.Role == ChatRole.Tool)) return;
 
         added.Add(new ChatMessage(ChatRole.Assistant,
             "[This run was interrupted (" + outcome + ") before it finished. Steps above with a result did run; check the current state before repeating anything.]"));
         provider.SetMessages(session, [.. history, .. added]);
+    }
+
+    internal static List<ChatMessage> SliceNewMessages(IReadOnlyList<ChatMessage> sent, IReadOnlyList<ChatMessage> history)
+    {
+        if (sent.Count == 0) return [];
+        int startIndex = 0;
+        if (history.Count > 0)
+        {
+            ChatMessage last = history[^1];
+            int found = -1;
+            for (int i = sent.Count - 1; i >= 0; i--)
+            {
+                if (ReferenceEquals(sent[i], last))
+                {
+                    found = i + 1;
+                    break;
+                }
+            }
+            if (found >= 0)
+            {
+                startIndex = found;
+            }
+            else
+            {
+                int nonSystemSeen = 0;
+                int idx = 0;
+                while (idx < sent.Count && nonSystemSeen < history.Count)
+                {
+                    if (sent[idx].Role != ChatRole.System) nonSystemSeen++;
+                    idx++;
+                }
+                startIndex = idx;
+            }
+        }
+        return [.. sent.Skip(startIndex).Where(m => m.Role != ChatRole.System)];
     }
 
     /// <summary>把迴圈上限設為下一步：MEAI 讓這一步的工具跑完，再拿掉工具要模型收尾，不會留下沒執行的呼叫。</summary>
@@ -418,7 +455,10 @@ public sealed partial class ColonyAgentSession
                 }
             }
             Volatile.Write(ref _session, await _agent.CreateSessionAsync(cancellationToken).ConfigureAwait(false));
+            _tokenUsage.Reset();
+            UnloadToolPacks();
             await RefreshTodosAsync(cancellationToken).ConfigureAwait(false);
+            options = await BuildRunOptionsAsync(text, reasoningOverride, cancellationToken).ConfigureAwait(false);
             AgentResponse cleared = await RetryAsync("cleared").ConfigureAwait(false);
             CommitSuccess();
             return cleared;

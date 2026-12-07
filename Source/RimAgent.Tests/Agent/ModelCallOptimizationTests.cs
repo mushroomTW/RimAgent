@@ -162,7 +162,7 @@ public class ModelCallOptimizationTests
     }
 
     [Test]
-    public async Task FullAccessDoesNotBlockRepeatedFailedCalls()
+    public async Task FullAccessBlocksRepeatedIdenticalFailedCalls()
     {
         _client.CallTool("set_schedule", new { colonists = "Nobody", startHour = 22, endHour = 6, assignment = "Sleep" })
                .CallTool("set_schedule", new { colonists = "Nobody", startHour = 22, endHour = 6, assignment = "Sleep" })
@@ -174,7 +174,8 @@ public class ModelCallOptimizationTests
 
         List<TranscriptEntry> tools = [.. session.Transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool)];
         Assert.That(tools, Has.Count.EqualTo(3));
-        Assert.That(tools[2].Result, Does.Not.Contain("already failed"));
+        Assert.That(tools[1].Result, Does.Not.Contain("already failed"), "允許原樣重試一次");
+        Assert.That(tools[2].Result, Does.StartWith(ToolText.ErrorPrefix).And.Contain("already failed"), "完全自主模式同樣阻擋第 3 次同參數連錯");
     }
 
     [Test]

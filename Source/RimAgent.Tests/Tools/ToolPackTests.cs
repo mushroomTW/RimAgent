@@ -166,4 +166,42 @@ public class ToolPackTests
 
         Assert.That(names, Does.Contain("draft"));
     }
+
+    [Test]
+    public async Task FrequentPacksPreloadOnlyOnFreshConversationAndNotMidConversation()
+    {
+        var stats = new ToolUsageStats(path: null);
+        // 差一次就達預載門檻（10 句中 5 次用到 medical）。
+        for (int i = 0; i < ToolUsageStats.MinRecentForPreload - 1; i++)
+        {
+            stats.Record(
+                i < 5
+                    ? [new TranscriptEntry { Kind = TranscriptKind.Tool, ToolName = "get_health", ToolCategory = ToolCategory.Medical }]
+                    : [new TranscriptEntry { Kind = TranscriptKind.Tool, ToolName = "list_colonists", ToolCategory = ToolCategory.Observe }],
+                ToolPacks.PackOf);
+        }
+
+        var client = new ScriptedChatClient()
+            .CallTool("list_colonists", new { })
+            .Reply("First turn.")
+            .Reply("Second turn.")
+            .Reply("After clear.");
+        ColonyAgentSession session = NewSession(client, ToolPermissions.All);
+        session.ToolUsage = stats;
+
+        // 第一句結束時會記錄 list_colonists，讓 medical 正式跨過預載門檻（5/10）。
+        await session.SendAsync("first");
+        Assert.That(stats.FrequentPacks(), Is.EqualTo((string[])["medical"]));
+
+        // 第二句仍在同一段對話裡：不可中途改動工具清單，否則打穿前綴快取。
+        await session.SendAsync("second");
+        Assert.That(ToolNames(client.ReceivedOptions[2]), Is.EqualTo(ToolNames(client.ReceivedOptions[0])),
+            "對話中途不應突然預載工具包，避免改變 options.Tools 導致 KV cache 失效");
+
+        // 清除對話後的新會話首句才應預載常用包。
+        session.Clear();
+        await session.SendAsync("third");
+        Assert.That(ToolNames(client.ReceivedOptions[3]), Does.Contain("get_health"),
+            "清除對話後的新會話首句應預載常用工具包");
+    }
 }

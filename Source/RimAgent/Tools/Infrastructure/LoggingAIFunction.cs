@@ -304,7 +304,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
             return true;
         }
 
-        if (_risk != ToolRisk.Query && _gate != null && _gate.Mode != AgentMode.Autonomous
+        if (_risk != ToolRisk.Query && _gate != null
             && _gate.TryGetFailedCall(Name, callKey, out string? previousError))
         {
             entry.Result = ToolText.Error("this exact call already failed twice in this instruction and was not run again. " +

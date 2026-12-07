@@ -137,9 +137,59 @@ public partial class SubagentTests
         AgentSubagent explore = pack.Subagents.Single(s => s.Name == "explore");
         Assert.That(explore.ReadOnly, Is.True);
         Assert.That(explore.Categories, Does.Not.Contain(ToolCategory.Mcp), "查詢子代理不碰外部 MCP 程式");
+        Assert.That(explore.Categories, Does.Not.Contain(ToolCategory.Memory), "explore 子代理不直接存取記憶工具");
         Assert.That(explore.Categories, Does.Not.Contain(ToolCategory.Combat), "Combat 類別沒有查詢工具");
         Assert.That(explore.Categories, Does.Not.Contain(ToolCategory.Time), "Time 類別沒有查詢工具");
         Assert.That(explore.Body, Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task SubagentWithMemoryCategoryReceivesMemoryInstructionsAndIndex()
+    {
+        var memory = new AgentMemoryStore();
+        await memory.WriteAsync("preferences.md", "Keep bedrooms 5x5.");
+        await memory.WriteAsync(AgentMemoryStore.IndexFileName, "- **preferences.md**: Colony preferences");
+        var archivist = new AgentSubagent
+        {
+            Name = "archivist",
+            Description = "check memory",
+            Categories = [ToolCategory.Observe, ToolCategory.Memory],
+            ReadOnly = false,
+            Body = "ARCHIVIST BODY"
+        };
+        var client = new ScriptedChatClient()
+            .CallTool(SubagentTools.ToolName, new { agent = "archivist", tasks = new[] { "Check preferences." } })
+            .Reply("Checked.")
+            .Reply("Done.");
+        var session = new ColonyAgentSession(client, _world,
+            () => ToolPermissions.For(ToolCategory.Observe, ToolCategory.Memory, ToolCategory.Agents),
+            8, () => AgentMode.Confirm, memory: memory, subagentsProvider: () => [archivist]);
+
+        await session.SendAsync("check colony preferences");
+
+        string childSystem = client.ReceivedMessages[1][0].Text;
+        Assert.That(childSystem, Does.Contain("ARCHIVIST BODY"));
+        Assert.That(childSystem, Does.Contain(MemoryTools.Instructions));
+        Assert.That(childSystem, Does.Contain("- **preferences.md**: Colony preferences"));
+    }
+
+    [Test]
+    public async Task SubagentWithoutMemoryCategoryDoesNotReceiveMemoryInstructions()
+    {
+        var memory = new AgentMemoryStore();
+        await memory.WriteAsync(AgentMemoryStore.IndexFileName, "- **preferences.md**: Colony preferences");
+        var client = new ScriptedChatClient()
+            .CallTool(SubagentTools.ToolName, new { agent = "scout", tasks = new[] { "Who lives here?" } })
+            .Reply("Only Alice.")
+            .Reply("Alice is alone.");
+        var session = new ColonyAgentSession(client, _world,
+            () => ToolPermissions.For(ToolCategory.Observe, ToolCategory.Memory, ToolCategory.Agents),
+            8, () => AgentMode.Confirm, memory: memory, subagentsProvider: () => [DelegatedScout]);
+
+        await session.SendAsync("who is here?");
+
+        string childSystem = client.ReceivedMessages[1][0].Text;
+        Assert.That(childSystem, Does.Not.Contain("Saved memory").And.Not.Contain("preferences.md"));
     }
 
     [Test]
@@ -471,6 +521,17 @@ public partial class SubagentTests
         Assert.That(_world.Calls.Where(c => c.StartsWith("SetWorkPriority", StringComparison.Ordinal)), Is.Empty);
         await session.ConfirmAsync();
         Assert.That(_world.Calls.Where(c => c.StartsWith("SetWorkPriority", StringComparison.Ordinal)), Is.Not.Empty, "按下確認執行子代理捕捉的原呼叫");
+    }
+
+    [Test]
+    public void ReadOnlySubagentExcludesUnapprovedWebToolsInConfirmMode()
+    {
+        var gate = new ConfirmationGate(() => AgentMode.Confirm);
+        var registry = new AgentToolRegistry(_world, new AgentTranscript(), undo: null, gate);
+        IList<AITool> tools = registry.SelectForSubagent(ToolPermissions.All, [ToolCategory.Observe, ToolCategory.Web], readOnly: true);
+
+        Assert.That(tools.Select(t => t.Name), Does.Not.Contain("web_search").And.Not.Contain("web_fetch"),
+            "確認模式下未核准的 Web 工具不得給唯讀背景子代理，以免污染主會話確認列");
     }
 
     [Test]

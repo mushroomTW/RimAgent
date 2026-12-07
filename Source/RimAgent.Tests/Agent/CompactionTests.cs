@@ -156,15 +156,17 @@ public class CompactionTests
 #pragma warning restore MAAI001
 
     /// <summary>
-    /// 存量上限與 token 折疊門檻分開：超過 120 則才裁到 60 則內，從玩家訊息開始。
+    /// 存量上限超過 120 則時先以摘要模型壓縮前段，保留尾端 ≤60 則（從玩家訊息開始）；摘要失敗時安全退回硬裁。
     /// </summary>
     [Test]
     public async Task StoredHistoryIsTrimmedOnUserBoundaryPastTwiceTheLimit()
     {
-        for (int i = 0; i < 32; i++)
+        for (int i = 0; i < 31; i++)
         {
             _client.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("done " + i.ToString(CultureInfo.InvariantCulture));
         }
+        // 第 31 句觸發存量壓縮時讓摘要失敗，驗證退回使用者邊界硬裁。
+        _client.Throw(new InvalidOperationException("summarizer down"));
         ColonyAgentSession session = new(_client, _world, () => _permissions, 8);
         // 每句 4 則；30 句 120 則還不裁。
         for (int i = 0; i < 30; i++) await session.SendAsync("set doctor " + i.ToString(CultureInfo.InvariantCulture));
@@ -177,6 +179,46 @@ public class CompactionTests
         Assert.That(history[0].Role, Is.EqualTo(ChatRole.User), "裁切只能落在玩家訊息上");
         Assert.That(history[0].Text, Is.EqualTo("set doctor 16"));
         Assert.That(history[^1].Text, Is.EqualTo("done 30"));
+    }
+
+    [Test]
+    public async Task StoredHistorySummarizesPrefixBeforeTrimmingPastTwiceTheLimit()
+    {
+        for (int i = 0; i < 31; i++)
+        {
+            _client.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("done " + i.ToString(CultureInfo.InvariantCulture));
+        }
+        _client.Reply("Earlier turns summary: Ali doctor priority tuned.");
+        ColonyAgentSession session = new(_client, _world, () => _permissions, new ColonyAgentSessionOptions
+        {
+            MaxSteps = 8,
+            CompactionPrompt = () => "RIMWORLD_ANCHOR_SUMMARY_PROMPT"
+        });
+        for (int i = 0; i < 30; i++) await session.SendAsync("set doctor " + i.ToString(CultureInfo.InvariantCulture));
+
+        await session.SendAsync("set doctor 30");
+
+        IReadOnlyList<ChatMessage> history = session.History;
+        Assert.That(history.Count, Is.LessThanOrEqualTo(62));
+        Assert.That(history[0].Text, Does.Contain("Earlier turns summary: Ali doctor priority tuned."));
+        Assert.That(history.Any(m => m.Role == ChatRole.User && m.Text == "set doctor 16"), Is.True);
+        Assert.That(history[^1].Text, Is.EqualTo("done 30"));
+    }
+
+    [Test]
+    public void SliceNewMessagesIgnoresLeadingSystemMessages()
+    {
+        var oldUser = new ChatMessage(ChatRole.User, "old");
+        var oldReply = new ChatMessage(ChatRole.Assistant, "done");
+        var newUser = new ChatMessage(ChatRole.User, "new");
+        var newTool = new ChatMessage(ChatRole.Tool, [new FunctionResultContent("c1", "ok")]);
+        ChatMessage[] sent = [new(ChatRole.System, "sys"), new(ChatRole.User, "old"), new(ChatRole.Assistant, "done"), newUser, newTool];
+
+        List<ChatMessage> tail = ColonyAgentSession.SliceNewMessages(sent, [oldUser, oldReply]);
+
+        Assert.That(tail, Has.Count.EqualTo(2));
+        Assert.That(tail[0].Text, Is.EqualTo("new"));
+        Assert.That(tail[1].Role, Is.EqualTo(ChatRole.Tool));
     }
 
     [Test]
@@ -294,6 +336,25 @@ public class CompactionTests
         // 可見對話紀錄不受影響：6 句指令的 User 條目都在。
         Assert.That(session.Transcript.Snapshot().Count(e => e.Kind == TranscriptKind.User), Is.EqualTo(6));
         Assert.That(session.IsBusy, Is.False);
+    }
+
+    [Test]
+    public async Task CompactUsesCustomCompactionPromptWhenProvided()
+    {
+        for (int i = 0; i < 6; i++) _client.Reply("ok " + i.ToString(CultureInfo.InvariantCulture));
+        _client.Reply("Structured RimWorld summary.");
+        const string customPrompt = "CUSTOM_RIMWORLD_COMPACTION_ANCHORS";
+        ColonyAgentSession session = new(_client, _world, () => _permissions, new ColonyAgentSessionOptions
+        {
+            MaxSteps = 8,
+            CompactionPrompt = () => customPrompt
+        });
+        for (int i = 0; i < 6; i++) await session.SendAsync("instruction " + i.ToString(CultureInfo.InvariantCulture));
+
+        await session.CompactAsync();
+
+        string summarizerPrompt = string.Join('\n', _client.ReceivedMessages[^1].Select(m => m.Text ?? string.Empty));
+        Assert.That(summarizerPrompt, Does.Contain(customPrompt));
     }
 
     [Test]

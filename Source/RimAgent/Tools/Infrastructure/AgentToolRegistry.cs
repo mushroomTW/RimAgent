@@ -228,8 +228,12 @@ public sealed class AgentToolRegistry
             scoped.Set(category, permissions.Allows(category));
         }
         // 讀取器在唯讀過濾之後才補：沒有其他可用工具的子代理仍視為不可用。
-        // Web 工具不改動殖民地，唯讀子代理宣告 Web 類別時應一併開放。
-        return [.. WithOutputReader(Allowed(scoped).Where(t => !readOnly || t.Risk == ToolRisk.Query || t.Category == ToolCategory.Web)).Select(t => t.Tool)];
+        // Web 工具不改動殖民地，唯讀子代理宣告 Web 類別時應一併開放；但在 Confirm 模式下未核准時不給背景子代理，避免污染主會話確認列。
+        return [.. WithOutputReader(Allowed(scoped).Where(t =>
+            !readOnly
+            || t.Risk == ToolRisk.Query
+            || (t.Category == ToolCategory.Web && (_gate == null || _gate.Mode != AgentMode.Confirm || _gate.IsApprovedForSession(t.Name)))))
+            .Select(t => t.Tool)];
     }
 
     /// <summary>
@@ -247,6 +251,19 @@ public sealed class AgentToolRegistry
     {
         return !string.IsNullOrEmpty(name) && GenericActionToolNames.Contains(name);
     }
+
+    private static readonly HashSet<string> DynamicBatchUnsafeTools = new(StringComparer.Ordinal)
+    {
+        "delete_bill",
+        "set_current_map",
+        "mcp_call_tool"
+    };
+
+    public static bool IsUnsafeForBatchClassification(string? name) =>
+        IsGenericActionTool(name) || (!string.IsNullOrEmpty(name) && DynamicBatchUnsafeTools.Contains(name));
+
+    public static bool IsAutoClassificationExempt(string? name) =>
+        string.Equals(name, "wait_for_time", StringComparison.Ordinal);
 
     internal void ClearClassifierCache()
     {

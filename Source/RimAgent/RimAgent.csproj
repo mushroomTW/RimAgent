@@ -124,10 +124,10 @@
     <PropertyGroup>
       <_MeaiPackageVersion>@(PackageReference->WithMetadataValue('Identity', 'Microsoft.Extensions.AI')->'%(Version)')</_MeaiPackageVersion>
       <_FrameworkMeaiVersion>@(_FrameworkMeaiIdentity->'%(Version)')</_FrameworkMeaiVersion>
-      <!-- 套件版本可能帶預覽後綴；組件版本是四段，只比前三段。 -->
+      <!-- MEAI patch 版（如 10.11.1）的 AssemblyVersion 維持 Major.Minor.0.0，比對前兩段即可確認組件身分一致。 -->
       <_MeaiPackageCore>$(_MeaiPackageVersion.Split('-')[0])</_MeaiPackageCore>
-      <_MeaiPackageCore>$([System.Version]::Parse($(_MeaiPackageCore)).ToString(3))</_MeaiPackageCore>
-      <_FrameworkMeaiCore>$([System.Version]::Parse($(_FrameworkMeaiVersion)).ToString(3))</_FrameworkMeaiCore>
+      <_MeaiPackageCore>$([System.Version]::Parse($(_MeaiPackageCore)).ToString(2))</_MeaiPackageCore>
+      <_FrameworkMeaiCore>$([System.Version]::Parse($(_FrameworkMeaiVersion)).ToString(2))</_FrameworkMeaiCore>
     </PropertyGroup>
     <Error Condition="'$(_MeaiPackageCore)' != '$(_FrameworkMeaiCore)'"
            Text="Microsoft.Extensions.AI PackageReference is $(_MeaiPackageVersion) but RimLLM Framework ships $(_FrameworkMeaiVersion). Set the PackageReference to the framework's version, then re-check Microsoft.Agents.AI / ModelContextProtocol.Core dependencies (see AGENTS.md)." />
@@ -138,7 +138,7 @@
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.agents.ai\$(AgentsAiVersion)\lib\net10.0\Microsoft.Agents.AI.dll" />
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.agents.ai.abstractions\$(AgentsAiVersion)\lib\net10.0\Microsoft.Agents.AI.Abstractions.dll" />
       <!-- .NET 10 版 Agent Framework 的公開型別繼承 EvaluationResult，遊戲掃描型別時就需要此組件。 -->
-      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.ai.evaluation\$(ExtensionsAiVersion)\lib\net10.0\Microsoft.Extensions.AI.Evaluation.dll" />
+      <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.ai.evaluation\10.11.0\lib\net10.0\Microsoft.Extensions.AI.Evaluation.dll" />
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.compliance.abstractions\10.10.0\lib\net10.0\Microsoft.Extensions.Compliance.Abstractions.dll" />
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.vectordata.abstractions\10.10.0\lib\net10.0\Microsoft.Extensions.VectorData.Abstractions.dll" />
       <BundledAssemblies Include="$(NuGetPackageRoot)microsoft.extensions.filesystemglobbing\10.0.12\lib\net10.0\Microsoft.Extensions.FileSystemGlobbing.dll" />

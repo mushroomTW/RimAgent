@@ -255,6 +255,7 @@ public partial class RimAgentGameComponent
     }
 
     internal const string ColonyPlanFileName = "colony_plan.md";
+    internal const int AutonomousFullAccessMaxSteps = 60;
     private const int MaxColonyPlanInjectChars = 1500;
 
     /// <summary>沿用 guard 進場時取得的 token：篩選或代答期間按下停止，主 LLM 這一輪也跟著取消。</summary>
@@ -274,7 +275,7 @@ public partial class RimAgentGameComponent
                 Tick = run.Tick,
                 Config = run.Config,
                 Instruction = instruction,
-                MaxToolSteps = run.Session.Mode == AgentMode.Autonomous ? null : AutonomousRunMaxSteps,
+                MaxToolSteps = run.Session.Mode == AgentMode.Autonomous ? AutonomousFullAccessMaxSteps : AutonomousRunMaxSteps,
                 RunInfo = RimAgentMod.Settings?.recordRuns == true ? BuildRunInfo(run.Trigger, run.Tick, run.Signals) : null,
                 Finished = run.TriageDecision == null ? null : instructionId => Ledger.Label(run.TriageDecision,
                     DecisionAutonomousTriage.RunChangedColony(run.Session.Transcript.Snapshot(), instructionId), "model")

@@ -116,7 +116,7 @@ public class ContextMeterTests
     {
         ColonyAgentSession session = new(new ScriptedChatClient(), new FakeGameWorld(), () => ToolPermissions.All, 8) { PreferredModel = "Test:model" };
         ColonyAgentSession.ContextPart tools = session.GetContextBreakdown().Single(p => p.Key == "Tools");
-        Assert.That(tools.Tokens, Is.LessThanOrEqualTo(5000), "常駐工具每次呼叫都要重送；低頻工具放進工具包、描述保持精簡");
+        Assert.That(tools.Tokens, Is.LessThanOrEqualTo(5300), "常駐工具（含 TodoProvider）每次呼叫都要重送；低頻工具放進工具包、描述保持精簡");
     }
 
     [TestCase("set_work_priorities", ToolCategory.Work, "work")]

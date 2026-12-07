@@ -74,6 +74,8 @@ public sealed class SubagentTools
 
     public string? Expansions { get; set; }
 
+    public AgentMemoryStore? Memory { get; set; }
+
     public AIFunction Function { get; }
 
     public IReadOnlyList<AgentSubagent> Subagents => _subagents() ?? [];
@@ -124,7 +126,7 @@ public sealed class SubagentTools
         string? model = _model?.Invoke(subagent.Name);
         ReasoningLevel reasoning = subagent.Reasoning ?? _reasoning?.Invoke() ?? ReasoningLevel.Auto;
         RimLLMChatOptions options = CreateOptions(subagent, tools, model, reasoning);
-        options.Instructions = BuildPrompt(subagent, Expansions);
+        options.Instructions = BuildPrompt(subagent, Expansions, MemoryPromptFor(tools));
         IChatClient client = _responseObserved == null ? _client : new ObservingChatClient(_client, r => _responseObserved(subagent.Name, r));
         var agent = new ChatClientAgent(client.AsMainThreadFunctionInvokingClient(MaxSteps), new ChatClientAgentOptions
         {
@@ -274,7 +276,7 @@ public sealed class SubagentTools
         RimLLMChatOptions options = CreateOptions(subagent, tools, model, reasoning);
         var messages = new List<ChatMessage>
         {
-            new(ChatRole.System, BuildPrompt(subagent, Expansions)),
+            new(ChatRole.System, BuildPrompt(subagent, Expansions, MemoryPromptFor(tools))),
             new(ChatRole.User, brief)
         };
         try
@@ -311,13 +313,20 @@ public sealed class SubagentTools
         }
     }
 
-    internal static string BuildPrompt(AgentSubagent subagent, string? expansions = null)
+    private string? MemoryPromptFor(IList<AITool> tools)
+    {
+        if (Memory == null || !MemoryTools.HasMemoryTool(tools)) return null;
+        return MemoryTools.FormatPrompt(Memory.Index);
+    }
+
+    internal static string BuildPrompt(AgentSubagent subagent, string? expansions = null, string? memoryPrompt = null)
     {
         return "You are \"" + subagent.Name + "\", a RimAgent subagent in the player's RimWorld colony. " +
             "Complete the delegated brief using your tools and report back to the main agent, matching depth to the task and noting any held, rejected, or blocked steps. " +
             "The main agent's requirements are the sole objective.\n\n" +
             (string.IsNullOrWhiteSpace(expansions) ? string.Empty : expansions.Trim() + "\n\n") +
-            subagent.Body;
+            subagent.Body +
+            (string.IsNullOrWhiteSpace(memoryPrompt) ? string.Empty : "\n\n" + memoryPrompt.Trim());
     }
 
     private static string Combine(string name, string[] reports)

@@ -278,4 +278,35 @@ public class ScriptToolsTests
         Assert.That(gate.HasPendingApprovals, Is.True);
         Assert.That(text, Does.Contain(ToolText.ConfirmationPrefix));
     }
+
+    [Test]
+    public async Task AutoModeBatchFallsBackToPerStepForDynamicStateTools()
+    {
+        var checker = new CountingRiskChecker(new RiskVerdict { Risky = false, Authorized = true, Reason = "safe" });
+        var gate = new ConfirmationGate(() => AgentMode.Auto);
+        var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
+        var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
+
+        await tools.RunScript(
+            "[{\"tool\":\"delete_bill\",\"args\":{\"workbench\":\"1\",\"billIndex\":0}}," +
+            "{\"tool\":\"delete_bill\",\"args\":{\"workbench\":\"1\",\"billIndex\":0}}]");
+
+        Assert.That(checker.LastQuestion?.ToolName, Is.Not.EqualTo(ScriptTools.ToolName), "含動態狀態工具時不得合併為單次 run_script 批次審查");
+    }
+
+    [Test]
+    public async Task ParseFailureFeedsFailureLoopGuard()
+    {
+        var guard = new FailureLoopGuard(_ => { });
+        var registry = new AgentToolRegistry(_world, _transcript, undo: null, new ConfirmationGate(() => AgentMode.Autonomous));
+        var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, loopGuard: guard);
+
+        string first = await tools.RunScript("{not-json");
+        string second = await tools.RunScript("{not-json");
+        string third = await tools.RunScript("{not-json");
+
+        Assert.That(first, Does.StartWith(ToolText.ErrorPrefix).And.Not.Contain("<loop_guard>"));
+        Assert.That(second, Does.Not.Contain("<loop_guard>"));
+        Assert.That(third, Does.Contain("<loop_guard>"));
+    }
 }

@@ -508,4 +508,12 @@ public partial class AutoModeTests
         Assert.That(tool.RiskCheck, Is.EqualTo("low"));
         Assert.That(tool.RiskCheckSource, Is.EqualTo("fallback"));
     }
+
+    [Test]
+    public void WaitForTimeIsDeterministicallyExemptFromAutoClassification()
+    {
+        var gate = new ConfirmationGate(() => AgentMode.Auto);
+        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "wait_for_time"), Is.False);
+        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "set_work_priorities"), Is.True);
+    }
 }

@@ -89,9 +89,21 @@ internal static partial class BenchmarkScoring
             $"{rounds.Count} rounds, passed {totalPassed}/{totalValid} ({100.0 * totalPassed / totalValid:0.0}%, 95% CI {rates[(int)(samples * 0.025)] * 100:0.0}-{rates[(int)(samples * 0.975) - 1] * 100:0.0}%), not always passed: {(unstable.Length == 0 ? "none" : unstable)}");
     }
 
+    /// <summary>從 load_skill 的格式化引數（如 skillName=food-security）取出技能名；相容舊 skill=。</summary>
+    internal static string? ParseLoadedSkill(string? arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments)) return null;
+        Match match = LoadedSkillPattern.Match(arguments);
+        if (match.Success) return match.Groups["name"].Value.Trim();
+        return arguments.Trim();
+    }
+
     /// <summary>接在「天、日、day」前的數字；只要求有數字的話，回覆裡的殖民者人數也能過關。</summary>
     [GeneratedRegex(@"(?<days>[0-9]+(?:\.[0-9]+)?)\s*(?:天|日|days?\b)", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DaysPattern { get; }
+
+    [GeneratedRegex(@"(?:^|,\s*)(?:skillName|skill)\s*=\s*(?<name>[^,]+)", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex LoadedSkillPattern { get; }
 
     [GeneratedRegex(@"(?<![0-9.])(?<n>[0-9]+)\s*(?:more\s+)?(?:點|点|榮譽|荣誉|honor\b|favor\b)", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HonorPattern { get; }

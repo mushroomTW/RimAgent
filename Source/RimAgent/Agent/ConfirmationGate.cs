@@ -333,6 +333,7 @@ public sealed class ConfirmationGate
     {
         return _mode() == AgentMode.Auto
             && risk != ToolRisk.Query
+            && !AgentToolRegistry.IsAutoClassificationExempt(toolName)
             && !IsApprovedForSession(toolName, callKey);
     }
 
