@@ -30,5 +30,17 @@ internal sealed class TranscriptUiTests
             }
         }
     }
+
+    /// <summary>
+    /// 回歸：主輸入框點了有游標卻打不進字。Waylith 把「名稱為 textarea/textfield 且 normal 與 focused 背景皆為 null」的多行樣式
+    /// 當成唯讀框選層，只放行方向鍵與複製（UnityStubs UnityEngine/GUI.cs TextFieldImpl，RimWorld 1.7.5028）。
+    /// </summary>
+    [Test]
+    public static void InputTextAreaStyleIsNotTreatedAsReadOnly()
+    {
+        GUIStyle style = Window_Agent.GetBareTextAreaStyle();
+        bool readOnly = style.name is "textarea" or "textfield" && style.normal.background == null && style.focused.background == null;
+        Expect.IsFalse(readOnly, style.name);
+    }
 }
 #pragma warning restore MA0036, S1118

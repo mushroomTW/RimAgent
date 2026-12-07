@@ -97,12 +97,14 @@ public partial class Window_Agent
     private Vector2 _inputScroll;
     private bool _inputWasScrollable;
 
-    private static GUIStyle GetBareTextAreaStyle()
+    internal static GUIStyle GetBareTextAreaStyle()
     {
         if (_bareTextAreaStyle != null) return _bareTextAreaStyle;
         GameFont old = Text.Font;
         Text.Font = GameFont.Small;
-        _bareTextAreaStyle = new GUIStyle(Text.CurTextAreaStyle) { wordWrap = true };
+        // 改名：Waylith 把背景皆為 null、名稱為 textarea/textfield 的樣式當唯讀框選層，打不進字；
+        // 背景改非 null 又會畫出外框（UnityStubs GUI.TextFieldImpl／DrawTextFieldChrome，RimWorld 1.7.5028）。
+        _bareTextAreaStyle = new GUIStyle(Text.CurTextAreaStyle) { name = "RimAgentInput", wordWrap = true };
         Text.Font = old;
         foreach (GUIStyleState state in new[]
                  {
@@ -114,6 +116,18 @@ public partial class Window_Agent
         }
         return _bareTextAreaStyle;
     }
+
+    // Waylith 的 TextArea 只在游標超出框時往下捲，框變高也不回捲（UnityStubs GUI.DrawTextAreaContent，RimWorld 1.7.5028）。
+    // 列高是按鍵前量的，換行或折行那一下框還差一行，首行就會被永久捲掉；按鍵事件不繪製，給足高度讓它不捲，下一幀列高已跟上。
+    // PageUp／PageDown 以框高換算一頁，不加高。
+    internal static Rect InputTextRect(Rect rect)
+    {
+        Event e = Event.current;
+        bool headroom = e.type == EventType.KeyDown && e.keyCode is not (KeyCode.PageUp or KeyCode.PageDown);
+        return headroom ? new Rect(rect.x, rect.y, rect.width, rect.height + KeyDownHeadroom) : rect;
+    }
+
+    private const float KeyDownHeadroom = 10000f;
 
     private static float MeasureInputHeight(string text, float innerWidth)
     {
@@ -177,9 +191,42 @@ public partial class Window_Agent
         return images;
     }
 
+    private const float CaretBlinkSeconds = 0.53f;
+    private float _caretBlinkStart;
+
+    private string DrawInputTextArea(Rect rect, GUIStyle style, bool focused)
+    {
+        Event e = Event.current;
+        // 未聚焦時持續歸零，程式聚焦（選斜線指令等）的第一拍游標就是亮的。
+        if (!focused || e.type is EventType.KeyDown or EventType.MouseDown) _caretBlinkStart = Time.realtimeSinceStartup;
+        // Waylith 的輸入框游標恆亮，也不理會 GUI.skin.settings.cursorFlashSpeed（UnityStubs GUI.DrawTextAreaContent，RimWorld 1.7.5028）；
+        // 熄滅的半拍在 Repaint 暫時移開焦點，引擎就不畫游標。有選取或組字時不閃，免得反白與組字跟著消失。
+        int keyboard = GUIUtility.keyboardControl;
+        bool caretOff = focused && e.type == EventType.Repaint
+            && (Time.realtimeSinceStartup - _caretBlinkStart) % (CaretBlinkSeconds * 2f) >= CaretBlinkSeconds
+            && string.IsNullOrEmpty(Input.compositionString)
+            && !((TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), keyboard)).hasSelection;
+        if (caretOff) GUIUtility.keyboardControl = 0;
+        // 必須緊貼在 TextArea 前呼叫，否則前面的 ButtonInvisible 會搶走控制項名稱，導致提示字不消失。
+        GUI.SetNextControlName(InputControlName);
+        string text = GUI.TextArea(InputTextRect(rect), _input ?? string.Empty, style);
+        if (caretOff) GUIUtility.keyboardControl = keyboard;
+        return text;
+    }
+
+    private bool _mouseOverInput;
+
+    // 引擎不會因為點到別處就收回文字框焦點，游標會一直閃；點到地圖或其他視窗時本視窗收不到 MouseDown，只能在 WindowUpdate 看滑鼠。
+    private void ReleaseInputFocusOnOutsideClick()
+    {
+        if (_mouseOverInput || !(Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))) return;
+        if (GUI.GetNameOfFocusedControl() == InputControlName) Verse.UI.UnfocusCurrentControl();
+    }
+
     private void DrawInputField(Rect inputRect, bool busy)
     {
         var innerInputRect = inputRect.ContractedBy(4f, 2f);
+        if (Event.current.type == EventType.Repaint) _mouseOverInput = Mouse.IsOver(innerInputRect);
         string before = _input;
         bool wasFocused = GUI.GetNameOfFocusedControl() == InputControlName;
         GUIStyle style = GetBareTextAreaStyle();
@@ -191,16 +238,13 @@ public partial class Window_Agent
             float viewHeight = Mathf.Max(innerInputRect.height, MeasureInputHeight(_input, viewWidth));
             var view = new Rect(0f, 0f, viewWidth, viewHeight);
             Widgets.BeginScrollView(innerInputRect, ref _inputScroll, view);
-            GUI.SetNextControlName(InputControlName);
-            _input = GUI.TextArea(view, _input ?? string.Empty, style);
+            _input = DrawInputTextArea(view, style, wasFocused);
             Widgets.EndScrollView();
         }
         else
         {
             _inputScroll = Vector2.zero;
-            // 必須緊貼在 TextArea 前呼叫，否則前面的 ButtonInvisible 會搶走控制項名稱，導致提示字不消失。
-            GUI.SetNextControlName(InputControlName);
-            _input = GUI.TextArea(innerInputRect, _input ?? string.Empty, style);
+            _input = DrawInputTextArea(innerInputRect, style, wasFocused);
         }
         // 切換 BeginScrollView 會改變 IMGUI control ID 順序，保留既有焦點避免打字中斷。
         if (scrollable != _inputWasScrollable)

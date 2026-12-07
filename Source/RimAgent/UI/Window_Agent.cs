@@ -294,6 +294,7 @@ public partial class Window_Agent : Window
             UpdateCollapsedIcon();
             return;
         }
+        ReleaseInputFocusOnOutsideClick();
 
         // 小於可讀尺寸時保留玩家正在調整的大小，不跳回預設寬高。
         windowRect.width = Mathf.Max(RimAgentSettings.MinWindowWidth, windowRect.width);
