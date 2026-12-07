@@ -19,7 +19,7 @@ public sealed class AgentFrameworkFeatureCheckComponent : GameComponent
     private const string Instruction =
         "This is a feature test; do both steps before answering. " +
         "1) Call load_skill with skillName \"raid-defense\" and quote the skill's first heading. " +
-        "2) Start a background task on the scout subagent asking it to count the colonists, " +
+        "2) Start a background task on the explore subagent asking it to count the colonists, " +
         "then wait for it with the background_agents tools and report the number it found.";
 
     private bool _started;
@@ -62,9 +62,9 @@ public sealed class AgentFrameworkFeatureCheckComponent : GameComponent
             bool skillLoaded = tools.Exists(t => t.ToolName == SkillTools.ToolName && !t.Failed);
             bool started = tools.Exists(t => t.ToolName == SubagentTools.BackgroundStartToolName && !t.Failed);
             bool collected = tools.Exists(t => t.ToolName == "background_agents_get_task_results" && !t.Failed);
-            bool scoutWorked = tools.Exists(t => t.Agent == "scout" && !t.Failed);
-            Log.Warning(prefix + $"{(skillLoaded && started && collected && scoutWorked ? "PASS" : "FAIL")} " +
-                        $"skillLoaded={skillLoaded} started={started} collected={collected} scoutTools={scoutWorked} reply={Short(reply)}");
+            bool exploreWorked = tools.Exists(t => t.Agent == "explore" && !t.Failed);
+            Log.Warning(prefix + $"{(skillLoaded && started && collected && exploreWorked ? "PASS" : "FAIL")} " +
+                        $"skillLoaded={skillLoaded} started={started} collected={collected} exploreTools={exploreWorked} reply={Short(reply)}");
         }
         catch (Exception ex)
         {

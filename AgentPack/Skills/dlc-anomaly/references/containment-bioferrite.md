@@ -3,6 +3,7 @@
 Use `lookup_def` for exact wall HP, security door HP, and harvester/inhibitor stats.
 
 ## Core mechanics & formulas
+
 - **Containment strength formula** (`StatWorker_ContainmentStrength`):
   - `Total = (Lighting + WallHP + DoorHP + Floor + OtherPlatformsOffset + GlobalOffset + RoofPenalty) * HolderFactor`.
   - **Average Wall HP**: Steepest curve from `0 -> 0` up to **`1,000 HP -> +100`** (then tapers to `10,000 HP -> +150`). Upgrade **every** wall tile—a single weak wooden wall drags down the room's average HP. Plasteel, uranium, bioferrite, or granite walls pay off strongly.
@@ -18,10 +19,12 @@ Use `lookup_def` for exact wall HP, security door HP, and harvester/inhibitor st
 - **Escape MTB**: Scales from `ContainmentStrength - EntityMinimumContainmentStrength`. Keep strength well above the entity's minimum; downed/crippled entities (e.g., missing legs on Toughspikes/Fingerspikes) are dramatically easier to hold.
 
 ## Common traps
+
 - **Packing 4+ holding platforms into one big room**: The `0.9x` per-platform multiplier tanks containment and causes chain breakouts when one entity escapes.
 - **Leaving a vent or wooden door on a containment cell**: Vents and weak doors ruin average wall/door HP.
 - **Ignoring power outages**: Electric inhibitors and lights drop offline during solar flares—build enough passive wall/door/floor strength to survive a flare without instant breakouts.
 
 ## Related pages
+
 - `references/monolith-research.md` (why you contain entities for dark research)
 - `references/entities-counters.md` (which entities are safe vs dangerous to contain)

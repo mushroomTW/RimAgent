@@ -3,6 +3,7 @@
 Use `lookup_def` for specific Odyssey terrain/building/quest defs, `list_quests` for active gravcore leads, and `list_world_objects` for orbital/landmark tiles.
 
 ## Core mechanics & formulas
+
 - **Gravcore quest progression**:
   - Inspecting the initial **Grav Engine** unlocks Basic Gravtech and starts the gravcore quest chain.
   - Completing **Gravcore quests** (raiding ancient sites, orbital platforms, or guarded landmarks) yields **Gravcores** needed to build **Grav Field Extenders**, **Gravcore Power Cells**, and **Signal Jammers** (`AdvancedGravtech`).
@@ -15,10 +16,12 @@ Use `lookup_def` for specific Odyssey terrain/building/quest defs, `list_quests`
   - If you want both a permanent base and a raiding/scouting gravship, prioritize building a **Grav Anchor** at home before launching.
 
 ## Common traps
+
 - **Flying to an orbital landmark before checking `VacuumResistance` and oxygen**: Even a short loot run kills unsuited pawns.
 - **Over-expanding substructure before securing Gravcores**: Keep ship layouts compact early (shared dining/rec/barracks, shelves for dense storage) until you earn Grav Field Extenders.
 - **Delaying the Mechhive indefinitely once unlocked**: Periodic mechhive pressure continues until you assault and neutralize the Cerebrex core.
 
 ## Related pages
+
 - `references/gravship-mechanics.md` (fuel, range, launch cooldowns, and grav anchors)
 - `references/orbit-vacuum-hazards.md` (airtight rooms and vacsuits for orbital sites)

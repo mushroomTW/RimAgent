@@ -3,6 +3,7 @@
 Use `lookup_def` for exact gravship part dimensions, thruster range stats, and fuel tank capacities. See `endgame-mechhive` for the launch UI flow (`use_gizmo` / `list_pending_choices`).
 
 ## Core mechanics & formulas
+
 - **Grav Engine & Substructure** (`Building_GravEngine`):
   - Everything built on **connected Substructure tiles** within the engine's valid grav-field radius flies with the ship; anything off substructure is left behind.
   - Expand the buildable footprint with **Grav Field Extenders** (linked to the grav engine). Check `list_gizmos` on the engine/pilot console to see missing required components or exceeded substructure count.
@@ -17,10 +18,12 @@ Use `lookup_def` for exact gravship part dimensions, thruster range stats, and f
   - Before launching without a Grav Anchor, board every colonist, animal, mech, and stockpile you want to keep onto substructure.
 
 ## Common traps
+
 - **Launching without a Grav Anchor while leaving colonists/supplies off-substructure**: Everything outside substructure is permanently lost when the map is abandoned.
 - **Running out of chemfuel in orbit or a barren landmark**: Always carry reserve chemfuel (or a biofuel refinery + organics/boomalopes) so you are never stranded off-world.
 - **Ignoring thruster exhaust clearance / missing components**: Check pilot console gizmo status before planning a flight; missing tanks, thrusters, or unlinked extenders block launch.
 
 ## Related pages
+
 - `references/orbit-vacuum-hazards.md` (making your gravship airtight before flying to orbit)
 - `references/landmarks-biomes.md` (gravcore quest chain and landmark targets)

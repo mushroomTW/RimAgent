@@ -3,6 +3,7 @@
 Use `lookup_def` for specific entity HP/armor/damage stats.
 
 ## Core mechanics & formulas
+
 - **Metalhorror** (hidden infection):
   - Spreads secretly via **cooking food**, **tending wounds**, **surgical operations**, or **lovin'**.
   - After a few days, infected pawns shed **Grey Flesh**—study **3 samples** to learn how to detect it via **Surgical Inspection**.
@@ -24,10 +25,12 @@ Use `lookup_def` for specific entity HP/armor/damage stats.
   - Spawns fleshbeasts periodically until you descend into the pocket map and kill the **Dreadmeld** (note: pocket map collapses shortly after Dreadmeld dies—evacuate all colonists and loot immediately!).
 
 ## Common traps
+
 - **Letting a suspicious newcomer cook or doctor** during an active Grey Flesh investigation: They will infect the entire colony via meals or tending.
 - **Sending the Nociosphere while no enemies are on the map**: It targets your own base instead.
 - **Forgetting to evacuate the Pit Gate** after killing the Dreadmeld: Anyone left inside dies permanently when the cave collapses.
 
 ## Related pages
+
 - `references/containment-bioferrite.md` (containing captured entities like Revenant spine / Nociosphere)
 - `references/rituals-ghouls.md` (using Ghouls as frontline tanks against Anomaly threats)

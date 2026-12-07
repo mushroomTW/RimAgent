@@ -3,6 +3,7 @@
 Use `lookup_def` for animal carry capacity and item base market value.
 
 ## Core mechanics & formulas
+
 - **Caravan speed & rest**:
   - Movement speed is bottlenecked by the **slowest pawn/animal** (injured or elderly pawns drag the whole caravan down).
   - Caravans rest automatically at night (22:00–06:00) and scale speed by **terrain movement difficulty**, **roads** (major multiplier), and **winter snow**.
@@ -18,10 +19,12 @@ Use `lookup_def` for animal carry capacity and item base market value.
   - Gifting items via caravan or **transport pods** directly raises goodwill based on silver value and simultaneously reduces your colony wealth.
 
 ## Common traps
+
 - **Selling looted raider weapons for profit**: Weapons have a 0.2x sell multiplier; smelt metal weapons or gift them instead, and craft apparel/drugs/statues if trading for silver.
 - **Sending an overloaded caravan**: Crossing 100% carry capacity makes the caravan immobile (`Alert_ImmobileCaravan`), even if a single pawn gets downed or a pack animal dies mid-trip. Leave ~15–20% weight margin.
 - **Forgetting bedrolls**: Pawns without bedrolls suffer sleep/mood penalties on multi-day trips, risking mental breaks on the world map.
 
 ## Related pages
+
 - `references/raid-points-wealth.md` (transport-pod gifting to shed wealth and gain allies)
 - `references/production-quality.md` (high-value trade goods vs low-value weapon loot)

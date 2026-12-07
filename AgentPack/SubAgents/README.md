@@ -8,7 +8,7 @@ Changes take effect when you reload a save or start a new game.
 
 ## Built-in Subagent
 
-- `scout`: read-only reconnaissance. Looks things up and reports back; never changes the game.
+- `explore`: read-only web research and lookup. Searches the web, fetches source pages, and cross-checks colony state; never changes the game.
 
 ## Adding a Subagent
 

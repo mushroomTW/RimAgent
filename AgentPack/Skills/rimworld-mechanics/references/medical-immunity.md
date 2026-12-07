@@ -3,6 +3,7 @@
 Use `lookup_def` for specific disease lethality/progression and medicine potency; use `medical-triage` skill for emergency order of operations.
 
 ## Core mechanics & formulas
+
 - **Base tend quality** (`TendUtility.CalculateBaseTendQuality`):
   - `base = doctor.MedicalTendQuality * medicinePotency + bed.MedicalTendQualityOffset`, multiplied by **0.7x** if self-tending, clamped to `[0, medicineQualityMax]`.
   - No medicine uses `potency = 0.30` and `max = 0.70` (70%).
@@ -18,10 +19,12 @@ Use `lookup_def` for specific disease lethality/progression and medicine potency
   - Check hours-to-death on health summary; tending any wound immediately stops its bleeding regardless of tend quality. Prioritize stopping lethal bleeding without medicine over waiting to haul medicine if death is under ~3 hours.
 
 ## Common traps
+
 - **Using herbal medicine on high-risk plague/infection in elderly or kidney-damaged pawns**: The `0.8x` hidden immunity roll can kill them even with bed rest; escalate to industrial/glitterworld medicine early.
 - **Operating in the dark or a bloody room**: Clean the hospital and ensure a lamp is powered before starting bionic or organ surgeries.
 - **Forgetting self-tend's 0.7x penalty**: Only enable self-tend for isolated pawns or solo starts; disable once a real doctor is available.
 
 ## Related pages
+
 - `references/temperature-rooms.md` (hospital cleanliness and sterile tiles)
 - `references/combat-cover-ai.md` (preventing lethal injuries)

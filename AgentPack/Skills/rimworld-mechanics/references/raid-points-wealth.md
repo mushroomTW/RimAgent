@@ -3,6 +3,7 @@
 Use `get_colony_overview` for current wealth and `lookup_def` for specific pawn combat power.
 
 ## Core mechanics & formulas
+
 - **Threat points** (`StorytellerUtility.DefaultThreatPointsNow`): `((PointsPerWealth + PawnPoints) * RandomFactor) * Adaptation * ThreatScale * DaysPassedFactor`, clamped to `[GlobalMin, 10,000]`.
 - **Wealth weighting** (`PlayerWealthForStoryteller`):
   - Items on the map (including unhauled loot, corpses' gear, and silver): **100%** market value.
@@ -17,12 +18,14 @@ Use `get_colony_overview` for current wealth and `lookup_def` for specific pawn 
 - **Adaptation factor**: Rises slowly over days without colonists downed or killed, increasing raid points; drops sharply when a colonist is downed or dies.
 
 ## Common traps
+
 - **Unhauled raid loot spikes the next raid**: Even items outside stockpiles count toward map item wealth. Burn, smelt, gift, or sell excess weapons/apparel you do not use.
 - **Smooth stone floors and luxury tiles inflate building wealth** faster than raw concrete or dirt; prioritize defenses before decorating early.
 - **Buying wealth that does not fight** (art, gold, excess food) raises raid points without raising combat power. Convert surplus wealth into armor, weapons, bionics, or ally goodwill gifts.
 - **Quest lodgers** do not add wealth or pawn points, so hosting them is raid-point neutral.
 
 ## Related pages
+
 - `references/combat-cover-ai.md` (turning combat power into efficient defense)
 - `references/mood-breaks.md` (how wealth raises expectation tiers)
 - `references/caravan-trade.md` (gifting surplus wealth for ally goodwill)

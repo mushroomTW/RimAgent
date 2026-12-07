@@ -3,6 +3,7 @@
 Use `lookup_def` for specific ritual shard costs, research requirements, and ghoul enhancement stats.
 
 ## Core mechanics & formulas
+
 - **Psychic rituals**:
   - Performed at a **Psychic Ritual Spot** by an invoker plus optional chanters.
   - **Ritual quality** scales with: invoker's **Psychic Sensitivity**, number of chanters, nearby **Bioferrite/Shard ritual buildings** (e.g., void sculptures, bioferrite flooring), and room setup. Higher quality increases effect strength and reduces side-effect risk.
@@ -18,10 +19,12 @@ Use `lookup_def` for specific ritual shard costs, research requirements, and gho
   - **Resurrection**: Dead ghouls can be revived cheaply with **Ghoul Resurrection Serum** (keep their corpse frozen until revived).
 
 ## Common traps
+
 - **Running out of raw meat for ghouls**: Keep a dedicated meat/corpse freezer accessible to ghouls; a starving ghoul inside your base is a deadly friendly-fire emergency.
 - **Infusing a skilled colonist instead of a Tough/Brawler prisoner**: Traits like **Tough**, **Nimble**, **Brawler**, and **Jogger** (plus Biotech melee genes) carry over into ghouls—pick a high-melee Tough prisoner, not a valuable crafter.
 - **Running Chronophagy with low ritual quality**: Risk of severe side effects on the invoker; boost sensitivity/chanters first.
 
 ## Related pages
+
 - `references/monolith-research.md` (unlocking ritual research and shard supply)
 - `references/entities-counters.md` (using ghouls to tank Metalhorrors and Devourers)

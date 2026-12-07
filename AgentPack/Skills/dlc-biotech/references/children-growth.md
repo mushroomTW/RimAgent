@@ -3,6 +3,7 @@
 Use `lookup_def` for cribs, school desks, blackboards, and growth vat power/nutrition stats.
 
 ## Core mechanics & formulas
+
 - **Growth moments & tiers**:
   - Children experience three **Growth Moments** at biological ages **7, 10, and 13**.
   - Each moment grants new **passions and trait choices** scaled by **Growth Tier (`0–8`)**, which is determined by average **Learning need** filled between moments.
@@ -18,9 +19,11 @@ Use `lookup_def` for cribs, school desks, blackboards, and growth vat power/nutr
   - Optimal vat use: **ages 0–3** (skips helpless baby phase with no growth-tier loss) and **ages 13–18** (skips teen phase after the final age-13 growth moment).
 
 ## Common traps
+
 - **Leaving children in growth vats between ages 3 and 13**: Ruins their growth tiers and produces weak adults with random unchosen traits.
 - **Letting children nature-run into predators or mech clusters**: Restrict children to a safe **Allowed Area** inside or close to the base walls while keeping an unroofed courtyard accessible for skydreaming/nature running.
 - **Forgetting `Childcare` priority 1** on at least two colonists when a baby is born: Babies starve quickly.
 
 ## Related pages
+
 - `references/genetics-xenotypes.md` (germline inheritance from parents)

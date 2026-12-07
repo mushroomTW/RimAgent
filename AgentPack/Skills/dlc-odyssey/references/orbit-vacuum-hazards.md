@@ -3,6 +3,7 @@
 Use `lookup_def` for vacsuit/helmet `VacuumResistance` stats, hull walls, vac barriers, and oxygen pumps.
 
 ## Core mechanics & formulas
+
 - **Airtight room requirements** (`VacuumUtility.IsRoomAirtight`):
   - A room on an orbital map is airtight **ONLY if ALL three conditions hold**:
     1. **Zero unroofed tiles** (`OpenRoofCount == 0`) and does not touch the map edge.
@@ -18,10 +19,12 @@ Use `lookup_def` for vacsuit/helmet `VacuumResistance` stats, hull walls, vac ba
   - Orbital combat raids can breach hull walls—keep repair materials, spare vac barriers, and sealed airlocks between ship compartments.
 
 ## Common traps
+
 - **Flying to Orbit with standard stone/wood walls or a single unsealed vent**: The room fails `IsRoomAirtight`, immediately exposing unsuited colonists to vacuum and extreme cold.
 - **Putting a single room for the whole ship**: One breach depressurizes the entire gravship; compartmentalize living quarters, bridge, and power with **airtight interior doors / vac barriers**.
 - **Forgetting helmets on power-armored fighters**: Armor without a sealed helmet leaves `VacuumResistance < 100%`, causing vacuum exposure during orbital EVA.
 
 ## Related pages
+
 - `references/gravship-mechanics.md` (building substructure and preparing the gravship)
 - `references/landmarks-biomes.md` (orbital sites and mechhive progression)

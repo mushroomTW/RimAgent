@@ -3,6 +3,7 @@
 Use `lookup_def` for specific precept modifiers and role abilities. See `endgame-archonexus` for the Archonexus ending.
 
 ## Core mechanics & formulas
+
 - **Certainty & conversion**:
   - Every believer has a **Certainty (`0–100%`)** bar. Passive daily certainty gain increases with high mood; **low mood drops certainty gain and can even trigger random crises of belief**.
   - **Fastest conversion**: Imprison the target in a bare/uncomfortable cell (low mood = minimal certainty recovery) and set prisoner interaction to **Convert** with a high-Social warden, stacked with the Moral Guide's **Convert** ability (3-day cooldown) and **Conversion Ritual**.
@@ -14,10 +15,12 @@ Use `lookup_def` for specific precept modifiers and role abilities. See `endgame
   - **Shooting Specialist** grants **Command: Shoot** (huge aiming-time and accuracy aura) and faster ranged cooldowns.
 
 ## Common traps
+
 - **Recruiting before converting**: A pawn with a conflicting ideoligion takes constant precept mood penalties and spreads conversion attempts to other colonists.
 - **Assigning a specialist role to a generalist colonist**: Check which work types the role disables (e.g., Production Specialist disables dumb labor and most non-crafting work) before assigning.
 - **Forgetting role apparel**: Craft the required hat/garment immediately after assigning Leader or Moral Guide to avoid chronic `-4` mood debuffs.
 
 ## Related pages
+
 - `references/rituals-relics-biosculpter.md` (conversion rituals and altar room requirements)
 - `references/slavery-suppression.md` (ideoligion precepts that approve/forbid slavery)

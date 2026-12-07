@@ -3,6 +3,7 @@
 Use `lookup_def` for exact honor costs, throne room size/impressiveness thresholds, and permit definitions. See `endgame-royal` for the Royal Ascent ending sequence.
 
 ## Core mechanics & formulas
+
 - **Conceited vs normal nobles**:
   - Normal colonists **never refuse work** regardless of title—they only take a mild mood penalty if throne room, bedroom, or apparel requirements are unmet.
   - Only **conceited** pawns (Greedy, Jealous, Abrasive traits, or certain royal backstories) refuse work types and demand specific food/apparel strictly.
@@ -16,10 +17,12 @@ Use `lookup_def` for exact honor costs, throne room size/impressiveness threshol
   - Visits roughly twice per year; accepts **gold** (3 per honor) and **prisoners** (3 honor each) to grant Honor directly to the negotiating pawn.
 
 ## Common traps
+
 - **Giving a title to a Greedy/Jealous/Abrasive pawn**: They become conceited and stop hauling, cleaning, and basic labor; give titles to normal pawns instead.
 - **Accepting the Deserter quest blindly**: It turns the Shattered Empire permanently hostile (`-100`), locking out Imperial trade, permits, and Royal Ascent until you rebuild goodwill via gifts.
 - **Forgetting to click the Bestowing Ceremony shuttle/bestower** or leaving the throne room dirty/invalid right before the ceremony causes the bestower to refuse.
 
 ## Related pages
+
 - `references/psycasts-meditation.md` (psylinks gained from titles)
 - `references/mech-clusters.md` (using Empire permits against hard clusters)

@@ -3,6 +3,7 @@
 Use `mood-management` skill for step-by-step diagnosis of an unhappy colonist.
 
 ## Core mechanics & formulas
+
 - **Break thresholds** (modified by traits like Iron-willed / Volatile):
   - Default thresholds: **Minor < 35%**, **Major < 20%**, **Extreme < 5%**.
   - Breaks do not trigger instantly; each tier has a Mean Time Between (MTB) that shrinks as mood sits further below the threshold.
@@ -18,10 +19,12 @@ Use `mood-management` skill for step-by-step diagnosis of an unhappy colonist.
 - **Catharsis**: After a mental break ends, the pawn gains **+40 mood for 2.5 days**, preventing immediate break chains.
 
 ## Common traps
+
 - **Wealth spikes before mood infrastructure**: Hoarding loot removes early expectation buffs before you have fine meals, recreation variety, and a decent dining/rec room.
 - **Only building horseshoes + chess**: Once expectations reach Moderate+, two recreation types quickly hit boredom; add a telescope, TV, musical instrument, or tea/beer schedule.
 - **Arresting a colonist in a minor break**: Arresting gives an imprisonment mood debuff and cancels Catharsis; only arrest extreme breaks (murderous rage, tantrum near antigrain/chemfuel, slaughterer).
 
 ## Related pages
+
 - `references/raid-points-wealth.md` (wealth drives both raids and expectations)
 - `references/temperature-rooms.md` (impressiveness and combined dining/rec rooms)

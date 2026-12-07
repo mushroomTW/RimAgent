@@ -3,6 +3,7 @@
 Use `lookup_def` for cooler/heater power draw and floor cleanliness stats.
 
 ## Core mechanics & formulas
+
 - **Thermal insulation** (`GenTemperature`):
   - A **2-tile thick wall** sharply reduces heat conduction between rooms or outdoors; **3+ tiles gives zero additional insulation** over 2 tiles.
   - **Airlocks** (two doors separated by a 1–2 tile vestibule) cut temperature loss when pawns enter freezers. Autodoors minimize open time.
@@ -20,11 +21,13 @@ Use `lookup_def` for cooler/heater power draw and floor cleanliness stats.
   - Bad temperature (`< 10°C` or `> 35°C`), outdoors/unroofed, or darkness (`< 30%` light) each apply multiplicative work-speed penalties (`0.7x–0.8x`).
 
 ## Common traps
+
 - **Setting all coolers to the same temperature** wastes full power; stagger freezer coolers (e.g., `-5°C`, `-7°C`, `-9°C`) so extras stay in low-power standby until heatwaves or heavy foot traffic.
 - **Combining dining + rec room** is efficient (one high-impressiveness room grants both mood buffs), whereas **bedrooms** must not share beds with non-lovers (otherwise they become barracks with lower mood bonuses).
 - **Open vents equalize temperature** between rooms without needing extra heaters/coolers, but avoid venting a freezer to hallways.
 
 ## Related pages
+
 - `references/production-quality.md` (how room temperature/light affect work speed)
 - `references/medical-immunity.md` (hospital cleanliness and surgery/immunity)
 - `references/mood-breaks.md` (room impressiveness mood buffs)

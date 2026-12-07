@@ -3,6 +3,7 @@
 Use `lookup_def` for slave straps/collars and terror buildings (skullspikes, gibbet cages).
 
 ## Core mechanics & formulas
+
 - **Slave rebellion MTB** (`SlaveRebellionUtility.InitiateSlaveRebellionMtbDaysHelper`):
   - Base MTB is **45 days**, divided by curves for **Moving capacity**, **Suppression %**, **total slave count** (more slaves = faster rebellions), and **Mood %**.
   - Critical multipliers that slash rebellion MTB:
@@ -18,9 +19,11 @@ Use `lookup_def` for slave straps/collars and terror buildings (skullspikes, gib
   - Slaves count at **75%** for raid points and wealth, have **no recreation need**, a permanent **Slave Expectations** mood bonus, and do **not** require bedrooms matching noble/colonist expectations—but work at **85%** global work speed and cannot do Research, Art, Hunting, or Wardening.
 
 ## Common traps
+
 - **Leaving a single melee weapon or bow in a stockpile the slave can walk to**: Even an unequipped weapon in an accessible room triggers the `4x` rebellion penalty; zone slaves out of armories and corpse/loot stockpiles.
 - **Sending all colonists on a caravan while slaves stay home**: Triggers the `20x` unattended rebellion multiplier.
 - **Allowing slaves outside the perimeter wall**: Touching the map edge triggers the `1.7x` escape/rebellion penalty; keep slave zones inside enclosed walls.
 
 ## Related pages
+
 - `references/ideo-conversion-roles.md` (ideoligion precepts for slavery approval)

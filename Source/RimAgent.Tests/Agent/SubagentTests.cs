@@ -130,14 +130,16 @@ public partial class SubagentTests
     }
 
     [Test]
-    public void ShippedScoutIsReadOnly()
+    public void ShippedExploreIsReadOnly()
     {
         AgentPack pack = AgentPackLoader.Load(Path.Combine(FindRepositoryRoot(), "AgentPack"));
 
-        AgentSubagent scout = pack.Subagents.Single(s => s.Name == "scout");
-        Assert.That(scout.ReadOnly, Is.True);
-        Assert.That(scout.Categories, Does.Not.Contain(ToolCategory.Mcp), "偵察不碰外部 MCP 程式");
-        Assert.That(scout.Body, Is.Not.Empty);
+        AgentSubagent explore = pack.Subagents.Single(s => s.Name == "explore");
+        Assert.That(explore.ReadOnly, Is.True);
+        Assert.That(explore.Categories, Does.Not.Contain(ToolCategory.Mcp), "查詢子代理不碰外部 MCP 程式");
+        Assert.That(explore.Categories, Does.Not.Contain(ToolCategory.Combat), "Combat 類別沒有查詢工具");
+        Assert.That(explore.Categories, Does.Not.Contain(ToolCategory.Time), "Time 類別沒有查詢工具");
+        Assert.That(explore.Body, Is.Not.Empty);
     }
 
     [Test]

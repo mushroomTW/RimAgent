@@ -3,6 +3,7 @@
 Use `lookup_def` for individual gene complexity, metabolism values, and archite costs.
 
 ## Core mechanics & formulas
+
 - **Metabolic efficiency & food consumption** (`GeneTuning`):
   - Allowed xenogerm metabolism range is **`-5` to `+5`** (cannot assemble below `-5`).
   - Food consumption multiplier scales from **`2.25x` at `-5`** → **`1.0x` at `0`** → **`0.5x` at `+5`**.
@@ -21,10 +22,12 @@ Use `lookup_def` for individual gene complexity, metabolism values, and archite 
   - **Fire vulnerability (`Pyrophobia` + extra fire damage)** is their biggest combat weakness—keep Firefoam packs/poppers nearby.
 
 ## Common traps
+
 - **Implanting a small custom xenogerm onto a Sanguophage or Hussar**: Overwrites their entire existing xenogene set!
 - **Double-extracting a colonist before `Genes regrowing` expires**: Instant lethal error.
 - **Ignoring a chemical dependency**: Especially on Hussars (Go-juice) or Wasters (Psychite)—always verify drug supply before recruiting.
 
 ## Related pages
+
 - `references/children-growth.md` (germline gene inheritance in children)
 - `references/pollution-tox.md` (tox-immunity genes for polluted biomes)

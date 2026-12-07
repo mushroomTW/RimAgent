@@ -3,6 +3,7 @@
 Use `lookup_def` for biosculpter cycle durations and dryad caste stats.
 
 ## Core mechanics & formulas
+
 - **Rituals**:
   - Ritual quality (`0–100%`) determines outcome tier (Terrible / Boring / Fun / Unforgettable) and scales with: **participant count**, **altar/ideogram room impressiveness**, **presence of required style buildings** (lectern, pews, drums/loudspeakers), and **Social skill** of the organizer.
   - **Date-bound rituals** create a mood penalty if missed after their scheduled day; **anytime rituals** have a **20-day** full-quality cooldown (running earlier cuts quality).
@@ -19,9 +20,11 @@ Use `lookup_def` for biosculpter cycle durations and dryad caste stats.
   - Artificial buildings near the tree sharply accelerate connection decay—keep the radius clear.
 
 ## Common traps
+
 - **Ignoring the ritual quality preview**: Check the ritual dialog's factor breakdown before starting; adding pews, a lectern, or cleaning the room first often jumps quality by +20–30%.
 - **Putting biosculpter pods in a dirty workshop**: Sterile flooring + cleanliness cuts days off bioregeneration cycles.
 - **Over-investing in Gauranlen pruning**: High connection requires several hours/day of a colonist's labor; only connect low-combat/high-Plants pawns when you specifically need Carrier/Barkskin/Woodmaker/Medicine dryads.
 
 ## Related pages
+
 - `references/ideo-conversion-roles.md` (Moral Guide and conversion rituals)
