@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  摘要與提示建議真模型實測的啟動標記（RecapCheck.cs）。
+  seed_config 另需玩家 Config 的 Mod_RimLLM Framework_RimLLMFrameworkMod.xml 與 RimLLM_EncryptionKey.dat。
+  結果是 "[RimAgent.InGameTests] RecapCheck" 警告，最後一行 DONE。
+-->
+<RimAgentRecapCheck />

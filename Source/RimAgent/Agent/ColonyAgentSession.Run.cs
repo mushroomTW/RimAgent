@@ -62,6 +62,7 @@ public sealed partial class ColonyAgentSession
             throw new AgentBusyException();
         }
 
+        string? reply;
         _interjections.Open();
         try
         {
@@ -77,9 +78,8 @@ public sealed partial class ColonyAgentSession
                 Images = images is { Count: > 0 } ? [.. images] : null
             };
             // 不切離主線程：RunLateInterjectionsAsync 內的 _world.TakeNewGameErrors() 需在主線程執行。
-            string? reply = await RunInstructionWithImagesAsync(userText.Trim(), options, images, echo, cancellationToken);
+            reply = await RunInstructionWithImagesAsync(userText.Trim(), options, images, echo, cancellationToken);
             await RunLateInterjectionsAsync(cancellationToken);
-            return reply;
         }
         finally
         {
@@ -87,6 +87,8 @@ public sealed partial class ColonyAgentSession
             _interjections.CloseAndDiscard();
             EndExclusiveWork();
         }
+        StartPromptSuggestion(reply, autonomous, goalRun, cancellationToken);
+        return reply;
     }
 
 #pragma warning restore S107
@@ -180,6 +182,7 @@ public sealed partial class ColonyAgentSession
         ArgumentNullException.ThrowIfNull(text);
         // 新指令取代等待中的確認，先記錄捨棄，再建立新指令的編號。
         DiscardPendingConfirmationCore();
+        _promptSuggestion = null;
         // 句內分類器判定快取不跨指令，下一句重來。
         ResetInstructionCaches();
         int instructionId = Transcript.BeginInstruction();
@@ -214,6 +217,7 @@ public sealed partial class ColonyAgentSession
             (string? snapshot, string? snapshotStamp) = ColdStartSnapshot();
             if (Volatile.Read(ref _session) == null)
             {
+                _recapActive = RecapEnabled?.Invoke() == true;
                 Volatile.Write(ref _session, await RestoreOrCreateSession(cancellationToken));
                 await RefreshTodosAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -248,6 +252,7 @@ public sealed partial class ColonyAgentSession
         string reply = FinalAssistantText(response);
         bool hitStepLimit = HitStepLimit(response.Messages, _invoking?.MaximumIterationsPerRequest ?? 0);
         if (hitStepLimit) reply = StripToolCallMarkup(reply);
+        reply = SplitRecap(reply, out string? recap);
         if (goalRun && _loopGoalMarker != null && GoalProgress.StatusLine(reply) == null) reply = reply.TrimEnd() + "\n" + _loopGoalMarker;
         if (goalRun) runOutcome = "goal_reported_" + GoalProgress.ParseStatus(reply).ToString().ToLowerInvariant();
         Transcript.Add(new TranscriptEntry
@@ -255,7 +260,8 @@ public sealed partial class ColonyAgentSession
             Kind = TranscriptKind.Assistant,
             Text = goalRun ? GoalProgress.VisibleReply(reply) : reply,
             InstructionId = instructionId,
-            ToolsStripped = IsToolsStripped(response)
+            ToolsStripped = IsToolsStripped(response),
+            Recap = recap
         });
         if (hitStepLimit && !_tokenBudgetReached)
         {
@@ -654,6 +660,7 @@ public sealed partial class ColonyAgentSession
             Volatile.Write(ref _saveSnapshot, null);
             _tokenUsage.Reset(clearTelemetry: true);
             _pendingConfirmation = null;
+            _promptSuggestion = null;
             _pendingGoalObjective = null;
             _confirmedGoalObjective = null;
             _goalConfirmationReport = null;

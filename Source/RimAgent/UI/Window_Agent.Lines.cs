@@ -237,6 +237,10 @@ public partial class Window_Agent
                     LayoutTable(ref line, width);
                 }
             }
+            else if (kind is LineKind.Recap or LineKind.NextStep)
+            {
+                line.Height = MeasureRichHeight(text, width - RecapPadX * 2f);
+            }
             else if (kind == LineKind.PlayerBubble)
             {
                 // 短句貼齊字寬，長句到上限就換行。CalcSize 不換行，量到的是最長一行的寬度。
@@ -402,6 +406,26 @@ public partial class Window_Agent
         if (entry.ToolsStripped)
         {
             yield return (ColorTagPrefix + NoticeHex + ">" + "RimAgent.ToolsStripped".Translate() + ColorTagClose, LineKind.Text);
+        }
+        if (entry.Recap != null)
+        {
+            foreach (var line in RenderRecap(entry.Recap)) yield return line;
+        }
+    }
+
+    private static IEnumerable<(string Text, LineKind Kind)> RenderRecap(string recap)
+    {
+        (string summary, IReadOnlyList<string> steps) = RunRecap.Parse(recap);
+        if (summary.Length > 0)
+        {
+            yield return ("<b>" + ColorTagPrefix + RecapHex + ">" + "RimAgent.Recap.Summary".Translate() + ColorTagClose + "</b>\n"
+                + ColorTagPrefix + TextHex + ">" + EscapeRichText(summary) + ColorTagClose, LineKind.Recap);
+        }
+        if (steps.Count == 0) yield break;
+        yield return ("<b>" + ColorTagPrefix + RecapHex + ">" + "RimAgent.Recap.NextSteps".Translate() + ColorTagClose + "</b>", LineKind.Recap);
+        foreach (string step in steps)
+        {
+            yield return (ColorTagPrefix + TextHex + ">" + EscapeRichText(step) + ColorTagClose, LineKind.NextStep);
         }
     }
 

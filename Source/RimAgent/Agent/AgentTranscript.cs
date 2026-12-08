@@ -65,6 +65,8 @@ public sealed class TranscriptEntry
     public string Agent { get; set; } = string.Empty;
 
     public bool ToolsStripped { get; set; }
+    /// <summary>Assistant 專用：從回覆拆出的摘要，格式見 <see cref="RunRecap"/>。</summary>
+    public string? Recap { get; set; }
     public AgentErrorKind ErrorKind { get; set; }
 }
 

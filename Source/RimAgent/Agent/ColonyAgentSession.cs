@@ -66,6 +66,8 @@ public sealed partial class ColonyAgentSession
 
     /// <summary>摘要用的原始 client：不經工具迴圈包裝，壓縮呼叫不會觸發工具執行。</summary>
     private readonly IChatClient _summarizer;
+    /// <summary>提示建議用的原始 client：不經工具迴圈，也不計入標題列與上下文面板的用量。</summary>
+    private readonly IChatClient _suggester;
     private readonly IGameWorld _world;
     private readonly IRiskChecker _classifier;
     private readonly AgentMemoryStore _memory;
@@ -170,6 +172,7 @@ public sealed partial class ColonyAgentSession
         if (_invoking != null) _runOptions.RecordToolResults(_invoking);
         _toolPackLoader = CreateToolPackLoader(world);
         _scriptRunner = CreateScriptRunner();
+        _suggester = innerClient;
         _summarizer = new ModelSlotChatClient(innerClient, options.Routing?.CompactModel, options.Routing?.CompactReasoning);
         _maxSteps = NormalizeSteps(options.MaxSteps);
         (_agent, _runner) = CreateAgentAndRunner(invokingClient);

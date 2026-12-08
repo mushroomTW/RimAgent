@@ -98,6 +98,15 @@
   <RimAgent.Settings.ImageHeader>Images</RimAgent.Settings.ImageHeader>
   <RimAgent.Settings.ImageInput>Model accepts images (when unknown)</RimAgent.Settings.ImageInput>
   <RimAgent.Settings.ImageInputTip>Shows take_screenshot images to the agent and lets you paste an image into the input box with Ctrl+V. Once you refresh the model list in RimLLM Framework, models with known image support are detected automatically; this setting is used only when that is unknown. Turn it on only if your model supports image input; a model without it will return an error.</RimAgent.Settings.ImageInputTip>
+  <RimAgent.Settings.AssistHeader>Reply extras</RimAgent.Settings.AssistHeader>
+  <RimAgent.Settings.PromptSuggestions>Prompt suggestions</RimAgent.Settings.PromptSuggestions>
+  <RimAgent.Settings.PromptSuggestionsTip>Suggests your next prompt after RimAgent replies. Slightly increases your usage. Suggestions stay hidden while RimAgent's summary and next steps are shown. Press Tab in the empty input box to use one.</RimAgent.Settings.PromptSuggestionsTip>
+  <RimAgent.Settings.RunRecap>Summary and next steps</RimAgent.Settings.RunRecap>
+  <RimAgent.Settings.RunRecapTip>Shows a short summary from RimAgent and suggested next steps after it finishes. Applies to new sessions.</RimAgent.Settings.RunRecapTip>
+  <RimAgent.Recap.Summary>Summary</RimAgent.Recap.Summary>
+  <RimAgent.Recap.NextSteps>Next steps</RimAgent.Recap.NextSteps>
+  <RimAgent.Recap.StepTip>Click to put this in the input box.</RimAgent.Recap.StepTip>
+  <RimAgent.Suggestion.Tip>Press Tab to use this suggestion.</RimAgent.Suggestion.Tip>
   <RimAgent.Settings.WebSearchHeader>Web search</RimAgent.Settings.WebSearchHeader>
   <RimAgent.Settings.UseLocalSearch>Use SearXNG on my own computer (most people leave this off)</RimAgent.Settings.UseLocalSearch>
   <RimAgent.Settings.UseLocalSearchTip>Requires a running SearXNG server with JSON output enabled. Leave off to use Parallel's anonymous free tier without local setup.</RimAgent.Settings.UseLocalSearchTip>

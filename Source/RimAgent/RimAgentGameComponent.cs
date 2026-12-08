@@ -787,6 +787,8 @@ public partial class RimAgentGameComponent : GameComponent
         if (!_mainMenu) session.ToolUsage = SharedToolUsage.Value;
         session.RunLoggingEnabled = () => settings.recordRuns;
         session.RunLogs = SharedRunLogs.Value;
+        session.RecapEnabled = () => settings.runRecap;
+        session.PromptSuggestionsEnabled = () => settings.promptSuggestions;
         return session;
     }
 

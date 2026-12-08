@@ -233,6 +233,12 @@ public partial class RimAgentMod : Mod
         listing.GapLine();
         listing.CheckboxLabeled("RimAgent.Settings.ImageInput".Translate(), ref settings.imageInput, "RimAgent.Settings.ImageInputTip".Translate());
 
+        listing.Gap();
+        listing.Label("RimAgent.Settings.AssistHeader".Translate());
+        listing.GapLine();
+        listing.CheckboxLabeled("RimAgent.Settings.PromptSuggestions".Translate(), ref settings.promptSuggestions, "RimAgent.Settings.PromptSuggestionsTip".Translate());
+        listing.CheckboxLabeled("RimAgent.Settings.RunRecap".Translate(), ref settings.runRecap, "RimAgent.Settings.RunRecapTip".Translate());
+
         DrawRunLogSettings(listing);
     }
 

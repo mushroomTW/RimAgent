@@ -34,6 +34,7 @@ public sealed class TranscriptEntryData : IExposable
     public bool goalRun;
     public bool interjection;
     public string agent = string.Empty;
+    public string recap = string.Empty;
 #pragma warning restore S1104
 
     public void ExposeData()
@@ -58,6 +59,7 @@ public sealed class TranscriptEntryData : IExposable
         Scribe_Values.Look(ref goalRun, "goalRun", defaultValue: false);
         Scribe_Values.Look(ref interjection, "interjection", defaultValue: false);
         Scribe_Values.Look(ref agent, "agent", string.Empty);
+        Scribe_Values.Look(ref recap, "recap", string.Empty);
     }
 
     public TranscriptEntry ToEntry()
@@ -83,7 +85,8 @@ public sealed class TranscriptEntryData : IExposable
             Autonomous = autonomous,
             GoalRun = goalRun,
             Interjection = interjection,
-            Agent = agent ?? string.Empty
+            Agent = agent ?? string.Empty,
+            Recap = string.IsNullOrEmpty(recap) ? null : recap
         };
     }
 
@@ -118,7 +121,8 @@ public sealed class TranscriptEntryData : IExposable
                 autonomous = e.Autonomous,
                 goalRun = e.GoalRun,
                 interjection = e.Interjection,
-                agent = e.Agent ?? string.Empty
+                agent = e.Agent ?? string.Empty,
+                recap = Truncate(e.Recap ?? string.Empty)
             });
         }
         return data;

@@ -32,6 +32,10 @@ public sealed partial class ColonyAgentSession
         public void ResetModel() => Volatile.Write(ref _lastModel, null);
         public Action<ChatResponse, long>? ResponseObserved { get; set; }
 
+        /// <summary>最近一次實際送出的請求與回應；提示建議照抄這份前綴才吃得到快取。</summary>
+        public ModelExchange? LastExchange => Volatile.Read(ref _lastExchange);
+        private ModelExchange? _lastExchange;
+
         public TokenTrackingChatClient(IChatClient innerClient) : base(innerClient) { }
 
         public long? LastInputTokens
@@ -67,6 +71,7 @@ public sealed partial class ColonyAgentSession
         public void Reset(bool clearTelemetry = false)
         {
             Interlocked.Exchange(ref _lastInputTokens, -1);
+            Volatile.Write(ref _lastExchange, null);
             ResetModel();
             Meter.Reset();
             if (!clearTelemetry) return;
@@ -91,6 +96,8 @@ public sealed partial class ColonyAgentSession
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             ChatResponse response = await base.GetResponseAsync(sent, options, cancellationToken).ConfigureAwait(false);
             long elapsedMs = stopwatch.ElapsedMilliseconds;
+            // 上層工具迴圈可能重用同一個清單繼續追加，存複本。
+            Volatile.Write(ref _lastExchange, new ModelExchange([.. sent], options, response));
             Volatile.Write(ref _lastModel, response.ModelId);
             long? tokens = response.Usage?.InputTokenCount;
             Interlocked.Exchange(ref _lastInputTokens, tokens.HasValue && tokens.Value >= 0 ? tokens.Value : -1);
@@ -127,6 +134,8 @@ public sealed partial class ColonyAgentSession
             }
         }
     }
+
+    private sealed record ModelExchange(IReadOnlyList<ChatMessage> Sent, ChatOptions? Options, ChatResponse Response);
 
     /// <summary>記下工具迴圈最近一步實際使用的 ChatOptions；掛在迴圈內側，因為迴圈可能中途換成複本（ConversationId 改變、最後一輪剝除工具）。load_toolpack 靠它改 options.Tools，迴圈下一步重讀（或複製）後新清單才生效。</summary>
     private sealed class RunOptionsCapture : DelegatingChatClient

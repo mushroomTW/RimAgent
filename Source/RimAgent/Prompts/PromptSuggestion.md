@@ -1,0 +1,1 @@
+[RimAgent interface request, not from the player: predict the single next instruction the player is most likely to send, written exactly as they would type it, in their language, in under 60 characters. Reply with only that text: no quotes, no explanation, no tool calls. If there is no natural next step, reply NONE.]

@@ -158,36 +158,32 @@ public sealed partial class ColonyAgentSession
     private string ComposeRunInstructions(ToolPermissions permissions, IReadOnlyList<AgentSubagent> subagents, IReadOnlyList<ToolPacks.Pack> packs)
     {
         // 提示詞每句現組（agent 層不放 Instructions）：擴充包內容變更後下一句立即生效，不必重建會話。
-        string? instructions = null;
-        if (_instructions != null)
-        {
-            string? composed = _instructions();
-            if (!string.IsNullOrWhiteSpace(composed)) instructions = composed;
-        }
+        string? composed = _instructions?.Invoke();
+        // 檔遺失時以一行保底代替，不拿空提示詞燒 API。
+        string instructions = AppendRecapRule(string.IsNullOrWhiteSpace(composed) ? AgentPromptComposer.FallbackPreamble : composed);
         if (packs.Count > 0)
         {
             // 包索引只隨權限與模式改變，展開與否不影響，放在易變的記憶索引之前。
-            instructions = (instructions ?? AgentPromptComposer.FallbackPreamble) + "\n\n" + ToolPackTools.Index(packs);
+            instructions += "\n\n" + ToolPackTools.Index(packs);
         }
         if (subagents.Count > 0)
         {
             // 子代理清單只在擴充包變更時改變，放在易變的記憶索引之前，保住前綴快取。
-            instructions = (instructions ?? AgentPromptComposer.FallbackPreamble) + "\n\n" + SubagentTools.Instructions(subagents);
+            instructions += "\n\n" + SubagentTools.Instructions(subagents);
         }
         string? lessons = ToolUsage?.LessonsPrompt();
         if (lessons != null)
         {
             // 經驗只在確認或撤下時改變，放在易變的記憶索引之前。
-            instructions = (instructions ?? AgentPromptComposer.FallbackPreamble) + "\n\n" + lessons;
+            instructions += "\n\n" + lessons;
         }
         if (permissions.Allows(ToolCategory.Memory))
         {
             // 索引只在寫入或刪除記憶時改變，放在系統提示尾端不會讓每句都失去前綴快取。
-            instructions = (instructions ?? AgentPromptComposer.FallbackPreamble) + "\n\n"
+            instructions += "\n\n"
                 + MemoryTools.FormatPrompt(_memory.Index);
         }
-        // 檔遺失時以一行保底代替，不拿空提示詞燒 API。
-        return instructions ?? AgentPromptComposer.FallbackPreamble;
+        return instructions;
     }
 
     /// <summary>迴圈中間的 assistant 訊息可能夾雜「讓我看看…」之類的文字；玩家要的是最後那則。</summary>

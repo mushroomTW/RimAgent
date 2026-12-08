@@ -98,6 +98,15 @@
   <RimAgent.Settings.ImageHeader>图片</RimAgent.Settings.ImageHeader>
   <RimAgent.Settings.ImageInput>模型支持图片输入（无法判断时）</RimAgent.Settings.ImageInput>
   <RimAgent.Settings.ImageInputTip>让 agent 看得到 take_screenshot 的截图，并可在输入栏用 Ctrl+V 粘贴图片。在 RimLLM Framework 刷新过模型列表后，已知是否支持图片的模型会自动判断；无法判断时才依此设置。只在模型支持图片输入时开启；不支持的模型会直接返回错误。</RimAgent.Settings.ImageInputTip>
+  <RimAgent.Settings.AssistHeader>回复辅助</RimAgent.Settings.AssistHeader>
+  <RimAgent.Settings.PromptSuggestions>提示建议</RimAgent.Settings.PromptSuggestions>
+  <RimAgent.Settings.PromptSuggestionsTip>在 RimAgent 回复后建议下一个提示词。会略微增加你的用量。显示 RimAgent 的摘要与后续步骤时，建议会保持隐藏。在空白的输入栏按 Tab 即可采用。</RimAgent.Settings.PromptSuggestionsTip>
+  <RimAgent.Settings.RunRecap>摘要与后续步骤</RimAgent.Settings.RunRecap>
+  <RimAgent.Settings.RunRecapTip>在 RimAgent 完成后显示 RimAgent 的简短摘要和建议的后续步骤。适用于新的会话。</RimAgent.Settings.RunRecapTip>
+  <RimAgent.Recap.Summary>摘要</RimAgent.Recap.Summary>
+  <RimAgent.Recap.NextSteps>后续步骤</RimAgent.Recap.NextSteps>
+  <RimAgent.Recap.StepTip>点一下填入输入栏。</RimAgent.Recap.StepTip>
+  <RimAgent.Suggestion.Tip>按 Tab 采用这个建议。</RimAgent.Suggestion.Tip>
   <RimAgent.Settings.WebSearchHeader>网络搜索</RimAgent.Settings.WebSearchHeader>
   <RimAgent.Settings.UseLocalSearch>改用自己电脑上的 SearXNG（大部分人不用开）</RimAgent.Settings.UseLocalSearch>
   <RimAgent.Settings.UseLocalSearchTip>需先启动已开启 JSON 输出的 SearXNG 服务。保持关闭即可免本地设置，使用 Parallel 匿名免费方案。</RimAgent.Settings.UseLocalSearchTip>

@@ -123,6 +123,9 @@ public class RimAgentSettings : ModSettings
 
     public bool recordRuns = false;
 
+    public bool promptSuggestions = true;
+    public bool runRecap = true;
+
     public float windowRectX = -1f;
     public float windowRectY = -1f;
     public float windowRectWidth = DefaultWindowWidth;
@@ -214,6 +217,8 @@ public class RimAgentSettings : ModSettings
         autoCompactThreshold = fresh.autoCompactThreshold;
         instructionTokenLimitK = fresh.instructionTokenLimitK;
         recordRuns = fresh.recordRuns;
+        promptSuggestions = fresh.promptSuggestions;
+        runRecap = fresh.runRecap;
         layouts = fresh.layouts;
         imageInput = fresh.imageInput;
     }
@@ -332,6 +337,8 @@ public class RimAgentSettings : ModSettings
         Scribe_Values.Look(ref autoCompactThreshold, "autoCompactPercent", DefaultAutoCompactThreshold);
         Scribe_Values.Look(ref instructionTokenLimitK, "instructionTokenLimitK", DefaultInstructionTokenLimitK);
         Scribe_Values.Look(ref recordRuns, "recordRuns", defaultValue: false);
+        Scribe_Values.Look(ref promptSuggestions, "promptSuggestions", defaultValue: true);
+        Scribe_Values.Look(ref runRecap, "runRecap", defaultValue: true);
         Scribe_Values.Look(ref windowRectX, "windowRectX", -1f);
         Scribe_Values.Look(ref windowRectY, "windowRectY", -1f);
         Scribe_Values.Look(ref windowRectWidth, "windowRectWidth", DefaultWindowWidth);

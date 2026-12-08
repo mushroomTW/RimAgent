@@ -203,6 +203,13 @@ public partial class Window_Agent
             case LineKind.ToolHeader:
                 DrawToolHeaderLine(lineRect, line, mouseOnJump, ref clickedTool);
                 break;
+            case LineKind.Recap:
+                DrawRecapBackground(lineRect);
+                DrawSelectableLine(RecapTextRect(lineRect), line.Text ?? string.Empty, line.PlainText);
+                break;
+            case LineKind.NextStep:
+                DrawNextStepLine(lineRect, line, mouseOnJump);
+                break;
             default:
                 DrawDefaultLine(lineRect, line);
                 break;
@@ -305,6 +312,43 @@ public partial class Window_Agent
     {
         float textWidth = Mathf.Min(singleLineTextWidth, lineRect.width - ShieldReserve);
         return new Rect(lineRect.x + textWidth + 6f, lineRect.y + (lineHeight - ShieldSize) / 2f, ShieldSize, ShieldSize);
+    }
+
+    /// <summary>上下各多畫半個行距，連續幾行的底色才接成一張卡片。</summary>
+    private static void DrawRecapBackground(Rect lineRect)
+    {
+        Widgets.DrawBoxSolid(new Rect(lineRect.x, lineRect.y - EntryGap / 2f, lineRect.width, lineRect.height + EntryGap), RecapBgColor);
+    }
+
+    private static Rect RecapTextRect(Rect lineRect) => new(lineRect.x + RecapPadX, lineRect.y, lineRect.width - RecapPadX * 2f, lineRect.height);
+
+    private string? _recapStepTip;
+
+    private void DrawNextStepLine(Rect lineRect, TranscriptLine line, bool mouseOnJump)
+    {
+        DrawRecapBackground(lineRect);
+        Rect textRect = RecapTextRect(lineRect);
+        if (!mouseOnJump && Mouse.IsOver(lineRect))
+        {
+            Widgets.DrawHighlight(lineRect);
+            TooltipHandler.TipRegion(lineRect, _recapStepTip ??= "RimAgent.Recap.StepTip".Translate());
+        }
+        GUI.color = ToolActionColor;
+        Widgets.Label(new Rect(lineRect.x + 2f, lineRect.y, RecapPadX, lineRect.height), "›");
+        GUI.color = Color.white;
+        Widgets.Label(textRect, line.Text ?? string.Empty);
+        if (!mouseOnJump && Widgets.ButtonInvisible(lineRect))
+        {
+            _input = RawStep(line);
+            FocusInputAtEnd();
+        }
+    }
+
+    /// <summary>PlainText 經過 EscapeRichText，角括號已換成全形；從摘要原文找回玩家看到的那一步。</summary>
+    private static string RawStep(TranscriptLine line)
+    {
+        string shown = line.PlainText ?? string.Empty;
+        return RunRecap.Parse(line.Entry?.Recap).Steps.FirstOrDefault(step => EscapeRichText(step) == shown) ?? shown;
     }
 
     private static void DrawDefaultLine(Rect lineRect, TranscriptLine line)

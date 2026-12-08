@@ -23,6 +23,8 @@
 | Markdown、LaTeX 轉純文字 | 模型回覆 | `ReplyMarkdownTests`、`LatexMathTests` |
 | 框選複製、右鍵複製工具列 | 拖曳選取；工具列按右鍵 | `TranscriptUiTests`（遊戲內）；截圖 |
 | 思考鏈顯示 | 模型回覆含思考內容時 | 截圖 |
+| 摘要與後續步驟 | 用過工具的回覆下方綠底卡片；點步驟填入輸入框；設定「回覆輔助」，新會話生效 | `RunRecapTests`；遊戲內 `RecapProof`（截圖 `recap-card`） |
+| 提示建議 | 玩家指令回覆後、沒有摘要卡片時，空輸入框顯示建議，按 Tab 採用；設定「回覆輔助」 | `RunRecapTests`；遊戲內 `RecapProof`（截圖 `prompt-suggestion`） |
 | 截圖與貼上圖片 | 視窗內附圖、剪貼簿貼上 | `TranscriptScreenshotTests`、`DibDecoderTests`、`ImageAttachingTests` |
 | 捲動跟隨、「回到最新」按鈕 | 對話區向上捲動 | 截圖 |
 | 輸入歷史 | 輸入框焦點時按 ↑／↓ | 截圖 |

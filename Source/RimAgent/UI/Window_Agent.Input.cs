@@ -23,11 +23,12 @@ public partial class Window_Agent
         }
 
         bool canSend = !session.IsBusy && _capabilityWarning == null;
+        string? suggestion = session.IsBusy || RimAgentMod.Settings?.promptSuggestions != true ? null : session.PromptSuggestion;
 
         // 目標列的編輯框是多行輸入，Enter 屬於它；且只在主輸入框聚焦時攔截 Enter。
         bool inputFocused = GUI.GetNameOfFocusedControl() == InputControlName;
         bool editingGoal = GUI.GetNameOfFocusedControl() == GoalEditControlName;
-        bool handledPopup = !editingGoal && (HandleHistoryKeys() || HandleSlashKeys(session) || HandleSubcommandKeys(session) || HandleSkillKeys());
+        bool handledPopup = !editingGoal && (HandleSuggestionKey(suggestion) || HandleHistoryKeys() || HandleSlashKeys(session) || HandleSubcommandKeys(session) || HandleSkillKeys());
         Event e = Event.current;
         bool isEnterKey = e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter);
         bool isNewlineChar = e.type == EventType.KeyDown && (e.character == '\n' || e.character == '\r');
@@ -39,7 +40,7 @@ public partial class Window_Agent
         }
 
         HandlePasteImage(session);
-        DrawInputField(inputRect, session.IsBusy);
+        DrawInputField(inputRect, session.IsBusy, suggestion);
         DrawSendOrStop(session, buttonRect, canSend, enterPressed);
     }
 
@@ -223,7 +224,19 @@ public partial class Window_Agent
         if (GUI.GetNameOfFocusedControl() == InputControlName) Verse.UI.UnfocusCurrentControl();
     }
 
-    private void DrawInputField(Rect inputRect, bool busy)
+    /// <summary>空白輸入框按 Tab 採用建議；同一次按鍵可能再送一個 Tab 字元事件，輸入框已是建議時一併吃掉。</summary>
+    private bool HandleSuggestionKey(string? suggestion)
+    {
+        Event e = Event.current;
+        if (suggestion == null || e.type != EventType.KeyDown || (e.keyCode != KeyCode.Tab && e.character != '\t')) return false;
+        if (GUI.GetNameOfFocusedControl() != InputControlName) return false;
+        if (_input.Length == 0) SetInput(suggestion);
+        else if (!string.Equals(_input, suggestion, StringComparison.Ordinal)) return false;
+        e.Use();
+        return true;
+    }
+
+    private void DrawInputField(Rect inputRect, bool busy, string? suggestion)
     {
         var innerInputRect = inputRect.ContractedBy(4f, 2f);
         if (Event.current.type == EventType.Repaint) _mouseOverInput = Mouse.IsOver(innerInputRect);
@@ -256,7 +269,11 @@ public partial class Window_Agent
         // 玩家自己改了內容就不算在瀏覽歷史：↓ 不會拿舊草稿蓋掉新字，打 / 也讓方向鍵回到斜線選單。
         if (_input != before) _historyIndex = -1;
 
-        if (_input.Length == 0 && string.IsNullOrEmpty(Input.compositionString) && GUI.GetNameOfFocusedControl() != InputControlName)
+        if (_input.Length == 0 && string.IsNullOrEmpty(Input.compositionString) && suggestion != null)
+        {
+            DrawSuggestionGhost(innerInputRect, suggestion);
+        }
+        else if (_input.Length == 0 && string.IsNullOrEmpty(Input.compositionString) && GUI.GetNameOfFocusedControl() != InputControlName)
         {
             GUI.color = new Color(0.5f, 0.55f, 0.6f);
             Text.WordWrap = false;
@@ -267,6 +284,29 @@ public partial class Window_Agent
             Text.WordWrap = true;
             GUI.color = Color.white;
         }
+    }
+
+    private string? _suggestionTip;
+
+    private void DrawSuggestionGhost(Rect rect, string suggestion)
+    {
+        const string key = "Tab";
+        float keyWidth = MeasureTiny(key) + 8f;
+        Text.WordWrap = false;
+        GUI.color = new Color(0.5f, 0.55f, 0.6f);
+        float textWidth = Mathf.Min(Text.CalcSize(suggestion).x, rect.width - keyWidth - 10f);
+        Widgets.Label(new Rect(rect.x + 2f, rect.y + 3f, textWidth, rect.height), suggestion.Truncate(textWidth));
+        var keyRect = new Rect(rect.x + 2f + textWidth + 6f, rect.y + 4f, keyWidth, 16f);
+        DrawRoundedBox(keyRect, Color.clear, ControlBorderColor, 3f);
+        Text.Font = GameFont.Tiny;
+        Text.Anchor = TextAnchor.MiddleCenter;
+        GUI.color = ToolTextColor;
+        Widgets.Label(new Rect(keyRect.x, keyRect.y + 1f, keyRect.width, keyRect.height), key);
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
+        Text.WordWrap = true;
+        GUI.color = Color.white;
+        if (Mouse.IsOver(rect)) TooltipHandler.TipRegion(rect, _suggestionTip ??= "RimAgent.Suggestion.Tip".Translate());
     }
 
     private bool HandleHistoryKeys()
