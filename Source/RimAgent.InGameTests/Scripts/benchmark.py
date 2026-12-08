@@ -1,10 +1,12 @@
 """RimAgent benchmark 備份、統計與比較。
 
   python benchmark.py backup <run_id> <備份資料夾>   從 run_test_cycle 的隔離存檔複製 RimAgent/ 與 Player.log
-  python benchmark.py report <備份資料夾>            每輪總結、各題結果、各工具失敗率、每次工具失敗的內容與下一步
+  python benchmark.py report <備份資料夾>            每輪總結、各題結果、各工具失敗率、每次工具失敗的內容與下一步，同時寫成 report.md
   python benchmark.py compare <備份資料夾> ...       多份備份並排比較；題組雜湊不同時警告
 """
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -36,6 +38,11 @@ def load(backup):
     index = read_jsonl(index_path) if os.path.isfile(index_path) else []
     summaries = [r for r in rows if r.get("note") == "summary"]
     tasks = [r for r in rows if "task" in r]
+    # 在玩家存檔跑時 index 前面有之前的運行紀錄；run 是開跑時的 UTC yyyyMMddHHmmss（Benchmark.cs RunId）。
+    runs = [s["run"] for s in summaries if s.get("run")]
+    if runs:
+        start = min(runs)
+        index = [e for e in index if e.get("ts", "").replace("-", "").replace("T", "").replace(":", "")[:14] >= start]
     # 題目依序執行，重試的題目佔 attempts 個運行紀錄。佈置失敗、送出前出錯的題目沒有紀錄，所以用指令比對；
     # 運行紀錄的 text 超過長度會截斷加「…」。舊備份沒有 instruction 欄位，只能按順序配對。
     cursor = 0
@@ -208,7 +215,12 @@ def backup(run_id, dest):
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "report":
-        report(sys.argv[2])
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            report(sys.argv[2])
+        with open(os.path.join(sys.argv[2], "report.md"), "w", encoding="utf-8") as f:
+            f.write(buffer.getvalue())
+        print(buffer.getvalue(), end="")
     elif len(sys.argv) >= 3 and sys.argv[1] == "compare":
         compare(sys.argv[2:])
     elif len(sys.argv) == 4 and sys.argv[1] == "backup":
