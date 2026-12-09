@@ -90,7 +90,7 @@ public partial class Window_Agent
         float bottom = rect.yMax - NavButtonSize - 12f;
         if (NavButton(rect.x, ref bottom, NavSettingsTex, "RimAgent.Nav.Settings", active: false))
         {
-            Find.WindowStack.Add(new Dialog_ModSettings(LoadedModManager.GetMod<RimAgentMod>()));
+            Dialog_AgentSettings.Open();
         }
     }
 

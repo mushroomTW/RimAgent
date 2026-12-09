@@ -126,6 +126,9 @@ public class RimAgentSettings : ModSettings
     public bool promptSuggestions = true;
     public bool runRecap = true;
 
+    public string replyStyle = ReplyStyleCatalog.Standard;
+    public string replyStyleCustom = string.Empty;
+
     public float windowRectX = -1f;
     public float windowRectY = -1f;
     public float windowRectWidth = DefaultWindowWidth;
@@ -187,11 +190,10 @@ public class RimAgentSettings : ModSettings
         return null;
     }
 
-    /// <summary>恢復預設不含 Agent 視窗裡選的模型、思考強度、執行模式與視窗位置，這些不在設定頁。</summary>
-    public void ResetToDefaults()
+    /// <summary>只重設模組設定頁上的項目；Agent 視窗裡選的模型、思考強度、執行模式、視窗位置與 RimAgent 設定視窗的項目都不動。</summary>
+    public void ResetModSettings()
     {
         var fresh = new RimAgentSettings();
-        allowByCategory = fresh.allowByCategory;
         classifierModel = fresh.classifierModel;
         classifierReasoning = fresh.classifierReasoning;
         compactModel = fresh.compactModel;
@@ -209,18 +211,27 @@ public class RimAgentSettings : ModSettings
         a2aServer = fresh.a2aServer;
         a2aPort = fresh.a2aPort;
         a2aToken = fresh.a2aToken;
-        autonomousCooldownMinutes = fresh.autonomousCooldownMinutes;
-        autonomousCare = fresh.autonomousCare;
-        confirmAutonomousMajor = fresh.confirmAutonomousMajor;
-        autoTimeSpeed = fresh.autoTimeSpeed;
         autoCompact = fresh.autoCompact;
         autoCompactThreshold = fresh.autoCompactThreshold;
         instructionTokenLimitK = fresh.instructionTokenLimitK;
         recordRuns = fresh.recordRuns;
+        imageInput = fresh.imageInput;
+    }
+
+    /// <summary>只重設 RimAgent 設定視窗的項目；AGENTS.md 是玩家自己寫的檔案，不清空。</summary>
+    public void ResetAgentSettings()
+    {
+        var fresh = new RimAgentSettings();
+        allowByCategory = fresh.allowByCategory;
+        autonomousCooldownMinutes = fresh.autonomousCooldownMinutes;
+        autonomousCare = fresh.autonomousCare;
+        confirmAutonomousMajor = fresh.confirmAutonomousMajor;
+        autoTimeSpeed = fresh.autoTimeSpeed;
         promptSuggestions = fresh.promptSuggestions;
         runRecap = fresh.runRecap;
         layouts = fresh.layouts;
-        imageInput = fresh.imageInput;
+        replyStyle = fresh.replyStyle;
+        replyStyleCustom = fresh.replyStyleCustom;
     }
 
     private void EnsureAllows()
@@ -339,6 +350,8 @@ public class RimAgentSettings : ModSettings
         Scribe_Values.Look(ref recordRuns, "recordRuns", defaultValue: false);
         Scribe_Values.Look(ref promptSuggestions, "promptSuggestions", defaultValue: true);
         Scribe_Values.Look(ref runRecap, "runRecap", defaultValue: true);
+        Scribe_Values.Look(ref replyStyle, "replyStyle", ReplyStyleCatalog.Standard);
+        Scribe_Values.Look(ref replyStyleCustom, "replyStyleCustom", string.Empty);
         Scribe_Values.Look(ref windowRectX, "windowRectX", -1f);
         Scribe_Values.Look(ref windowRectY, "windowRectY", -1f);
         Scribe_Values.Look(ref windowRectWidth, "windowRectWidth", DefaultWindowWidth);

@@ -23,8 +23,9 @@
 | Markdown、LaTeX 轉純文字 | 模型回覆 | `ReplyMarkdownTests`、`LatexMathTests` |
 | 框選複製、右鍵複製工具列 | 拖曳選取；工具列按右鍵 | `TranscriptUiTests`（遊戲內）；截圖 |
 | 思考鏈顯示 | 模型回覆含思考內容時 | 截圖 |
-| 摘要與後續步驟 | 用過工具的回覆下方綠底卡片；點步驟填入輸入框；設定「回覆輔助」，新會話生效 | `RunRecapTests`；遊戲內 `RecapProof`（截圖 `recap-card`） |
-| 提示建議 | 玩家指令回覆後、沒有摘要卡片時，空輸入框顯示建議，按 Tab 採用；設定「回覆輔助」 | `RunRecapTests`；遊戲內 `RecapProof`（截圖 `prompt-suggestion`） |
+| 摘要與後續步驟 | 用過工具的回覆下方綠底卡片；點步驟填入輸入框；RimAgent 設定視窗「做事方式」，新會話生效 | `RunRecapTests`；遊戲內 `RecapProof`（截圖 `recap-card`） |
+| 提示建議 | 玩家指令回覆後、沒有摘要卡片時，空輸入框顯示建議，按 Tab 採用；RimAgent 設定視窗「做事方式」 | `RunRecapTests`；遊戲內 `RecapProof`（截圖 `prompt-suggestion`） |
+| 回覆風格、AGENTS.md 指示 | Agent 視窗導覽列齒輪開 RimAgent 設定視窗「指示與風格」；AGENTS.md 存在 `<存檔資料夾>/RimAgent/AGENTS.md`，所有存檔共用 | `ReplyStyleTests`、`PlayerNotesFileTests`；遊戲內 `AgentUiDriverTests.AgentSettingsWindowRenders`（截圖 `agent-settings-*`） |
 | 截圖與貼上圖片 | 視窗內附圖、剪貼簿貼上 | `TranscriptScreenshotTests`、`DibDecoderTests`、`ImageAttachingTests` |
 | 捲動跟隨、「回到最新」按鈕 | 對話區向上捲動 | 截圖 |
 | 輸入歷史 | 輸入框焦點時按 ↑／↓ | 截圖 |
@@ -55,18 +56,18 @@
 
 | 功能 | 怎麼操作到 | 證明 |
 | --- | --- | --- |
-| 主動照顧（事件響應、日常維護、定時巡檢） | 模組設定開啟「主動照顧」 | `AutonomousTests`、`AutonomousRunnerTests` |
+| 主動照顧（事件響應、日常維護、定時巡檢） | RimAgent 設定視窗「自動看家」 | `AutonomousTests`、`AutonomousRunnerTests` |
 | 指數退避重試 | 異常狀況持續未化解 | `AutonomousRunnerTests` |
-| 行動預算與冷卻 | 模組設定 | `AutonomousTests` |
+| 行動預算與冷卻 | RimAgent 設定視窗「自動看家」 | `AutonomousTests` |
 | 自動遊戲速度 | 主動照顧期間 | `AutoTimeSpeedTests` |
 | 決策模型分流與目標審計 | 框架 Decision 分頁設定決策模型；模型選單選「自動」 | `DecisionTests`、`DecisionRoutingTests`、`SystemOneTests`；遊戲內 `SystemOneCheck` |
-| 決策校準紀錄 | 開啟執行紀錄；模組設定「自動化」分頁的「校準統計」 | `DecisionLedgerTests`、`AutoTimeSpeedTests`；遊戲內 `AgentUiDriverTests.DecisionCalibrationRendersInSettings`（截圖 `decision-calibration`） |
+| 決策校準紀錄 | 開啟執行紀錄；模組設定「決策模型」分頁的「校準統計」 | `DecisionLedgerTests`、`AutoTimeSpeedTests`；遊戲內 `AgentUiDriverTests.DecisionCalibrationRendersInSettings`（截圖 `decision-calibration`） |
 
 ## 工具與擴充
 
 | 功能 | 怎麼操作到 | 證明 |
 | --- | --- | --- |
-| 遊戲工具（觀察、工作、建造、戰鬥、交易、醫療、囚犯、動物、區域、生產、時間、存檔、世界、商隊、任務、飛船） | 模型呼叫；設定可依類別開關 | `Tools/*Tests`；遊戲內 `MapWorldTests.*` |
+| 遊戲工具（觀察、工作、建造、戰鬥、交易、醫療、囚犯、動物、區域、生產、時間、存檔、世界、商隊、任務、飛船） | 模型呼叫；RimAgent 設定視窗「工具」頁可依類別開關 | `Tools/*Tests`；遊戲內 `MapWorldTests.*` |
 | 戰鬥自動駕駛 | 主模型呼叫 `combat_autopilot`（需決策模型） | `CombatAutopilotTests`、`CommandGateTests`；遊戲內 `MapWorldTests.CombatSituationListsLegalCoverOptionsAndAutopilotMovesThere` |
 | 地圖截圖與總覽 | `view_map` 類工具 | `MapShotTests`、`MapOverviewToolsTests`；遊戲內 `MapViewCheck` |
 | 房型藍圖 | `place_blueprint shape=layout` | `BuildToolsTests`；遊戲內 `LayoutCheck`、`ShipLayoutCheck`（截圖） |

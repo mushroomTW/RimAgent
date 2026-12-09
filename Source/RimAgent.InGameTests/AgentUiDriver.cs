@@ -107,12 +107,46 @@ internal sealed class AgentUiDriverTests
 
         RimAgentMod mod = LoadedModManager.GetMod<RimAgentMod>();
         Traverse.Create<RimAgentMod>().Field("_calibrationRows").SetValue(ledger.Summarize());
-        Traverse.Create(mod).Field("_tab").SetValue(Enum.Parse(AccessTools.Inner(typeof(RimAgentMod), "SettingsTab"), "Automation"));
+        Traverse.Create(mod).Field("_tab").SetValue(Enum.Parse(AccessTools.Inner(typeof(RimAgentMod), "SettingsTab"), "Decision"));
         Traverse.Create(mod).Field("_settingsScrollPosition").SetValue(new Vector2(0f, 100000f));
         Find.WindowStack.Add(new RimWorld.Dialog_ModSettings(mod));
         IEnumerator capture = AgentUiDriver.CaptureProof("decision-calibration", frames: 6);
         while (capture.MoveNext()) yield return capture.Current;
         Expect.IsTrue(Find.WindowStack.IsOpen<RimWorld.Dialog_ModSettings>(), "設定視窗應已開啟");
+        Find.WindowStack.TryRemove(typeof(RimWorld.Dialog_ModSettings), doCloseSound: false);
+    }
+
+    [Test]
+    public static IEnumerator AgentSettingsWindowRenders()
+    {
+        RimAgentSettings settings = RimAgentMod.Settings;
+        string style = settings.replyStyle;
+        settings.replyStyle = "catgirl";
+        Dialog_AgentSettings window = Dialog_AgentSettings.Open();
+        try
+        {
+            foreach (RimAgentMod.AgentSettingsTab tab in Enum.GetValues<RimAgentMod.AgentSettingsTab>())
+            {
+                window.Tab = tab;
+                IEnumerator capture = AgentUiDriver.CaptureProof("agent-settings-" + tab.ToString().ToLowerInvariant(), frames: 6);
+                while (capture.MoveNext()) yield return capture.Current;
+                Expect.IsTrue(Find.WindowStack.IsOpen<Dialog_AgentSettings>(), "RimAgent 設定視窗應已開啟");
+            }
+            Expect.IsTrue(ReferenceEquals(Dialog_AgentSettings.Open(), window), "重複開啟應沿用同一個視窗");
+        }
+        finally
+        {
+            // 關窗會寫入設定檔，先還原測試改過的值。
+            settings.replyStyle = style;
+            window.Close(doCloseSound: false);
+        }
+
+        RimAgentMod mod = LoadedModManager.GetMod<RimAgentMod>();
+        Traverse.Create(mod).Field("_tab").SetValue(Enum.Parse(AccessTools.Inner(typeof(RimAgentMod), "SettingsTab"), "General"));
+        Traverse.Create(mod).Field("_settingsScrollPosition").SetValue(Vector2.zero);
+        Find.WindowStack.Add(new RimWorld.Dialog_ModSettings(mod));
+        IEnumerator modCapture = AgentUiDriver.CaptureProof("mod-settings-general", frames: 6);
+        while (modCapture.MoveNext()) yield return modCapture.Current;
         Find.WindowStack.TryRemove(typeof(RimWorld.Dialog_ModSettings), doCloseSound: false);
     }
 

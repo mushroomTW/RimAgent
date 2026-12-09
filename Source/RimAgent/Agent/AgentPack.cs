@@ -23,7 +23,6 @@ public sealed class AgentPack
     /// <summary>缺檔時呼叫端用內建 fallback。</summary>
     public string Preamble { get; set; } = string.Empty;
     public string AutonomousPreamble { get; set; } = string.Empty;
-    public string PlayerNotes { get; set; } = string.Empty;
     public string Conduct { get; set; } = string.Empty;
     /// <summary>缺檔時回退 AF 預設摘要提示詞。</summary>
     public string CompactionPrompt { get; set; } = string.Empty;
@@ -55,7 +54,7 @@ public static class AgentPackLoader
 
     internal const string AutonomousFileName = "Autonomous.en.md";
 
-    /// <summary>提示詞內嵌在組件裡，不隨 <paramref name="rootDir"/> 變動；擴充包只提供玩家筆記、技能與子代理。</summary>
+    /// <summary>提示詞內嵌在組件裡，不隨 <paramref name="rootDir"/> 變動；擴充包只提供技能與子代理。</summary>
     public static AgentPack Load(string? rootDir, IReadOnlyCollection<string>? activeExpansions = null)
     {
         var pack = new AgentPack
@@ -73,7 +72,6 @@ public static class AgentPackLoader
         if (string.IsNullOrEmpty(rootDir)) return pack;
         try
         {
-            pack.PlayerNotes = ReadFile(rootDir, "AGENTS.md");
             pack.Subagents = LoadSubagents(Path.Combine(rootDir, "SubAgents"));
             pack.Skills = AgentSkillCatalog.Load(Path.Combine(rootDir, "Skills"), activeExpansions);
         }
@@ -90,13 +88,6 @@ public static class AgentPackLoader
         if (stream == null) return string.Empty;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd().Trim();
-    }
-
-    private static string ReadFile(string rootDir, string fileName)
-    {
-        string path = Path.Combine(rootDir, fileName);
-        if (!File.Exists(path)) return string.Empty;
-        return TryReadText(path);
     }
 
     /// <summary>被鎖或無權限只放棄這個檔（回空字串）並警告，不連累擴充包裡其他檔案。</summary>

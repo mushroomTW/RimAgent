@@ -112,21 +112,4 @@ public partial class RimAgentMod
         if (!disabled && Widgets.ButtonInvisible(hit)) value = !value;
         listing.Gap(4f);
     }
-
-    private static bool DrawExpandButton(Listing_Standard listing, bool expanded, string showLabel, string hideLabel, string? tip)
-    {
-        Rect row = listing.GetRect(30f);
-        // ButtonText 靠左對齊時文字貼著框線；按鈕只畫底，文字另外留邊距畫，放不下就截斷。
-        bool clicked = Widgets.ButtonText(row, string.Empty);
-        const float Padding = 10f;
-        var labelRect = new Rect(row.x + Padding, row.y, row.width - Padding * 2f, row.height);
-        string label = expanded ? "[ − ]  " + hideLabel : "[ + ]  " + showLabel;
-        Text.Anchor = TextAnchor.MiddleLeft;
-        Text.WordWrap = false;
-        Widgets.Label(labelRect, label.Truncate(labelRect.width));
-        Text.WordWrap = true;
-        Text.Anchor = TextAnchor.UpperLeft;
-        if (!string.IsNullOrEmpty(tip)) TooltipHandler.TipRegion(row, tip);
-        return clicked;
-    }
 }

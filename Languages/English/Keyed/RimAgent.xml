@@ -92,7 +92,6 @@
   <RimAgent.Settings.MCPTip>Let the agent call tools from local MCP servers configured in AgentPack/MCP/servers.json. Servers run with your user privileges; only enable ones you trust.</RimAgent.Settings.MCPTip>
   <RimAgent.Settings.Web>Search the web</RimAgent.Settings.Web>
   <RimAgent.Settings.WebTip>Allow live web search through Parallel Search MCP by default, or a local SearXNG server when selected below. Neither needs an API key.</RimAgent.Settings.WebTip>
-  <RimAgent.Settings.LayoutsHeader>Building</RimAgent.Settings.LayoutsHeader>
   <RimAgent.Settings.Layouts>Modular room layouts</RimAgent.Settings.Layouts>
   <RimAgent.Settings.LayoutsTip>Lets the agent place a whole predesigned 13x13 room (walls, door, furniture and floor blueprints) in one step. Turn off to make it build everything piece by piece.</RimAgent.Settings.LayoutsTip>
   <RimAgent.Settings.ImageHeader>Images</RimAgent.Settings.ImageHeader>
@@ -174,7 +173,7 @@
   <RimAgent.Settings.DecisionTriageUpkeepTip>Before waking the main model for the game's non-critical alerts, the decision model checks whether they are harmless or the last run already put a fix in motion. If so, it waits an hour and checks again. Critical (red) alerts, raids, fires, medical emergencies, mental breaks, food shortages and regular check-ins always run.</RimAgent.Settings.DecisionTriageUpkeepTip>
   <RimAgent.Settings.DecisionMinConfidenceTip>The decision model picks a reasoning level for each instruction; below this confidence its pick is ignored and the level below is used.</RimAgent.Settings.DecisionMinConfidenceTip>
   <RimAgent.Settings.Mode.Autonomous>Full access</RimAgent.Settings.Mode.Autonomous>
-  <RimAgent.Settings.Mode.AutonomousDesc>Enabled tools, including MCP, run without confirmation. Proactive care is controlled separately in mod settings; category switches still apply.</RimAgent.Settings.Mode.AutonomousDesc>
+  <RimAgent.Settings.Mode.AutonomousDesc>Enabled tools, including MCP, run without confirmation. Proactive care is controlled separately in RimAgent settings; category switches still apply.</RimAgent.Settings.Mode.AutonomousDesc>
   <RimAgent.Settings.AutonomousCare>Enable autonomous care</RimAgent.Settings.AutonomousCare>
   <RimAgent.Settings.AutonomousCareTip>Respond to events and periodically review the colony. The current execution mode and tool category switches still apply.</RimAgent.Settings.AutonomousCareTip>
   <RimAgent.Settings.AutoTimeSpeed>Speed up when nothing is happening</RimAgent.Settings.AutoTimeSpeed>
@@ -323,11 +322,10 @@
   <RimAgent.Settings.GoShort>Open →</RimAgent.Settings.GoShort>
   <RimAgent.Settings.FrameworkNotFound>Could not find the RimLLM Framework settings. Make sure it is enabled.</RimAgent.Settings.FrameworkNotFound>
   <RimAgent.Settings.Tab.General>General</RimAgent.Settings.Tab.General>
-  <RimAgent.Settings.Tab.Automation>Automation</RimAgent.Settings.Tab.Automation>
   <RimAgent.Settings.Tab.Connections>Connections</RimAgent.Settings.Tab.Connections>
   <RimAgent.Settings.Tab.Advanced>Advanced</RimAgent.Settings.Tab.Advanced>
-  <RimAgent.Settings.Section1Title>Permissions</RimAgent.Settings.Section1Title>
-  <RimAgent.Settings.Section1Hint>What the agent may change. Pick "Recommended" if unsure.</RimAgent.Settings.Section1Hint>
+  <RimAgent.Settings.Section1Title>Tools</RimAgent.Settings.Section1Title>
+  <RimAgent.Settings.Section1Hint>Which kinds of tools the agent may use. Turned-off kinds are hidden from it entirely. Not sure? Pick the recommended one.</RimAgent.Settings.Section1Hint>
   <RimAgent.Settings.Preset.LookOnly>Look only</RimAgent.Settings.Preset.LookOnly>
   <RimAgent.Settings.Preset.LookOnlyDesc>Answers questions; changes nothing.</RimAgent.Settings.Preset.LookOnlyDesc>
   <RimAgent.Settings.Preset.Recommended>Steward</RimAgent.Settings.Preset.Recommended>
@@ -336,8 +334,6 @@
   <RimAgent.Settings.Preset.AllDesc>Steward plus external programs (MCP).</RimAgent.Settings.Preset.AllDesc>
   <RimAgent.Settings.PresetTagRecommended>Recommended</RimAgent.Settings.PresetTagRecommended>
   <RimAgent.Settings.PresetCustomNote>Customized. Click a card to return to a preset.</RimAgent.Settings.PresetCustomNote>
-  <RimAgent.Settings.PermissionListShow>Pick items one by one (you can skip this)</RimAgent.Settings.PermissionListShow>
-  <RimAgent.Settings.PermissionListHide>Hide the list</RimAgent.Settings.PermissionListHide>
   <RimAgent.Settings.PermissionGroupGreen>Green: only looks, very safe</RimAgent.Settings.PermissionGroupGreen>
   <RimAgent.Settings.PermissionGroupYellow>Yellow: changes the game, but you can change it back</RimAgent.Settings.PermissionGroupYellow>
   <RimAgent.Settings.PermissionGroupRed>Red: big effects, think before turning on</RimAgent.Settings.PermissionGroupRed>
@@ -355,7 +351,7 @@
   <RimAgent.Settings.Section3Hint>A cheap, fast decision model handles small calls such as confirmations and time speed. Set it up on the Decision tab of RimLLM Framework first.</RimAgent.Settings.Section3Hint>
   <RimAgent.Settings.DecisionEnabledDesc>Works without it, just slower and costlier.</RimAgent.Settings.DecisionEnabledDesc>
   <RimAgent.Settings.ResetDefaults>Reset to defaults</RimAgent.Settings.ResetDefaults>
-  <RimAgent.Settings.ResetDefaultsConfirm>Reset every setting on this page to its default?\n\nThe model and mode chosen in the Agent window stay the same.</RimAgent.Settings.ResetDefaultsConfirm>
+  <RimAgent.Settings.ResetDefaultsConfirm>Reset the mod settings to defaults?\n\nThe model and mode chosen in the Agent window, and everything in the RimAgent settings window, stay as they are.</RimAgent.Settings.ResetDefaultsConfirm>
   <RimAgent.Tag.Reasoning>Thinking</RimAgent.Tag.Reasoning>
   <RimAgent.Undo.Button>Undo</RimAgent.Undo.Button>
   <RimAgent.Undo.Tip>Undo the work settings changed by the last instruction</RimAgent.Undo.Tip>
@@ -448,7 +444,7 @@
   <RimAgent.Page.Mcp.Unavailable>MCP is unavailable: {0}</RimAgent.Page.Mcp.Unavailable>
   <RimAgent.Page.Mcp.Load>Connect and list tools</RimAgent.Page.Mcp.Load>
   <RimAgent.Page.Mcp.Loading>Connecting…</RimAgent.Page.Mcp.Loading>
-  <RimAgent.Page.Mcp.NotAllowed>MCP is not allowed in the permission settings. Allow it to connect.</RimAgent.Page.Mcp.NotAllowed>
+  <RimAgent.Page.Mcp.NotAllowed>MCP is turned off on the Tools page of RimAgent settings; turn it on to connect.</RimAgent.Page.Mcp.NotAllowed>
   <RimAgent.Page.Mcp.NotLoaded>Not connected yet. Use the button above to fetch the tool list.</RimAgent.Page.Mcp.NotLoaded>
   <RimAgent.Page.Mcp.NoTools>This server provides no tools.</RimAgent.Page.Mcp.NoTools>
   <RimAgent.Page.Mcp.ToolCount>{0} tools</RimAgent.Page.Mcp.ToolCount>
@@ -456,4 +452,65 @@
   <RimAgent.Page.Mcp.State.idle>Not connected</RimAgent.Page.Mcp.State.idle>
   <RimAgent.Page.Mcp.State.disabled>Disabled</RimAgent.Page.Mcp.State.disabled>
   <RimAgent.Page.Mcp.State.failed>Failed</RimAgent.Page.Mcp.State.failed>
+  <RimAgent.Settings.Tab.Decision>Decision model</RimAgent.Settings.Tab.Decision>
+  <RimAgent.Settings.OpenAgentSettings>RimAgent settings…</RimAgent.Settings.OpenAgentSettings>
+  <RimAgent.AgentSettings.Tab.Instructions>Instructions &amp; style</RimAgent.AgentSettings.Tab.Instructions>
+  <RimAgent.AgentSettings.Tab.Tools>Tools</RimAgent.AgentSettings.Tab.Tools>
+  <RimAgent.AgentSettings.Tab.Autonomy>Auto care</RimAgent.AgentSettings.Tab.Autonomy>
+  <RimAgent.AgentSettings.Tab.Work>Work habits</RimAgent.AgentSettings.Tab.Work>
+  <RimAgent.AgentSettings.OpenModSettings>Mod settings…</RimAgent.AgentSettings.OpenModSettings>
+  <RimAgent.AgentSettings.ResetConfirm>Reset everything in this window to defaults?\n\nYour AGENTS.md is kept.</RimAgent.AgentSettings.ResetConfirm>
+  <RimAgent.AgentSettings.NotesTitle>Instructions (AGENTS.md)</RimAgent.AgentSettings.NotesTitle>
+  <RimAgent.AgentSettings.NotesHint>Standing instructions added to every request: colony policy, things to avoid, naming habits. Shared by all saves; any language works.</RimAgent.AgentSettings.NotesHint>
+  <RimAgent.AgentSettings.NotesUnsaved>Not saved yet (saved automatically when this window closes)</RimAgent.AgentSettings.NotesUnsaved>
+  <RimAgent.AgentSettings.NotesSave>Save</RimAgent.AgentSettings.NotesSave>
+  <RimAgent.AgentSettings.NotesRevert>Revert</RimAgent.AgentSettings.NotesRevert>
+  <RimAgent.AgentSettings.NotesSaveFailed>Could not save AGENTS.md: {0}</RimAgent.AgentSettings.NotesSaveFailed>
+  <RimAgent.AgentSettings.StyleTitle>Reply style</RimAgent.AgentSettings.StyleTitle>
+  <RimAgent.AgentSettings.StyleHint>Only changes how the agent talks, not what it decides or does. Applies from your next message.</RimAgent.AgentSettings.StyleHint>
+  <RimAgent.AgentSettings.StyleLabel>Style</RimAgent.AgentSettings.StyleLabel>
+  <RimAgent.AgentSettings.StyleCustom>Your own request</RimAgent.AgentSettings.StyleCustom>
+  <RimAgent.AgentSettings.StyleCustomHint>Optional; added after the chosen style. Any language works.</RimAgent.AgentSettings.StyleCustomHint>
+  <RimAgent.AgentSettings.BuildTitle>Building</RimAgent.AgentSettings.BuildTitle>
+  <RimAgent.AgentSettings.BuildHint>How the agent builds rooms.</RimAgent.AgentSettings.BuildHint>
+  <RimAgent.AgentSettings.AssistHint>Extras shown after a reply.</RimAgent.AgentSettings.AssistHint>
+  <RimAgent.ReplyStyleGroup.basic>Basic</RimAgent.ReplyStyleGroup.basic>
+  <RimAgent.ReplyStyleGroup.character>Characters</RimAgent.ReplyStyleGroup.character>
+  <RimAgent.ReplyStyleGroup.race>RimWorld mod races</RimAgent.ReplyStyleGroup.race>
+  <RimAgent.ReplyStyle.standard>Standard</RimAgent.ReplyStyle.standard>
+  <RimAgent.ReplyStyle.standardDesc>No extra instruction</RimAgent.ReplyStyle.standardDesc>
+  <RimAgent.ReplyStyle.concise>Concise</RimAgent.ReplyStyle.concise>
+  <RimAgent.ReplyStyle.conciseDesc>Result first, a sentence or two</RimAgent.ReplyStyle.conciseDesc>
+  <RimAgent.ReplyStyle.detailed>Detailed</RimAgent.ReplyStyle.detailed>
+  <RimAgent.ReplyStyle.detailedDesc>What was done and why</RimAgent.ReplyStyle.detailedDesc>
+  <RimAgent.ReplyStyle.chronicler>Chronicler</RimAgent.ReplyStyle.chronicler>
+  <RimAgent.ReplyStyle.chroniclerDesc>The colony's historian</RimAgent.ReplyStyle.chroniclerDesc>
+  <RimAgent.ReplyStyle.butler>Butler</RimAgent.ReplyStyle.butler>
+  <RimAgent.ReplyStyle.butlerDesc>Polite, with dry wit</RimAgent.ReplyStyle.butlerDesc>
+  <RimAgent.ReplyStyle.sarcastic>Sarcastic advisor</RimAgent.ReplyStyle.sarcastic>
+  <RimAgent.ReplyStyle.sarcasticDesc>Teases you, still does the job</RimAgent.ReplyStyle.sarcasticDesc>
+  <RimAgent.ReplyStyle.scientist>Scientist</RimAgent.ReplyStyle.scientist>
+  <RimAgent.ReplyStyle.scientistDesc>Calm and data-driven</RimAgent.ReplyStyle.scientistDesc>
+  <RimAgent.ReplyStyle.bard>Bard</RimAgent.ReplyStyle.bard>
+  <RimAgent.ReplyStyle.bardDesc>A touch of poetry</RimAgent.ReplyStyle.bardDesc>
+  <RimAgent.ReplyStyle.frontier>Frontier settler</RimAgent.ReplyStyle.frontier>
+  <RimAgent.ReplyStyle.frontierDesc>Plain and gruff</RimAgent.ReplyStyle.frontierDesc>
+  <RimAgent.ReplyStyle.shipai>Ship AI</RimAgent.ReplyStyle.shipai>
+  <RimAgent.ReplyStyle.shipaiDesc>Cold, precise readouts</RimAgent.ReplyStyle.shipaiDesc>
+  <RimAgent.ReplyStyle.catgirl>Catgirl</RimAgent.ReplyStyle.catgirl>
+  <RimAgent.ReplyStyle.catgirlDesc>Playful and curious, nya</RimAgent.ReplyStyle.catgirlDesc>
+  <RimAgent.ReplyStyle.brat>Bratty imp</RimAgent.ReplyStyle.brat>
+  <RimAgent.ReplyStyle.bratDesc>Calls you zako, still nails the job</RimAgent.ReplyStyle.bratDesc>
+  <RimAgent.ReplyStyle.miliira>Miliira</RimAgent.ReplyStyle.miliira>
+  <RimAgent.ReplyStyle.miliiraDesc>Gentle winged sky folk</RimAgent.ReplyStyle.miliiraDesc>
+  <RimAgent.ReplyStyle.ratkin>Ratkin</RimAgent.ReplyStyle.ratkin>
+  <RimAgent.ReplyStyle.ratkinDesc>Small, busy, a bit timid</RimAgent.ReplyStyle.ratkinDesc>
+  <RimAgent.ReplyStyle.kurin>Kurin</RimAgent.ReplyStyle.kurin>
+  <RimAgent.ReplyStyle.kurinDesc>Elegant fox-eared scholar</RimAgent.ReplyStyle.kurinDesc>
+  <RimAgent.ReplyStyle.dragonian>Dragonian</RimAgent.ReplyStyle.dragonian>
+  <RimAgent.ReplyStyle.dragonianDesc>Proud hoard guardian</RimAgent.ReplyStyle.dragonianDesc>
+  <RimAgent.ReplyStyle.rabbie>Rabbie</RimAgent.ReplyStyle.rabbie>
+  <RimAgent.ReplyStyle.rabbieDesc>Soft-spoken and shy</RimAgent.ReplyStyle.rabbieDesc>
+  <RimAgent.ReplyStyle.moyo>Moyo</RimAgent.ReplyStyle.moyo>
+  <RimAgent.ReplyStyle.moyoDesc>Calm deep-sea folk</RimAgent.ReplyStyle.moyoDesc>
 </LanguageData>

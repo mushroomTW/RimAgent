@@ -68,12 +68,6 @@ public partial class RimAgentMod
     {
         if (Settings is not { } settings) return;
         listing.Gap(8f);
-        if (DrawExpandButton(listing, _showPermissionList, "RimAgent.Settings.PermissionListShow".Translate(), "RimAgent.Settings.PermissionListHide".Translate(), tip: null))
-        {
-            _showPermissionList = !_showPermissionList;
-        }
-        if (!_showPermissionList) return;
-
         EnsurePermissionLabels();
         foreach ((string key, Color color, ToolCategory[] members) in PermissionGroups)
         {

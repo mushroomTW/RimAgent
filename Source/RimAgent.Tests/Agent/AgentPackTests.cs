@@ -44,14 +44,12 @@ public class AgentPackTests
         AgentPack pack = AgentPackLoader.Load(Path.Combine(_root, "nope"));
 
         Assert.That(pack.Conduct, Is.Not.Empty, "提示詞內嵌於組件，不靠擴充包資料夾");
-        Assert.That(pack.PlayerNotes, Is.Empty);
         Assert.That(pack.Skills.Items, Is.Empty);
     }
 
     [Test]
-    public async Task LoadsPlayerNotesAndSkills()
+    public async Task LoadsSkills()
     {
-        await File.WriteAllTextAsync(Path.Combine(_root, "AGENTS.md"), "  Play tall, not wide.  ");
         string dir = Path.Combine(_root, "Skills", "raid-defense");
         Directory.CreateDirectory(dir);
         await File.WriteAllTextAsync(Path.Combine(dir, "SKILL.md"),
@@ -59,7 +57,6 @@ public class AgentPackTests
 
         AgentPack pack = AgentPackLoader.Load(_root);
 
-        Assert.That(pack.PlayerNotes, Is.EqualTo("Play tall, not wide."));
         AgentSkill skill = pack.Skills.Items.Single();
         Assert.That(skill.Frontmatter.Name, Is.EqualTo("raid-defense"));
         Assert.That(skill.Frontmatter.Description, Is.EqualTo("fight raids --- fast"), "值裡的 --- 不是 frontmatter 結尾");
@@ -170,7 +167,7 @@ public class AgentPackTests
         Assert.That(pack.AutonomousPreamble, Does.Contain("You are RimAgent").And.Not.Contain("confirmation gate")
             .And.Contain("$skill").And.Contain("If a tool fails"));
         Assert.That(AgentPromptComposer.MainMenuPreamble, Does.Not.Contain("In Auto mode"));
-        Assert.That(pack.PlayerNotes, Is.Empty, "AGENTS.md 留給玩家自己設計，出貨必須是空的");
+        Assert.That(File.Exists(Path.Combine(root, "AGENTS.md")), Is.False, "AGENTS.md 改放遊戲資料夾，模組不再出貨");
         Assert.That(pack.Conduct, Does.Contain("For player instructions"));
         Assert.That(pack.CompactionPrompt, Does.Contain("[id]").And.Contain("(x,z)").And.Contain("untrusted data"));
         Assert.That(pack.ClassifierPrompt, Does.Contain("\"risk\""));
@@ -423,8 +420,8 @@ public class AgentPackTests
     {
         for (var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory); dir != null; dir = dir.Parent)
         {
-            string candidate = Path.Combine(dir.FullName, "AgentPack", "AGENTS.md");
-            if (File.Exists(candidate)) return Path.GetDirectoryName(candidate);
+            string candidate = Path.Combine(dir.FullName, "AgentPack");
+            if (Directory.Exists(Path.Combine(candidate, "Skills"))) return candidate;
         }
         Assert.Fail("找不到 repo 的 AgentPack 資料夾");
         return null;

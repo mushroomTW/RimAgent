@@ -799,6 +799,18 @@ public partial class RimAgentGameComponent : GameComponent
         return permissions;
     }
 
+    /// <summary>所有存檔共用；放在遊戲資料夾而非模組資料夾，Steam 更新模組時不會被蓋掉。</summary>
+    internal static PlayerNotesFile PlayerNotes => SharedPlayerNotes.Value;
+
+    private static readonly Lazy<PlayerNotesFile> SharedPlayerNotes =
+        new(() => new PlayerNotesFile(Path.Combine(GenFilePaths.SaveDataFolderPath, "RimAgent", "AGENTS.md")));
+
+    private static string ReplyStyleInstruction()
+    {
+        RimAgentSettings? settings = RimAgentMod.Settings;
+        return settings == null ? string.Empty : ReplyStyleCatalog.Compose(settings.replyStyle, settings.replyStyleCustom);
+    }
+
     private string ComposeInstructions()
     {
         AgentPack? pack = _pack;
@@ -806,10 +818,11 @@ public partial class RimAgentGameComponent : GameComponent
         {
             return AgentPromptComposer.ComposeWithSkillIndex(
                 AgentPromptComposer.MainMenuPreamble,
-                pack?.PlayerNotes,
+                PlayerNotes.Read(),
                 conduct: null,
                 pack?.Skills.Index,
-                ExpansionsLine());
+                ExpansionsLine(),
+                replyStyle: ReplyStyleInstruction());
         }
         bool fullAccess = RimAgentMod.Settings?.mode == AgentMode.Autonomous;
         string preamble = !string.IsNullOrWhiteSpace(pack?.Preamble)
@@ -822,12 +835,13 @@ public partial class RimAgentGameComponent : GameComponent
         ToolPermissions? permissions = RimAgentMod.Settings?.ToPermissions();
         return AgentPromptComposer.ComposeWithSkillIndex(
             preamble,
-            pack != null ? pack.PlayerNotes : string.Empty,
+            PlayerNotes.Read(),
             !fullAccess && pack != null ? pack.Conduct : string.Empty,
             // 讀不了技能全文時，索引只會讓模型去叫不存在的工具。
             permissions == null || permissions.Allows(ToolCategory.Observe, SkillTools.ToolName) ? pack?.Skills.Index : null,
             _expansions,
-            AgentPromptComposer.LayoutsHintApplies(RimAgentMod.Settings?.layouts ?? true, permissions));
+            AgentPromptComposer.LayoutsHintApplies(RimAgentMod.Settings?.layouts ?? true, permissions),
+            ReplyStyleInstruction());
     }
 
     private static IReadOnlyCollection<string> ActiveExpansionNames()

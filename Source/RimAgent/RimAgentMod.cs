@@ -66,11 +66,10 @@ public partial class RimAgentMod : Mod
     private static string[]? _permissionTips;
     private static LoadedLanguage? _permissionLanguage;
 
-    // 權限清單預設收合、分頁停在「一般」；只在本次遊戲期間記住，不寫入設定檔。
-    private static bool _showPermissionList;
+    // 分頁停在「一般」；只在本次遊戲期間記住，不寫入設定檔。
     private SettingsTab _tab;
 
-    internal enum SettingsTab { General, Automation, Connections, Advanced }
+    internal enum SettingsTab { General, Decision, Connections, Advanced }
 
     private const float NavWidth = 150f;
     private const float NavRowHeight = 34f;
@@ -147,6 +146,14 @@ public partial class RimAgentMod : Mod
             }
             y += NavRowHeight + 2f;
         }
+
+        var agentSettings = new Rect(nav.x + 4f, nav.yMax - NavRowHeight - 6f, nav.width - 8f, NavRowHeight);
+        if (Widgets.ButtonText(agentSettings, "RimAgent.Settings.OpenAgentSettings".Translate()))
+        {
+            // 模組設定會擋住下層視窗的輸入，兩個設定視窗不同時開。
+            Find.WindowStack.TryRemove(typeof(Dialog_ModSettings), doCloseSound: false);
+            Dialog_AgentSettings.Open();
+        }
     }
 
     private void DrawTab(Rect inRect)
@@ -165,13 +172,10 @@ public partial class RimAgentMod : Mod
         {
             case SettingsTab.General:
                 DrawReadyCard(listing);
-                DrawSectionHeader(listing, "RimAgent.Settings.Section1Title".Translate(), "RimAgent.Settings.Section1Hint".Translate());
-                DrawPresetCards(listing);
-                DrawPermissionList(listing);
                 DrawModelRoles(listing);
                 break;
-            case SettingsTab.Automation:
-                DrawAutomation(listing);
+            case SettingsTab.Decision:
+                DrawDecision(listing);
                 break;
             case SettingsTab.Connections:
                 DrawA2ASettings(listing);
@@ -187,12 +191,9 @@ public partial class RimAgentMod : Mod
         Widgets.EndScrollView();
     }
 
-    private static void DrawAutomation(Listing_Standard listing)
+    private static void DrawDecision(Listing_Standard listing)
     {
         if (Settings is not { } settings) return;
-        DrawSectionHeader(listing, "RimAgent.Settings.Section2Title".Translate(), "RimAgent.Settings.Section2Hint".Translate());
-        DrawAutonomousCare(listing);
-
         DrawSectionHeader(listing, "RimAgent.Settings.Section3Title".Translate(), "RimAgent.Settings.Section3Hint".Translate());
         // 決策模型沒設定好時開關變灰、點不動，下方說明原因並給前往按鈕；存檔裡的值不動，設定好後照原值生效。
         DecisionAvailability? decision = DecisionServiceFactory.GetAvailability();
@@ -224,20 +225,9 @@ public partial class RimAgentMod : Mod
         settings.instructionTokenLimitK = Mathf.RoundToInt(listing.Slider(settings.instructionTokenLimitK, 0f, RimAgentSettings.MaxInstructionTokenLimitK) / 100f) * 100;
 
         listing.Gap();
-        listing.Label("RimAgent.Settings.LayoutsHeader".Translate());
-        listing.GapLine();
-        listing.CheckboxLabeled("RimAgent.Settings.Layouts".Translate(), ref settings.layouts, "RimAgent.Settings.LayoutsTip".Translate());
-
-        listing.Gap();
         listing.Label("RimAgent.Settings.ImageHeader".Translate());
         listing.GapLine();
         listing.CheckboxLabeled("RimAgent.Settings.ImageInput".Translate(), ref settings.imageInput, "RimAgent.Settings.ImageInputTip".Translate());
-
-        listing.Gap();
-        listing.Label("RimAgent.Settings.AssistHeader".Translate());
-        listing.GapLine();
-        listing.CheckboxLabeled("RimAgent.Settings.PromptSuggestions".Translate(), ref settings.promptSuggestions, "RimAgent.Settings.PromptSuggestionsTip".Translate());
-        listing.CheckboxLabeled("RimAgent.Settings.RunRecap".Translate(), ref settings.runRecap, "RimAgent.Settings.RunRecapTip".Translate());
 
         DrawRunLogSettings(listing);
     }
@@ -438,12 +428,7 @@ public partial class RimAgentMod : Mod
         if (Widgets.ButtonText(goRect, "RimAgent.Settings.GoShort".Translate())) OpenFrameworkSettings();
         if (Widgets.ButtonText(resetRect, "RimAgent.Settings.ResetDefaults".Translate()) && Settings is { } settings)
         {
-            Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("RimAgent.Settings.ResetDefaultsConfirm".Translate(), () =>
-            {
-                bool careWasEnabled = settings.autonomousCare;
-                settings.ResetToDefaults();
-                if (careWasEnabled && !settings.autonomousCare) RimAgentGameComponent.Instance?.DisableAutonomousCare();
-            }, destructive: true));
+            Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("RimAgent.Settings.ResetDefaultsConfirm".Translate(), settings.ResetModSettings, destructive: true));
         }
     }
 

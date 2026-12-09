@@ -92,7 +92,6 @@
   <RimAgent.Settings.MCPTip>让 agent 调用 AgentPack/MCP/servers.json 里设定的本地 MCP 服务器工具。服务器以你的用户权限执行，只开信任的。</RimAgent.Settings.MCPTip>
   <RimAgent.Settings.Web>上网查资料</RimAgent.Settings.Web>
   <RimAgent.Settings.WebTip>默认通过 Parallel Search MCP 搜索；也可在下方改用本地 SearXNG。两者都无需 API 密钥。</RimAgent.Settings.WebTip>
-  <RimAgent.Settings.LayoutsHeader>建造</RimAgent.Settings.LayoutsHeader>
   <RimAgent.Settings.Layouts>模块化房型</RimAgent.Settings.Layouts>
   <RimAgent.Settings.LayoutsTip>让 agent 一次放好整间预先设计的 13×13 房间（墙、门、家具与地板蓝图）。关闭后只能一件一件放。</RimAgent.Settings.LayoutsTip>
   <RimAgent.Settings.ImageHeader>图片</RimAgent.Settings.ImageHeader>
@@ -135,7 +134,7 @@
   <RimAgent.Settings.Mode.Confirm>确认模式</RimAgent.Settings.Mode.Confirm>
   <RimAgent.Settings.Mode.ConfirmDesc>每个指令都需要确认：任何会改变游戏的操作先预览、等你按确认；查询直接执行。</RimAgent.Settings.Mode.ConfirmDesc>
   <RimAgent.Settings.Mode.Execute>执行模式</RimAgent.Settings.Mode.Execute>
-  <RimAgent.Settings.Mode.ExecuteDesc>一般操作直接执行，重大操作先确认。主动照顾的重大操作由模组设置决定是否确认。</RimAgent.Settings.Mode.ExecuteDesc>
+  <RimAgent.Settings.Mode.ExecuteDesc>一般操作直接执行，重大操作先确认。主动照顾的重大操作由 RimAgent 设置决定是否确认。</RimAgent.Settings.Mode.ExecuteDesc>
   <RimAgent.Settings.Mode.Auto>自动模式</RimAgent.Settings.Mode.Auto>
   <RimAgent.Settings.Mode.AutoDesc>低风险与你明确要求的操作自动执行；未经要求的高风险或外部操作交由你确认。</RimAgent.Settings.Mode.AutoDesc>
   <RimAgent.Settings.ClassifierModel>判断危不危险：</RimAgent.Settings.ClassifierModel>
@@ -174,7 +173,7 @@
   <RimAgent.Settings.DecisionTriageUpkeepTip>因游戏的一般警报唤醒主模型前，先由决策模型判断这些警报是否无害、或上一轮是否已在处理；是的话等一小时再看。红色警报、袭击、火灾、急救、精神崩溃、缺粮与定期巡检一律照跑。</RimAgent.Settings.DecisionTriageUpkeepTip>
   <RimAgent.Settings.DecisionMinConfidenceTip>决策模型替每句指令挑思考强度；把握低于这个门槛时不采用，改用下面的强度。</RimAgent.Settings.DecisionMinConfidenceTip>
   <RimAgent.Settings.Mode.Autonomous>完整权限</RimAgent.Settings.Mode.Autonomous>
-  <RimAgent.Settings.Mode.AutonomousDesc>已启用的工具（包括 MCP）不经确认直接执行。主动照顾由模组设置单独开关；工具类别开关仍然生效。</RimAgent.Settings.Mode.AutonomousDesc>
+  <RimAgent.Settings.Mode.AutonomousDesc>已启用的工具（包括 MCP）不经确认直接执行。主动照顾由 RimAgent 设置单独开关；工具类别开关仍然生效。</RimAgent.Settings.Mode.AutonomousDesc>
   <RimAgent.Settings.AutonomousCare>开启自动看家</RimAgent.Settings.AutonomousCare>
   <RimAgent.Settings.AutonomousCareTip>按事件与定期巡查主动处理殖民地，仍遵守当前执行模式和工具类别开关。</RimAgent.Settings.AutonomousCareTip>
   <RimAgent.Settings.AutoTimeSpeed>没事的时候自动快进</RimAgent.Settings.AutoTimeSpeed>
@@ -323,11 +322,10 @@
   <RimAgent.Settings.GoShort>前往 →</RimAgent.Settings.GoShort>
   <RimAgent.Settings.FrameworkNotFound>找不到 RimLLM Framework 的设置页，请确认它已启用。</RimAgent.Settings.FrameworkNotFound>
   <RimAgent.Settings.Tab.General>常规</RimAgent.Settings.Tab.General>
-  <RimAgent.Settings.Tab.Automation>自动化</RimAgent.Settings.Tab.Automation>
   <RimAgent.Settings.Tab.Connections>连接</RimAgent.Settings.Tab.Connections>
   <RimAgent.Settings.Tab.Advanced>高级</RimAgent.Settings.Tab.Advanced>
-  <RimAgent.Settings.Section1Title>权限</RimAgent.Settings.Section1Title>
-  <RimAgent.Settings.Section1Hint>Agent 能操作的范围。不确定就选“推荐”。</RimAgent.Settings.Section1Hint>
+  <RimAgent.Settings.Section1Title>工具</RimAgent.Settings.Section1Title>
+  <RimAgent.Settings.Section1Hint>决定 Agent 能用哪几类工具；关掉的类别，Agent 看不到也不会用。不确定就选“推荐”。</RimAgent.Settings.Section1Hint>
   <RimAgent.Settings.Preset.LookOnly>只看</RimAgent.Settings.Preset.LookOnly>
   <RimAgent.Settings.Preset.LookOnlyDesc>回答问题，不改动殖民地。</RimAgent.Settings.Preset.LookOnlyDesc>
   <RimAgent.Settings.Preset.Recommended>管家</RimAgent.Settings.Preset.Recommended>
@@ -336,8 +334,6 @@
   <RimAgent.Settings.Preset.AllDesc>管家＋外部程序（MCP）。</RimAgent.Settings.Preset.AllDesc>
   <RimAgent.Settings.PresetTagRecommended>推荐</RimAgent.Settings.PresetTagRecommended>
   <RimAgent.Settings.PresetCustomNote>已自定义。点任一张卡可换回预设方案。</RimAgent.Settings.PresetCustomNote>
-  <RimAgent.Settings.PermissionListShow>自己一项一项选（可以不用看）</RimAgent.Settings.PermissionListShow>
-  <RimAgent.Settings.PermissionListHide>收起列表</RimAgent.Settings.PermissionListHide>
   <RimAgent.Settings.PermissionGroupGreen>绿色：只是看看，很安全</RimAgent.Settings.PermissionGroupGreen>
   <RimAgent.Settings.PermissionGroupYellow>黄色：会改游戏，但你可以自己改回来</RimAgent.Settings.PermissionGroupYellow>
   <RimAgent.Settings.PermissionGroupRed>红色：影响比较大，开之前想一下</RimAgent.Settings.PermissionGroupRed>
@@ -355,7 +351,7 @@
   <RimAgent.Settings.Section3Hint>用便宜、快速的决策模型处理确认、快进等小判断，响应更快也更省钱。需先在 RimLLM Framework 的“决策”分页设置。</RimAgent.Settings.Section3Hint>
   <RimAgent.Settings.DecisionEnabledDesc>关掉也能用，只是较慢、较贵。</RimAgent.Settings.DecisionEnabledDesc>
   <RimAgent.Settings.ResetDefaults>恢复默认</RimAgent.Settings.ResetDefaults>
-  <RimAgent.Settings.ResetDefaultsConfirm>要把这一页的设置全部恢复成默认吗？\n\nAgent 窗口里选的模型和执行模式不会变。</RimAgent.Settings.ResetDefaultsConfirm>
+  <RimAgent.Settings.ResetDefaultsConfirm>要把模组设置恢复成默认吗？\n\nAgent 窗口里选的模型和执行模式、RimAgent 设置窗口里的项目都不会变。</RimAgent.Settings.ResetDefaultsConfirm>
   <RimAgent.Tag.Reasoning>思考</RimAgent.Tag.Reasoning>
   <RimAgent.Undo.Button>撤销</RimAgent.Undo.Button>
   <RimAgent.Undo.Tip>撤销上一句指令改的工作设置</RimAgent.Undo.Tip>
@@ -448,7 +444,7 @@
   <RimAgent.Page.Mcp.Unavailable>MCP 无法使用：{0}</RimAgent.Page.Mcp.Unavailable>
   <RimAgent.Page.Mcp.Load>连接并列出工具</RimAgent.Page.Mcp.Load>
   <RimAgent.Page.Mcp.Loading>连接中…</RimAgent.Page.Mcp.Loading>
-  <RimAgent.Page.Mcp.NotAllowed>权限设置没有允许 MCP，开启后才能连接。</RimAgent.Page.Mcp.NotAllowed>
+  <RimAgent.Page.Mcp.NotAllowed>RimAgent 设置的“工具”页没有允许 MCP，开启后才能连接。</RimAgent.Page.Mcp.NotAllowed>
   <RimAgent.Page.Mcp.NotLoaded>还没连接。按上方按钮获取工具列表。</RimAgent.Page.Mcp.NotLoaded>
   <RimAgent.Page.Mcp.NoTools>这个服务器没有提供工具。</RimAgent.Page.Mcp.NoTools>
   <RimAgent.Page.Mcp.ToolCount>{0} 个工具</RimAgent.Page.Mcp.ToolCount>
@@ -456,4 +452,65 @@
   <RimAgent.Page.Mcp.State.idle>未连接</RimAgent.Page.Mcp.State.idle>
   <RimAgent.Page.Mcp.State.disabled>已停用</RimAgent.Page.Mcp.State.disabled>
   <RimAgent.Page.Mcp.State.failed>连接失败</RimAgent.Page.Mcp.State.failed>
+  <RimAgent.Settings.Tab.Decision>决策模型</RimAgent.Settings.Tab.Decision>
+  <RimAgent.Settings.OpenAgentSettings>RimAgent 设置…</RimAgent.Settings.OpenAgentSettings>
+  <RimAgent.AgentSettings.Tab.Instructions>指示与风格</RimAgent.AgentSettings.Tab.Instructions>
+  <RimAgent.AgentSettings.Tab.Tools>工具</RimAgent.AgentSettings.Tab.Tools>
+  <RimAgent.AgentSettings.Tab.Autonomy>自动看家</RimAgent.AgentSettings.Tab.Autonomy>
+  <RimAgent.AgentSettings.Tab.Work>做事方式</RimAgent.AgentSettings.Tab.Work>
+  <RimAgent.AgentSettings.OpenModSettings>模组设置…</RimAgent.AgentSettings.OpenModSettings>
+  <RimAgent.AgentSettings.ResetConfirm>要把这个窗口的设置全部恢复成默认吗？\n\nAGENTS.md 的内容不会被清空。</RimAgent.AgentSettings.ResetConfirm>
+  <RimAgent.AgentSettings.NotesTitle>指示（AGENTS.md）</RimAgent.AgentSettings.NotesTitle>
+  <RimAgent.AgentSettings.NotesHint>每次都会放进系统提示的长期指示，例如殖民地方针、禁止事项、命名习惯。所有存档共用，任何语言皆可。</RimAgent.AgentSettings.NotesHint>
+  <RimAgent.AgentSettings.NotesUnsaved>尚未保存（关闭窗口时会自动保存）</RimAgent.AgentSettings.NotesUnsaved>
+  <RimAgent.AgentSettings.NotesSave>保存</RimAgent.AgentSettings.NotesSave>
+  <RimAgent.AgentSettings.NotesRevert>还原</RimAgent.AgentSettings.NotesRevert>
+  <RimAgent.AgentSettings.NotesSaveFailed>无法保存 AGENTS.md：{0}</RimAgent.AgentSettings.NotesSaveFailed>
+  <RimAgent.AgentSettings.StyleTitle>回复风格</RimAgent.AgentSettings.StyleTitle>
+  <RimAgent.AgentSettings.StyleHint>只影响说话方式，不影响判断与行动。改动从下一句指令开始生效。</RimAgent.AgentSettings.StyleHint>
+  <RimAgent.AgentSettings.StyleLabel>风格</RimAgent.AgentSettings.StyleLabel>
+  <RimAgent.AgentSettings.StyleCustom>自定义要求</RimAgent.AgentSettings.StyleCustom>
+  <RimAgent.AgentSettings.StyleCustomHint>选填；接在所选风格之后，任何语言皆可。</RimAgent.AgentSettings.StyleCustomHint>
+  <RimAgent.AgentSettings.BuildTitle>建造</RimAgent.AgentSettings.BuildTitle>
+  <RimAgent.AgentSettings.BuildHint>Agent 盖房间的方式。</RimAgent.AgentSettings.BuildHint>
+  <RimAgent.AgentSettings.AssistHint>回复之后附上的辅助内容。</RimAgent.AgentSettings.AssistHint>
+  <RimAgent.ReplyStyleGroup.basic>基本</RimAgent.ReplyStyleGroup.basic>
+  <RimAgent.ReplyStyleGroup.character>角色</RimAgent.ReplyStyleGroup.character>
+  <RimAgent.ReplyStyleGroup.race>RimWorld 模组种族</RimAgent.ReplyStyleGroup.race>
+  <RimAgent.ReplyStyle.standard>标准</RimAgent.ReplyStyle.standard>
+  <RimAgent.ReplyStyle.standardDesc>不额外指示</RimAgent.ReplyStyle.standardDesc>
+  <RimAgent.ReplyStyle.concise>简洁</RimAgent.ReplyStyle.concise>
+  <RimAgent.ReplyStyle.conciseDesc>先讲结果，一两句</RimAgent.ReplyStyle.conciseDesc>
+  <RimAgent.ReplyStyle.detailed>详细</RimAgent.ReplyStyle.detailed>
+  <RimAgent.ReplyStyle.detailedDesc>说明做了什么、为什么</RimAgent.ReplyStyle.detailedDesc>
+  <RimAgent.ReplyStyle.chronicler>编年史家</RimAgent.ReplyStyle.chronicler>
+  <RimAgent.ReplyStyle.chroniclerDesc>殖民地史官口吻</RimAgent.ReplyStyle.chroniclerDesc>
+  <RimAgent.ReplyStyle.butler>英式管家</RimAgent.ReplyStyle.butler>
+  <RimAgent.ReplyStyle.butlerDesc>彬彬有礼、含蓄幽默</RimAgent.ReplyStyle.butlerDesc>
+  <RimAgent.ReplyStyle.sarcastic>毒舌顾问</RimAgent.ReplyStyle.sarcastic>
+  <RimAgent.ReplyStyle.sarcasticDesc>吐槽但还是会做好</RimAgent.ReplyStyle.sarcasticDesc>
+  <RimAgent.ReplyStyle.scientist>冷静学者</RimAgent.ReplyStyle.scientist>
+  <RimAgent.ReplyStyle.scientistDesc>数据导向、分析</RimAgent.ReplyStyle.scientistDesc>
+  <RimAgent.ReplyStyle.bard>吟游诗人</RimAgent.ReplyStyle.bard>
+  <RimAgent.ReplyStyle.bardDesc>带点诗意与比喻</RimAgent.ReplyStyle.bardDesc>
+  <RimAgent.ReplyStyle.frontier>边境牛仔</RimAgent.ReplyStyle.frontier>
+  <RimAgent.ReplyStyle.frontierDesc>豪迈直率的拓荒口吻</RimAgent.ReplyStyle.frontierDesc>
+  <RimAgent.ReplyStyle.shipai>机械 AI</RimAgent.ReplyStyle.shipai>
+  <RimAgent.ReplyStyle.shipaiDesc>冰冷精准的舰载电脑</RimAgent.ReplyStyle.shipaiDesc>
+  <RimAgent.ReplyStyle.catgirl>猫娘</RimAgent.ReplyStyle.catgirl>
+  <RimAgent.ReplyStyle.catgirlDesc>撒娇、好奇，句尾带“喵”</RimAgent.ReplyStyle.catgirlDesc>
+  <RimAgent.ReplyStyle.brat>雌小鬼</RimAgent.ReplyStyle.brat>
+  <RimAgent.ReplyStyle.bratDesc>嘴上嘲笑你杂鱼，事情照样做好</RimAgent.ReplyStyle.bratDesc>
+  <RimAgent.ReplyStyle.miliira>米莉拉</RimAgent.ReplyStyle.miliira>
+  <RimAgent.ReplyStyle.miliiraDesc>有翼天空族，温柔空灵</RimAgent.ReplyStyle.miliiraDesc>
+  <RimAgent.ReplyStyle.ratkin>鼠族</RimAgent.ReplyStyle.ratkin>
+  <RimAgent.ReplyStyle.ratkinDesc>娇小勤快、有点胆小</RimAgent.ReplyStyle.ratkinDesc>
+  <RimAgent.ReplyStyle.kurin>狐族</RimAgent.ReplyStyle.kurin>
+  <RimAgent.ReplyStyle.kurinDesc>优雅自负的狐耳学者</RimAgent.ReplyStyle.kurinDesc>
+  <RimAgent.ReplyStyle.dragonian>龙族</RimAgent.ReplyStyle.dragonian>
+  <RimAgent.ReplyStyle.dragonianDesc>高傲威严、守护宝藏</RimAgent.ReplyStyle.dragonianDesc>
+  <RimAgent.ReplyStyle.rabbie>兔族</RimAgent.ReplyStyle.rabbie>
+  <RimAgent.ReplyStyle.rabbieDesc>轻声细语、容易害羞</RimAgent.ReplyStyle.rabbieDesc>
+  <RimAgent.ReplyStyle.moyo>深海族</RimAgent.ReplyStyle.moyo>
+  <RimAgent.ReplyStyle.moyoDesc>从容缓慢、海洋比喻</RimAgent.ReplyStyle.moyoDesc>
 </LanguageData>

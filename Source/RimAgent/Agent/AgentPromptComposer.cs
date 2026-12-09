@@ -32,8 +32,8 @@ public static class AgentPromptComposer
         return layoutsOn && (permissions == null || permissions.Allows(RimAgent.Tools.ToolCategory.Build));
     }
 
-    /// <summary>易變的記憶索引由呼叫端接在尾端，保住前綴快取。</summary>
-    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, string? skillIndex, string? expansions = null, bool layouts = false)
+    /// <summary>易變的記憶索引由呼叫端接在尾端，保住前綴快取；回覆風格放在本段最後，玩家換風格只讓尾端快取失效。</summary>
+    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, string? skillIndex, string? expansions = null, bool layouts = false, string? replyStyle = null)
     {
         var sb = new StringBuilder(preamble ?? string.Empty);
         if (!string.IsNullOrWhiteSpace(expansions))
@@ -55,6 +55,10 @@ public static class AgentPromptComposer
         if (!string.IsNullOrWhiteSpace(skillIndex))
         {
             sb.Append("\n\n").Append(skillIndex.Trim());
+        }
+        if (!string.IsNullOrWhiteSpace(replyStyle))
+        {
+            sb.Append("\n\n").Append(replyStyle.Trim());
         }
         return sb.ToString();
     }

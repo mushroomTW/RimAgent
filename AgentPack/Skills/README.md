@@ -32,4 +32,4 @@ Instructions for the agent to follow when this skill is relevant.
 - Keep the guide short and actionable; the whole text is added to the conversation when it is read.
 - For larger reference topics, put `.md` pages under `references/` inside the skill folder and list them in `SKILL.md` so the agent reads only the page it needs via `read_skill_resource`. Only `.md` files are exposed; scripts are disabled.
 
-For rules that should always apply (play style, things never to do), write them in `AgentPack/AGENTS.md` instead of a skill.
+For rules that should always apply (play style, things never to do), write them in the Instructions (AGENTS.md) box of the RimAgent settings window instead of a skill.

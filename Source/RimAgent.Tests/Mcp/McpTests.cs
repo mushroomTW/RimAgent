@@ -435,16 +435,31 @@ public class McpToolsTests
     }
 
     [Test]
-    public void ResetToDefaultsKeepsAgentWindowChoices()
+    public void ResetModSettingsKeepsAgentWindowAndAgentSettings()
     {
-        var settings = new RimAgentSettings { agentModel = "openai:gpt-5", mode = RimAgent.Agent.AgentMode.Auto, autonomousCooldownMinutes = 30, decisionEnabled = false };
+        var settings = new RimAgentSettings { agentModel = "openai:gpt-5", mode = RimAgent.Agent.AgentMode.Auto, autonomousCooldownMinutes = 30, decisionEnabled = false, replyStyle = "butler" };
         settings.SetAllow(ToolCategory.Mcp, value: true);
-        settings.ResetToDefaults();
+        settings.ResetModSettings();
         Assert.That(settings.agentModel, Is.EqualTo("openai:gpt-5"));
         Assert.That(settings.mode, Is.EqualTo(RimAgent.Agent.AgentMode.Auto));
-        Assert.That(settings.autonomousCooldownMinutes, Is.EqualTo(RimAgentSettings.DefaultCooldownMinutes));
         Assert.That(settings.decisionEnabled, Is.True);
+        Assert.That(settings.autonomousCooldownMinutes, Is.EqualTo(30), "自動看家在 RimAgent 設定視窗，模組設定的恢復預設不該動它");
+        Assert.That(settings.GetAllow(ToolCategory.Mcp), Is.True);
+        Assert.That(settings.replyStyle, Is.EqualTo("butler"));
+    }
+
+    [Test]
+    public void ResetAgentSettingsKeepsModSettings()
+    {
+        var settings = new RimAgentSettings { autonomousCooldownMinutes = 30, decisionEnabled = false, replyStyle = "butler", replyStyleCustom = "x", layouts = false };
+        settings.SetAllow(ToolCategory.Mcp, value: true);
+        settings.ResetAgentSettings();
+        Assert.That(settings.autonomousCooldownMinutes, Is.EqualTo(RimAgentSettings.DefaultCooldownMinutes));
         Assert.That(settings.MatchPreset(), Is.EqualTo(RimAgentSettings.PermissionPreset.Recommended));
+        Assert.That(settings.replyStyle, Is.EqualTo(RimAgent.Agent.ReplyStyleCatalog.Standard));
+        Assert.That(settings.replyStyleCustom, Is.Empty);
+        Assert.That(settings.layouts, Is.True);
+        Assert.That(settings.decisionEnabled, Is.False, "決策模型在模組設定，RimAgent 設定視窗的恢復預設不該動它");
     }
 
     [Test]
