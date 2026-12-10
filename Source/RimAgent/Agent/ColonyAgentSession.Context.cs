@@ -119,14 +119,16 @@ public sealed partial class ColonyAgentSession
     {
         ToolPermissions permissions = _permissions();
         AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
-        List<AITool> tools = [.. selected.Advertised];
-        if (tools.Count > 0 && !_mainMenu) tools.Add(_scriptRunner);
-        if (selected.Packs.Count > 0) tools.Add(_toolPackLoader);
+        // CA1859：宣告為 IEnumerable，僅供列舉；可變操作改用 toolsList。
+        IEnumerable<AITool> tools = selected.Advertised;
+        List<AITool> toolsList = new(tools);
+        if (toolsList.Count > 0 && !_mainMenu) toolsList.Add(_scriptRunner);
+        if (selected.Packs.Count > 0) toolsList.Add(_toolPackLoader);
         IReadOnlyList<AgentSubagent> subagents = permissions.Allows(ToolCategory.Agents)
             ? _subagents.Available(permissions)
             : [];
-        if (subagents.Count > 0) tools.Add(_subagents.Function);
-        AppendLoadedPackTools(tools, selected, LoadedPacks());
+        if (subagents.Count > 0) toolsList.Add(_subagents.Function);
+        AppendLoadedPackTools(toolsList, selected, LoadedPacks());
 
         string? core = null;
         if (_instructions != null) core = _instructions();
@@ -142,22 +144,22 @@ public sealed partial class ColonyAgentSession
         if (background != null)
         {
             AIContext provided = ProviderToolHost.Provide(background);
-            tools.AddRange(provided.Tools ?? []);
+            toolsList.AddRange(provided.Tools ?? []);
             subagentText = string.Join("\n\n", new[] { subagentText, provided.Instructions }.Where(t => !string.IsNullOrWhiteSpace(t)));
             subagentCount += _subagents.Subagents.Count(s => s != null && s.ReadOnly);
         }
         if (!_mainMenu)
         {
             AIContext todoContext = ProviderToolHost.Provide(_todos);
-            tools.AddRange(todoContext.Tools ?? []);
+            toolsList.AddRange(todoContext.Tools ?? []);
             if (!string.IsNullOrWhiteSpace(todoContext.Instructions)) core = core + "\n\n" + todoContext.Instructions;
         }
 #pragma warning restore MAAI001
         string? memory = null;
         if (permissions.Allows(ToolCategory.Memory)) memory = MemoryTools.FormatPrompt(_memory.Index);
 
-        long toolTokens = tools.Sum(EstimateToolTokens);
-        (long deferredTokens, int deferredPacks) = CountDeferredPacks(tools, selected);
+        long toolTokens = toolsList.Sum(EstimateToolTokens);
+        (long deferredTokens, int deferredPacks) = CountDeferredPacks(toolsList, selected);
 
         HistoryTally user = new(), assistant = new(), calls = new(), results = new();
         int userCount = 0;
@@ -175,7 +177,7 @@ public sealed partial class ColonyAgentSession
         return
         [
             new ContextPart("SystemPrompt", EstimateTokens(core)),
-            new ContextPart("Tools", toolTokens, tools.Count),
+            new ContextPart("Tools", toolTokens, toolsList.Count),
             new ContextPart("ToolPacks", EstimateTokens(packIndex), selected.Packs.Count),
             new ContextPart("Subagents", EstimateTokens(subagentText), subagentCount),
             new ContextPart("Memory", EstimateTokens(memory)),

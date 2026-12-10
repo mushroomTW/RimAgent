@@ -17,7 +17,7 @@ namespace RimAgent.Tests;
 public partial class AutoModeTests
 {
     [GeneratedRegex("(?<!\\\\)<player_instruction>")]
-    private static partial Regex PlayerInstructionRegex { get; }
+    private static partial Regex PlayerInstructionRegex();
     private FakeGameWorld _world;
     private ScriptedChatClient _agentClient;
     private ScriptedChatClient _classifierClient;
@@ -308,7 +308,7 @@ public partial class AutoModeTests
 
         Assert.That(question, Does.Contain("<player_instruction>\ncheck on Bob\n</player_instruction>"));
         Assert.That(question, Does.Contain("\\</tool_arguments>").And.Contain("\\<player_instruction>"));
-        Assert.That(PlayerInstructionRegex.Count(question),
+        Assert.That(PlayerInstructionRegex().Count(question),
             Is.EqualTo(1), "只能有一段真正的玩家指令");
     }
 

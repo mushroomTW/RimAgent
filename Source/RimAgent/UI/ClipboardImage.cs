@@ -7,40 +7,48 @@ using Object = UnityEngine.Object;
 namespace RimAgent.UI;
 
 /// <summary>Unity IMGUI 只能貼文字，因此以 Win32 API 讀剪貼簿圖片；只能在主線程呼叫。</summary>
-internal static class ClipboardImage
+internal static partial class ClipboardImage
 {
     private const uint CfUnicodeText = 13;
     private const uint CfDib = 8;
 
-#pragma warning disable SYSLIB1054 // 避免在 Mod 組件中開啟 AllowUnsafeBlocks，維持 DllImport 與 safe 指標封送
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool OpenClipboard(IntPtr owner);
+    // 使用 LibraryImport 在編譯期產生 P/Invoke 封送處理程式碼，取代 DllImport（SYSLIB1054）。
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenClipboard(IntPtr owner);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool CloseClipboard();
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseClipboard();
 
-    [DllImport("user32.dll")]
-    private static extern bool IsClipboardFormatAvailable(uint format);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsClipboardFormatAvailable(uint format);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr GetClipboardData(uint format);
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial IntPtr GetClipboardData(uint format);
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint RegisterClipboardFormat(string format);
+    // format 傳入 Win32 寬字元（UTF-16），對應原本 CharSet = CharSet.Unicode。
+    [LibraryImport("user32.dll", EntryPoint = "RegisterClipboardFormatW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint RegisterClipboardFormat(string format);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr GlobalLock(IntPtr memory);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial IntPtr GlobalLock(IntPtr memory);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GlobalUnlock(IntPtr memory);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GlobalUnlock(IntPtr memory);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern UIntPtr GlobalSize(IntPtr memory);
-#pragma warning restore SYSLIB1054
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial UIntPtr GlobalSize(IntPtr memory);
 
     private static bool IsWindows =>
         Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor;
 
+    /// <summary>
+    /// 剪貼簿有圖片且沒有文字時讀出並轉成 JPEG；有文字時交給輸入框照常貼上。
+    /// </summary>
+    /// <returns>JPEG 位元組；沒有可用的圖片或非 Windows 時回傳空陣列。</returns>
     public static byte[] TryRead()
     {
         if (!IsWindows) return [];
@@ -61,15 +69,7 @@ internal static class ClipboardImage
                 CloseClipboard();
             }
             if (data == null) return [];
-            try
-            {
-                return hasPng ? ModelImageEncoder.FromEncoded(data) : FromDib(data);
-            }
-            catch (Exception)
-            {
-                // 剪貼簿內容是外部資料，解碼失敗（壞檔、不支援的格式）就當作沒有圖片，不讓例外冒到 UI。
-                return [];
-            }
+            return hasPng ? ModelImageEncoder.FromEncoded(data) : FromDib(data);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {

@@ -182,9 +182,11 @@ internal sealed partial class RimWorldGameWorld
         return parameters == null ? string.Empty : "Accepts: " + DescribeTargets(parameters);
     }
 
-    private static List<ChoiceOptionInfo> Buttons(params string[] labels)
+    // CA1859：傳回 IEnumerable 而非 List，避免為僅供列舉的選項建立不必要的列表。
+    private static IEnumerable<ChoiceOptionInfo> Buttons(params string[] labels)
     {
-        return [.. labels.Select((label, i) => new ChoiceOptionInfo { Number = i + 1, Text = label })];
+        for (int i = 0; i < labels.Length; i++)
+            yield return new ChoiceOptionInfo { Number = i + 1, Text = labels[i] };
     }
 
     private static PendingChoiceInfo TileChoice(string id, string title)

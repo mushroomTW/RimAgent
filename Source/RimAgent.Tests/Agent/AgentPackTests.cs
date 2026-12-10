@@ -80,7 +80,8 @@ public class AgentPackTests
     public void ParseSectionsKeepsIntroAsPreambleAndSkipsComments()
     {
         string intro;
-        IDictionary<string, string> sections = AgentPackLoader.ParseSections(
+        // CA1859：使用具體 Dictionary 而非 IDictionary 介面。
+        Dictionary<string, string> sections = AgentPackLoader.ParseSections(
             "<!-- file note -->\nShared rule.\n## Raid\nHostiles.\n\n<!-- note -->\nStay safe.\n## Raid\nOverride.\n## GoalsHeader\nGoals:",
             out intro);
 
@@ -94,7 +95,8 @@ public class AgentPackTests
     public void ParseSectionsSkipsMultiLineComments()
     {
         string intro;
-        IDictionary<string, string> sections = AgentPackLoader.ParseSections(
+        // CA1859：使用具體 Dictionary 而非 IDictionary 介面。
+        Dictionary<string, string> sections = AgentPackLoader.ParseSections(
             "# Title\n<!-- first line\n   second line\n   ## NotASection -->\nShared rule.\n## Raid\n<!-- a\nb -->\nHostiles.",
             out intro);
 
@@ -107,7 +109,8 @@ public class AgentPackTests
     public void UnterminatedCommentOnlyDropsItsOwnLine()
     {
         string intro;
-        IDictionary<string, string> sections = AgentPackLoader.ParseSections(
+        // CA1859：使用具體 Dictionary 而非 IDictionary 介面。
+        Dictionary<string, string> sections = AgentPackLoader.ParseSections(
             "Shared rule.\n<!-- forgot to close\n## Raid\nHostiles.",
             out intro);
 

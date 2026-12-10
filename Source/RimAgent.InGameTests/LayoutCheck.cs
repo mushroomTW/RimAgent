@@ -255,7 +255,8 @@ internal static class LayoutCheck
         return plan;
     }
 
-    private static int HopperCount(Map map, Building dispenser)
+    // CA1859：使用具體建築類型而非泛型基類 Building，避免介面轉換開銷。
+    private static int HopperCount(Map map, Building_NutrientPasteDispenser dispenser)
     {
         return GenAdj.CellsAdjacentCardinal(dispenser).Count(c => c.InBounds(map) && c.GetThingList(map).Any(t => t.def == ThingDefOf.Hopper));
     }

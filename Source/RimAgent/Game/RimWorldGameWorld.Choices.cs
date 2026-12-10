@@ -157,23 +157,22 @@ internal sealed partial class RimWorldGameWorld
         return text.Length <= ChoiceTextLimit ? text : text[..ChoiceTextLimit] + "…";
     }
 
-    private static List<ChoiceOptionInfo> ToChoiceOptions(List<DiaOption> options)
+    // CA1859：傳回 IEnumerable 而非 List，調用端皆以 [..] 列舉，無需列表索引。
+    private static IEnumerable<ChoiceOptionInfo> ToChoiceOptions(List<DiaOption> options)
     {
-        var result = new List<ChoiceOptionInfo>();
         for (int i = 0; i < options.Count; i++)
         {
             DiaOption option = options[i];
             // 資訊卡連結只開說明視窗，不是抉擇。
             if (option.hyperlink.def != null) continue;
-            result.Add(new ChoiceOptionInfo
+            yield return new ChoiceOptionInfo
             {
                 Number = i + 1,
                 Text = OptionText(option),
                 Disabled = option.disabled,
                 DisabledReason = option.disabledReason ?? string.Empty
-            });
+            };
         }
-        return result;
     }
 
     private static string OptionText(DiaOption option)

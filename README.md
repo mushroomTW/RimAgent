@@ -211,6 +211,10 @@ Release compilation outputs `Assemblies/RimAgent.dll`, alongside bundled SmashTo
 
 RimWorld 1.7 natively supplies `System.Collections.Immutable`, `Microsoft.Bcl.Memory`, and `Microsoft.Extensions.ObjectPool`; `HashCode` is provided by the .NET 10 runtime. Because RimWorld inspects types via `Assembly.GetTypes()` and `GetFields()` during startup, all base and referenced types resolve cleanly. The project references RimLLM Framework assemblies from `../RimLLM Framework/Assemblies` (override with `/p:RimLLMDir=<path>` if installed elsewhere).
 
+### P/Invoke & unsafe code
+
+The project uses `LibraryImportAttribute` (compile-time P/Invoke marshaling) in `UI/ClipboardImage.cs` to call Win32 clipboard APIs (`user32.dll`, `kernel32.dll`) without `DllImport`. This requires `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` in `Source/RimAgent/RimAgent.csproj`, which is already set.
+
 ---
 
 ## Tests

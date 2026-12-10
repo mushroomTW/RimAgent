@@ -76,16 +76,18 @@ public sealed partial class ColonyAgentSession
     {
         ToolPermissions permissions = _permissions();
         AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
-        List<AITool> tools = [.. selected.Advertised];
-        if (tools.Count > 0 && !_mainMenu) tools.Add(_scriptRunner);
+        // CA1859：宣告為 IEnumerable，僅供列舉；可變操作改用 toolsList。
+        IEnumerable<AITool> tools = selected.Advertised;
+        var toolsList = new List<AITool>(tools);
+        if (toolsList.Count > 0 && !_mainMenu) toolsList.Add(_scriptRunner);
         IReadOnlyList<ToolPacks.Pack> packs = selected.Packs;
-        if (packs.Count > 0) tools.Add(_toolPackLoader);
+        if (packs.Count > 0) toolsList.Add(_toolPackLoader);
         // 包內工具照常可執行、只是不公告；同樣受權限與模式過濾，每輪依當下設定重設。
         _invoking?.AdditionalTools = [.. selected.PackTools.Values.SelectMany(t => t)];
         IReadOnlyList<AgentSubagent> subagents = permissions.Allows(ToolCategory.Agents)
             ? _subagents.Available(permissions)
             : [];
-        if (subagents.Count > 0) tools.Add(_subagents.Function);
+        if (subagents.Count > 0) toolsList.Add(_subagents.Function);
         // 已展開的工具包交由 RunOptionsCapture 在 AF 提供者（todos、技能、背景代理）之後統一附加，確保與當輪 AddTools 順序一致。
         List<AITool> loadedTools = [];
         AppendLoadedPackTools(loadedTools, selected, LoadedPacks());
@@ -94,7 +96,7 @@ public sealed partial class ColonyAgentSession
         int outputBudget = MaxOutputFor(modelToUse);
         var options = new RimLLMChatOptions
         {
-            Tools = tools,
+            Tools = toolsList,
             ToolMode = ChatToolMode.Auto,
             Temperature = Temperature,
             MaxOutputTokens = outputBudget

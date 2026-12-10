@@ -122,7 +122,8 @@ public static class AgentPackLoader
     {
         if (text.Length == 0) return new AutonomousPack();
         string preamble;
-        IDictionary<string, string> sections = ParseSections(text, out preamble);
+        // CA1859：使用具體 Dictionary 而非 IDictionary 介面，避免介面轉換開銷。
+        Dictionary<string, string> sections = ParseSections(text, out preamble);
         var lang = new AutonomousPack { Preamble = preamble };
         var tasks = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (KeyValuePair<string, string> section in sections)
@@ -137,7 +138,8 @@ public static class AgentPackLoader
     }
 
     /// <summary>切 `## 名稱` 章節；第一個標題之前是共用通則（<paramref name="preamble"/>）。同名以後者為準、key 嚴格比對；每行 Trim 後重組，縮排會被壓平，提示詞檔避免用縮排語法。</summary>
-    internal static IDictionary<string, string> ParseSections(string? text, out string preamble)
+    // CA1859：傳回具體 Dictionary 而非 IDictionary 介面，調用端可直接索引與列舉。
+    internal static Dictionary<string, string> ParseSections(string? text, out string preamble)
     {
         var sections = new Dictionary<string, string>(StringComparer.Ordinal);
         var intro = new System.Text.StringBuilder();

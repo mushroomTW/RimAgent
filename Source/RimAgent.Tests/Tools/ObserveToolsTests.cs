@@ -13,7 +13,7 @@ namespace RimAgent.Tests;
 public partial class ObserveToolsTests
 {
     [GeneratedRegex(@"TakeScreenshot\(RimAgent_\d{8}_\d{6}\)")]
-    private static partial Regex TakeScreenshotRegex { get; }
+    private static partial Regex TakeScreenshotRegex();
     private FakeGameWorld _world;
     private ObserveTools _tools;
 
@@ -263,7 +263,7 @@ public partial class ObserveToolsTests
     {
         string defaultText = _tools.TakeScreenshot();
         Assert.That(defaultText, Does.StartWith("Screenshot saved:").And.Match(@"RimAgent_\d{8}_\d{6}\.png").And.Contain("1920x1080"));
-        Assert.That(_world.Calls.Exists(c => TakeScreenshotRegex.IsMatch(c)), Is.True);
+        Assert.That(_world.Calls.Exists(c => TakeScreenshotRegex().IsMatch(c)), Is.True);
 
         string customText = _tools.TakeScreenshot("colony_base");
         Assert.That(customText, Does.StartWith("Screenshot saved:").And.Contain("colony_base.png").And.Contain("1920x1080"));

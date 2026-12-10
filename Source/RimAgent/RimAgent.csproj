@@ -21,6 +21,8 @@
       因此絕不開 CopyLocalLockFileAssemblies，套件一律 ExcludeAssets="runtime"。
     -->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- LibraryImportAttribute 需要 unsafe 程式碼來產生 P/Invoke 封送處理程式碼（SYSLIB1054 改造）。 -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- 使用 BannedSymbols.txt 禁用的 API 直接編譯失敗。 -->
     <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>
   </PropertyGroup>
