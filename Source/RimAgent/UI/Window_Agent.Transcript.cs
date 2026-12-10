@@ -30,10 +30,9 @@ public partial class Window_Agent
 
         Widgets.BeginScrollView(outRect, ref _scroll, scrollLayout.ViewRect);
         float y = 0f;
-        TranscriptEntry? clickedTool = null;
-        TranscriptEntry? clickedGroup = null;
+        var clicks = new TranscriptClicks();
         var drawContext = new TranscriptDrawContext(visibleTop, visibleBottom, lineWidth, width, scrollLayout.MouseOnJump);
-        DrawTranscriptLines(_lines, y, in drawContext, ref clickedTool, ref clickedGroup, out y);
+        DrawTranscriptLines(_lines, y, in drawContext, ref clicks, out y);
         if (working != null)
         {
             Widgets.Label(new Rect(0f, y, width, workingHeight), working);
@@ -41,16 +40,20 @@ public partial class Window_Agent
         GUI.color = Color.white;
         Widgets.EndScrollView();
 
-        if (clickedTool != null)
+        if (clicks.Tool != null)
         {
-            _toolExpanded[clickedTool] = !IsToolExpanded(clickedTool);
-            RelayoutEntry(clickedTool);
+            _toolExpanded[clicks.Tool] = !IsToolExpanded(clicks.Tool);
+            RelayoutEntry(clicks.Tool);
         }
-        if (clickedGroup != null)
+        if (clicks.Group != null)
         {
-            _groupExpanded[clickedGroup] = !IsGroupExpanded(clickedGroup);
+            _groupExpanded[clicks.Group] = !IsGroupExpanded(clicks.Group);
             // 群組展開會增減整串行：直接下一幀整份重排，比逐筆修補簡單。
             _linesTranscript = null;
+        }
+        if (clicks.Step != null)
+        {
+            SendQuickPrompt(session, clicks.Step);
         }
 
         if (scrollLayout.ShowJump)
@@ -59,7 +62,7 @@ public partial class Window_Agent
         }
     }
 
-    private void DrawTranscriptLines(List<TranscriptLine> lines, float y, in TranscriptDrawContext ctx, ref TranscriptEntry? clickedTool, ref TranscriptEntry? clickedGroup, out float outY)
+    private void DrawTranscriptLines(List<TranscriptLine> lines, float y, in TranscriptDrawContext ctx, ref TranscriptClicks clicks, out float outY)
     {
         outY = y;
         foreach (TranscriptLine line in lines)
@@ -74,10 +77,17 @@ public partial class Window_Agent
             }
             if (outY + line.Height >= ctx.VisibleTop && outY <= ctx.VisibleBottom)
             {
-                DrawTranscriptLine(line, outY, ctx.LineWidth, ctx.Width, ctx.MouseOnJump, ref clickedTool, ref clickedGroup);
+                DrawTranscriptLine(line, outY, ctx.LineWidth, ctx.Width, ctx.MouseOnJump, ref clicks);
             }
             outY += line.Height + EntryGap;
         }
+    }
+
+    private struct TranscriptClicks
+    {
+        public TranscriptEntry? Tool;
+        public TranscriptEntry? Group;
+        public string? Step;
     }
 
     private readonly struct TranscriptDrawContext
@@ -179,8 +189,7 @@ public partial class Window_Agent
         float lineWidth,
         float visibleWidth,
         bool mouseOnJump,
-        ref TranscriptEntry? clickedTool,
-        ref TranscriptEntry? clickedGroup)
+        ref TranscriptClicks clicks)
     {
         var lineRect = new Rect(0f, y, lineWidth, line.Height);
         switch (line.Kind)
@@ -195,20 +204,20 @@ public partial class Window_Agent
                 DrawPlayerBubbleLine(lineRect, line, y, visibleWidth);
                 break;
             case LineKind.ToolGroupHeader:
-                DrawToolGroupHeaderLine(lineRect, line, mouseOnJump, ref clickedGroup);
+                DrawToolGroupHeaderLine(lineRect, line, mouseOnJump, ref clicks.Group);
                 break;
             case LineKind.Table:
                 DrawTableLine(lineRect, line, y, visibleWidth, mouseOnJump);
                 break;
             case LineKind.ToolHeader:
-                DrawToolHeaderLine(lineRect, line, mouseOnJump, ref clickedTool);
+                DrawToolHeaderLine(lineRect, line, mouseOnJump, ref clicks.Tool);
                 break;
             case LineKind.Recap:
                 DrawRecapBackground(lineRect);
                 DrawSelectableLine(RecapTextRect(lineRect), line.Text ?? string.Empty, line.PlainText);
                 break;
-            case LineKind.NextStep:
-                DrawNextStepLine(lineRect, line, mouseOnJump);
+            case LineKind.NextSteps:
+                DrawNextStepLine(lineRect, line, mouseOnJump, ref clicks.Step);
                 break;
             default:
                 DrawDefaultLine(lineRect, line);
@@ -324,31 +333,42 @@ public partial class Window_Agent
 
     private string? _recapStepTip;
 
-    private void DrawNextStepLine(Rect lineRect, TranscriptLine line, bool mouseOnJump)
+    private void DrawNextStepLine(Rect lineRect, TranscriptLine line, bool mouseOnJump, ref string? clickedStep)
     {
         DrawRecapBackground(lineRect);
-        Rect textRect = RecapTextRect(lineRect);
-        if (!mouseOnJump && Mouse.IsOver(lineRect))
+        if (line.NextStepChips is not { Count: > 0 } chips) return;
+        float originX = lineRect.x + RecapPadX;
+        float originY = lineRect.y;
+        foreach (NextStepChip chip in chips)
         {
-            Widgets.DrawHighlight(lineRect);
-            TooltipHandler.TipRegion(lineRect, _recapStepTip ??= "RimAgent.Recap.StepTip".Translate());
-        }
-        GUI.color = ToolActionColor;
-        Widgets.Label(new Rect(lineRect.x + 2f, lineRect.y, RecapPadX, lineRect.height), "›");
-        GUI.color = Color.white;
-        Widgets.Label(textRect, line.Text ?? string.Empty);
-        if (!mouseOnJump && Widgets.ButtonInvisible(lineRect))
-        {
-            _input = RawStep(line);
-            FocusInputAtEnd();
-        }
-    }
+            var buttonRect = new Rect(originX + chip.RelativeRect.x, originY + chip.RelativeRect.y, chip.RelativeRect.width, chip.RelativeRect.height);
+            bool hover = !mouseOnJump && Mouse.IsOver(buttonRect);
+            float radius = Mathf.Min(buttonRect.height / 2f, 12f);
+            DrawRoundedBox(
+                buttonRect,
+                hover ? ControlBgColor : PillColor,
+                hover ? ToolActionColor : ControlBorderColor,
+                radius);
 
-    /// <summary>PlainText 經過 EscapeRichText，角括號已換成全形；從摘要原文找回玩家看到的那一步。</summary>
-    private static string RawStep(TranscriptLine line)
-    {
-        string shown = line.PlainText ?? string.Empty;
-        return RunRecap.Parse(line.Entry?.Recap).Steps.FirstOrDefault(step => EscapeRichText(step) == shown) ?? shown;
+            GUI.color = ToolActionColor;
+            Widgets.Label(new Rect(buttonRect.x + NextStepPadX, buttonRect.y + NextStepPadY, NextStepArrowWidth, buttonRect.height - NextStepPadY * 2f), "›");
+            GUI.color = Color.white;
+            var textRect = new Rect(
+                buttonRect.x + NextStepPadX + NextStepArrowWidth,
+                buttonRect.y + NextStepPadY,
+                buttonRect.width - NextStepPadX * 2f - NextStepArrowWidth,
+                buttonRect.height - NextStepPadY * 2f);
+            Widgets.Label(textRect, chip.RichText);
+
+            if (hover)
+            {
+                TooltipHandler.TipRegion(buttonRect, _recapStepTip ??= "RimAgent.Recap.StepTip".Translate());
+            }
+            if (!mouseOnJump && Widgets.ButtonInvisible(buttonRect))
+            {
+                clickedStep = chip.RawText;
+            }
+        }
     }
 
     private static void DrawDefaultLine(Rect lineRect, TranscriptLine line)

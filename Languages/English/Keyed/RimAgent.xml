@@ -104,7 +104,7 @@
   <RimAgent.Settings.RunRecapTip>Shows a short summary from RimAgent and suggested next steps after it finishes. Applies to new sessions.</RimAgent.Settings.RunRecapTip>
   <RimAgent.Recap.Summary>Summary</RimAgent.Recap.Summary>
   <RimAgent.Recap.NextSteps>Next steps</RimAgent.Recap.NextSteps>
-  <RimAgent.Recap.StepTip>Click to put this in the input box.</RimAgent.Recap.StepTip>
+  <RimAgent.Recap.StepTip>Click to send.</RimAgent.Recap.StepTip>
   <RimAgent.Suggestion.Tip>Press Tab to use this suggestion.</RimAgent.Suggestion.Tip>
   <RimAgent.Settings.WebSearchHeader>Web search</RimAgent.Settings.WebSearchHeader>
   <RimAgent.Settings.UseLocalSearch>Use SearXNG on my own computer (most people leave this off)</RimAgent.Settings.UseLocalSearch>

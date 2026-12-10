@@ -98,6 +98,22 @@ public partial class Window_Agent
         Observe(session, session.SendAsync(text, images: images, cancellationToken: BeginRunCts().Token));
     }
 
+    private void SendQuickPrompt(ColonyAgentSession session, string rawText)
+    {
+        string text = rawText.Trim();
+        if (text.Length == 0) return;
+        bool interjected = TryInterject(session, text);
+        if (!interjected)
+        {
+            ProbeCapabilities();
+            if (_capabilityWarning != null) return;
+        }
+        RememberInput(text);
+        _scrollToBottom = true;
+        if (interjected) return;
+        Observe(session, session.SendAsync(text, images: null, cancellationToken: BeginRunCts().Token));
+    }
+
     private static bool TryInterject(ColonyAgentSession session, string text)
     {
         if (!session.IsBusy) return false;

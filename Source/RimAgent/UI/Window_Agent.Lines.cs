@@ -237,10 +237,6 @@ public partial class Window_Agent
                     LayoutTable(ref line, width);
                 }
             }
-            else if (kind is LineKind.Recap or LineKind.NextStep)
-            {
-                line.Height = MeasureRichHeight(text, width - RecapPadX * 2f);
-            }
             else if (kind == LineKind.PlayerBubble)
             {
                 // 短句貼齊字寬，長句到上限就換行。CalcSize 不換行，量到的是最長一行的寬度。
@@ -257,6 +253,10 @@ public partial class Window_Agent
             into.Add(line);
             total += line.Height + EntryGap + (turnStart ? TurnGap : 0f);
             turnStart = false;
+        }
+        if (entry.Kind == TranscriptKind.Assistant && entry.Recap != null)
+        {
+            total += AppendRecapLines(entry, width, into, ref turnStart);
         }
         if (entry.Kind == TranscriptKind.User && entry.Images is { Count: > 0 })
         {
@@ -407,26 +407,76 @@ public partial class Window_Agent
         {
             yield return (ColorTagPrefix + NoticeHex + ">" + "RimAgent.ToolsStripped".Translate() + ColorTagClose, LineKind.Text);
         }
-        if (entry.Recap != null)
-        {
-            foreach (var line in RenderRecap(entry.Recap)) yield return line;
-        }
     }
 
-    private static IEnumerable<(string Text, LineKind Kind)> RenderRecap(string recap)
+    private static float AppendRecapLines(TranscriptEntry entry, float width, List<TranscriptLine> into, ref bool turnStart)
     {
-        (string summary, IReadOnlyList<string> steps) = RunRecap.Parse(recap);
+        (string summary, IReadOnlyList<string> steps) = RunRecap.Parse(entry.Recap);
+        float added = 0f;
+        float textWidth = width - RecapPadX * 2f;
         if (summary.Length > 0)
         {
-            yield return ("<b>" + ColorTagPrefix + RecapHex + ">" + "RimAgent.Recap.Summary".Translate() + ColorTagClose + "</b>\n"
-                + ColorTagPrefix + TextHex + ">" + EscapeRichText(summary) + ColorTagClose, LineKind.Recap);
+            string text = "<b>" + ColorTagPrefix + RecapHex + ">" + "RimAgent.Recap.Summary".Translate() + ColorTagClose + "</b>\n"
+                + ColorTagPrefix + TextHex + ">" + EscapeRichText(summary) + ColorTagClose;
+            added += AddRecapLine(entry, LineKind.Recap, text, MeasureRichHeight(text, textWidth), chips: null, into, ref turnStart);
         }
-        if (steps.Count == 0) yield break;
-        yield return ("<b>" + ColorTagPrefix + RecapHex + ">" + "RimAgent.Recap.NextSteps".Translate() + ColorTagClose + "</b>", LineKind.Recap);
+        if (steps.Count == 0) return added;
+        string heading = "<b>" + ColorTagPrefix + RecapHex + ">" + "RimAgent.Recap.NextSteps".Translate() + ColorTagClose + "</b>";
+        added += AddRecapLine(entry, LineKind.Recap, heading, MeasureRichHeight(heading, textWidth), chips: null, into, ref turnStart);
+        float chipsHeight = LayoutNextStepChips(steps, textWidth, out List<NextStepChip> chips);
+        added += AddRecapLine(entry, LineKind.NextSteps, text: null, chipsHeight, chips, into, ref turnStart);
+        return added;
+    }
+
+    private static float AddRecapLine(
+        TranscriptEntry entry,
+        LineKind kind,
+        string? text,
+        float height,
+        List<NextStepChip>? chips,
+        List<TranscriptLine> into,
+        ref bool turnStart)
+    {
+        into.Add(new TranscriptLine
+        {
+            Kind = kind,
+            Text = text,
+            PlainText = text?.StripTags(),
+            Height = height,
+            Entry = entry,
+            TurnStart = turnStart,
+            NextStepChips = chips
+        });
+        float added = height + EntryGap + (turnStart ? TurnGap : 0f);
+        turnStart = false;
+        return added;
+    }
+
+    private static float LayoutNextStepChips(IReadOnlyList<string> steps, float maxWidth, out List<NextStepChip> chips)
+    {
+        chips = new List<NextStepChip>(steps.Count);
+        float availWidth = Mathf.Max(40f, maxWidth);
+        float chrome = NextStepPadX * 2f + NextStepArrowWidth;
+        float x = 0f;
+        float y = 0f;
+        float rowHeight = 0f;
         foreach (string step in steps)
         {
-            yield return (ColorTagPrefix + TextHex + ">" + EscapeRichText(step) + ColorTagClose, LineKind.NextStep);
+            string rich = ColorTagPrefix + TextHex + ">" + EscapeRichText(step) + ColorTagClose;
+            float inner = Mathf.Min(Mathf.Ceil(MeasureRichWidth(rich)) + 1f, Mathf.Max(20f, availWidth - chrome));
+            float chipWidth = inner + chrome;
+            float chipHeight = MeasureRichHeight(rich, inner) + NextStepPadY * 2f;
+            if (x > 0f && x + chipWidth > availWidth)
+            {
+                x = 0f;
+                y += rowHeight + NextStepGapY;
+                rowHeight = 0f;
+            }
+            chips.Add(new NextStepChip(rich, step, new Rect(x, y, chipWidth, chipHeight)));
+            x += chipWidth + NextStepGapX;
+            rowHeight = Mathf.Max(rowHeight, chipHeight);
         }
+        return y + rowHeight;
     }
 
     private static void LayoutTable(ref TranscriptLine line, float width)

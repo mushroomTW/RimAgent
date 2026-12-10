@@ -104,7 +104,7 @@
   <RimAgent.Settings.RunRecapTip>在 RimAgent 完成後顯示 RimAgent 的簡短摘要和建議的後續步驟。適用於新的工作階段。</RimAgent.Settings.RunRecapTip>
   <RimAgent.Recap.Summary>摘要</RimAgent.Recap.Summary>
   <RimAgent.Recap.NextSteps>後續步驟</RimAgent.Recap.NextSteps>
-  <RimAgent.Recap.StepTip>點一下填入輸入框。</RimAgent.Recap.StepTip>
+  <RimAgent.Recap.StepTip>點一下直接送出。</RimAgent.Recap.StepTip>
   <RimAgent.Suggestion.Tip>按 Tab 採用這個建議。</RimAgent.Suggestion.Tip>
   <RimAgent.Settings.WebSearchHeader>網路搜尋</RimAgent.Settings.WebSearchHeader>
   <RimAgent.Settings.UseLocalSearch>改用自己電腦上的 SearXNG（大部分人不用開）</RimAgent.Settings.UseLocalSearch>

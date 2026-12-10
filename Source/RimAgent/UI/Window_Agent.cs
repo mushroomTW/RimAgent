@@ -62,6 +62,11 @@ public partial class Window_Agent : Window
     private const string RecapHex = "8FC48F";      // 淡綠：摘要卡片標題
     private static readonly Color RecapBgColor = new(0.122f, 0.149f, 0.129f);
     private const float RecapPadX = 10f;
+    private const float NextStepPadX = 12f;
+    private const float NextStepPadY = 4f;
+    private const float NextStepArrowWidth = 14f;
+    private const float NextStepGapX = 6f;
+    private const float NextStepGapY = 6f;
 
     internal static readonly Color ControlBgColor = new(0.188f, 0.188f, 0.188f);
     internal static readonly Color ControlBorderColor = new(0.227f, 0.227f, 0.227f);
@@ -87,9 +92,11 @@ public partial class Window_Agent : Window
         Table,
         /// <summary>回覆後的摘要卡片：摘要與「後續步驟」標題。</summary>
         Recap,
-        /// <summary>摘要卡片裡的一個後續步驟；點了填進輸入框，文字取自 PlainText。</summary>
-        NextStep
+        /// <summary>摘要卡片裡的橫向後續步驟按鈕群；點了直接送出。</summary>
+        NextSteps
     }
+
+    private readonly record struct NextStepChip(string RichText, string RawText, Rect RelativeRect);
 
     private struct TranscriptLine
     {
@@ -107,6 +114,7 @@ public partial class Window_Agent : Window
         public bool Reviewed;
         public bool TurnStart;
         public RimLLM_Framework.Mod.RimLLMMarkdownTable? Table;
+        public List<NextStepChip>? NextStepChips;
     }
 
     private static readonly List<string> InputHistory = [];
