@@ -382,17 +382,17 @@ public class McpToolsTests
     }
 
     [Test]
-    public void McpPermissionOffUntilGrantedAndOffInRecommendedDefault()
+    public void McpPermissionOffInEmptyPermissionsAndOnInFullControlDefault()
     {
         Assert.That(new ToolPermissions().Allows(ToolCategory.Mcp), Is.False);
-        Assert.That(new RimAgentSettings().ToPermissions().Allows(ToolCategory.Mcp), Is.False, "新安裝預設為「推薦」，不含 MCP");
+        Assert.That(new RimAgentSettings().ToPermissions().Allows(ToolCategory.Mcp), Is.True, "新安裝預設為「全權」，含 MCP");
     }
 
     [Test]
     public void PermissionPresetsMatchTheirOwnSelection()
     {
         var settings = new RimAgentSettings();
-        Assert.That(settings.MatchPreset(), Is.EqualTo(RimAgentSettings.PermissionPreset.Recommended));
+        Assert.That(settings.MatchPreset(), Is.EqualTo(RimAgentSettings.PermissionPreset.All));
         foreach (RimAgentSettings.PermissionPreset preset in System.Enum.GetValues<RimAgentSettings.PermissionPreset>())
         {
             settings.ApplyPreset(preset);
@@ -438,13 +438,13 @@ public class McpToolsTests
     public void ResetModSettingsKeepsAgentWindowAndAgentSettings()
     {
         var settings = new RimAgentSettings { agentModel = "openai:gpt-5", mode = RimAgent.Agent.AgentMode.Auto, autonomousCooldownMinutes = 30, decisionEnabled = false, replyStyle = "butler" };
-        settings.SetAllow(ToolCategory.Mcp, value: true);
+        settings.SetAllow(ToolCategory.Mcp, value: false);
         settings.ResetModSettings();
         Assert.That(settings.agentModel, Is.EqualTo("openai:gpt-5"));
         Assert.That(settings.mode, Is.EqualTo(RimAgent.Agent.AgentMode.Auto));
         Assert.That(settings.decisionEnabled, Is.True);
         Assert.That(settings.autonomousCooldownMinutes, Is.EqualTo(30), "自動看家在 RimAgent 設定視窗，模組設定的恢復預設不該動它");
-        Assert.That(settings.GetAllow(ToolCategory.Mcp), Is.True);
+        Assert.That(settings.GetAllow(ToolCategory.Mcp), Is.False);
         Assert.That(settings.replyStyle, Is.EqualTo("butler"));
     }
 
@@ -452,10 +452,10 @@ public class McpToolsTests
     public void ResetAgentSettingsKeepsModSettings()
     {
         var settings = new RimAgentSettings { autonomousCooldownMinutes = 30, decisionEnabled = false, replyStyle = "butler", replyStyleCustom = "x", layouts = false };
-        settings.SetAllow(ToolCategory.Mcp, value: true);
+        settings.SetAllow(ToolCategory.Mcp, value: false);
         settings.ResetAgentSettings();
         Assert.That(settings.autonomousCooldownMinutes, Is.EqualTo(RimAgentSettings.DefaultCooldownMinutes));
-        Assert.That(settings.MatchPreset(), Is.EqualTo(RimAgentSettings.PermissionPreset.Recommended));
+        Assert.That(settings.MatchPreset(), Is.EqualTo(RimAgentSettings.PermissionPreset.All));
         Assert.That(settings.replyStyle, Is.EqualTo(RimAgent.Agent.ReplyStyleCatalog.Standard));
         Assert.That(settings.replyStyleCustom, Is.Empty);
         Assert.That(settings.layouts, Is.True);

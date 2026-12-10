@@ -150,14 +150,13 @@ public class RimAgentSettings : ModSettings
     private static bool[] DefaultAllows()
     {
         bool[] allows = new bool[CategoryKeys.Length];
-        for (int i = 0; i < allows.Length; i++) allows[i] = PresetAllows(PermissionPreset.Recommended, (ToolCategory)i);
+        for (int i = 0; i < allows.Length; i++) allows[i] = PresetAllows(PermissionPreset.All, (ToolCategory)i);
         return allows;
     }
 
     public enum PermissionPreset
     {
         LookOnly,
-        Recommended,
         All
     }
 
@@ -166,7 +165,6 @@ public class RimAgentSettings : ModSettings
         return preset switch
         {
             PermissionPreset.LookOnly => category == ToolCategory.Observe || category == ToolCategory.Memory || category == ToolCategory.Web,
-            PermissionPreset.Recommended => category != ToolCategory.Mcp,
             _ => true,
         };
     }
@@ -323,9 +321,6 @@ public class RimAgentSettings : ModSettings
     {
         base.ExposeData();
         EnsureAllows();
-        // Scribe 預設值刻意維持舊版的「全部開啟」：設定檔不寫入等於預設值的欄位，
-        // 若跟著新的推薦預設改成關，老玩家沒寫進檔的 MCP 會在升級後悄悄被關掉。
-        // 新安裝沒有設定檔、不經過這裡，直接用欄位初始值（推薦方案）。
         for (int i = 0; i < CategoryKeys.Length; i++)
         {
             Scribe_Values.Look(ref allowByCategory[i], CategoryKeys[i], defaultValue: true);

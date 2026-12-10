@@ -20,12 +20,12 @@ public partial class RimAgentMod : Mod
 {
     public static RimAgentSettings? Settings { get; internal set; }
 
-    private const float PermissionRowHeight = 46f;
-    private const float PermissionColumnGap = 18f;
-    private const float PresetCardHeight = 86f;
-    private const float PresetCardGap = 10f;
-    private const float OpenFolderButtonWidth = 110f;
-    private const float SubIndent = 28f;
+    private const float PermissionRowHeight = 58f;
+    private const float PermissionColumnGap = 12f;
+    private const float PresetCardHeight = 76f;
+    private const float PresetCardGap = 12f;
+    private const float OpenFolderButtonWidth = 104f;
+    private const float SubIndent = 20f;
     private const string FrameworkPackageId = "GreenMushroom.RimLLMFramework";
     private const string OwnPackageId = "GreenMushroom.RimAgent";
 
@@ -38,19 +38,15 @@ public partial class RimAgentMod : Mod
     private static readonly Color Gold = RimLLMUIStyle.Gold;
     private static readonly Color Green = new(0.44f, 0.75f, 0.45f);
     private static readonly Color Yellow = new(0.88f, 0.72f, 0.31f);
-    private static readonly Color Red = new(0.88f, 0.42f, 0.37f);
     private static readonly Color Dim = new(0.66f, 0.67f, 0.69f);
-    private static readonly Color PanelFill = new(1f, 1f, 1f, 0.05f);
-    private static readonly Color SelectedFill = RimLLMUIStyle.SelectedFill;
-    private static readonly Color PanelBorder = RimLLMUIStyle.PanelBorder;
 
     private static readonly ToolCategory[] Categories = Enum.GetValues<ToolCategory>();
 
     private static readonly (string Key, Color Color, ToolCategory[] Members)[] PermissionGroups =
     [
-        ("RimAgent.Settings.PermissionGroupGreen", Green, [ToolCategory.Observe, ToolCategory.Memory, ToolCategory.Web]),
-        ("RimAgent.Settings.PermissionGroupYellow", Yellow, [ToolCategory.Time, ToolCategory.Work, ToolCategory.Build, ToolCategory.Zone, ToolCategory.Production, ToolCategory.Animal, ToolCategory.Medical]),
-        ("RimAgent.Settings.PermissionGroupRed", Red, [ToolCategory.Combat, ToolCategory.Trade, ToolCategory.Prisoner, ToolCategory.Save, ToolCategory.Agents, ToolCategory.Mcp]),
+        ("RimAgent.Settings.PermissionGroupGreen", new Color(0.50f, 0.82f, 0.61f), [ToolCategory.Observe, ToolCategory.Memory, ToolCategory.Web]),
+        ("RimAgent.Settings.PermissionGroupYellow", new Color(1f, 0.80f, 0.28f), [ToolCategory.Time, ToolCategory.Work, ToolCategory.Build, ToolCategory.Zone, ToolCategory.Production, ToolCategory.Animal, ToolCategory.Medical]),
+        ("RimAgent.Settings.PermissionGroupRed", new Color(0.95f, 0.45f, 0.40f), [ToolCategory.Combat, ToolCategory.Trade, ToolCategory.Prisoner, ToolCategory.Save, ToolCategory.Agents, ToolCategory.Mcp]),
     ];
 
     private static readonly RimAgentSettings.PermissionPreset[] Presets =
@@ -87,6 +83,7 @@ public partial class RimAgentMod : Mod
         Settings = settings;
         string token = settings.a2aServer ? settings.EnsureA2AToken() : settings.a2aToken;
         A2AServerController.Apply(content.RootDir, settings.a2aServer, settings.a2aPort, token);
+        RimAgentGameComponent.PlayerNotes.EnsureExists();
         new HarmonyLib.Harmony("greenmushroom.rimagent.mainmenu").Patch(
             HarmonyLib.AccessTools.Method(typeof(UIRoot_Entry), nameof(UIRoot_Entry.UIRootOnGUI)),
             postfix: new HarmonyLib.HarmonyMethod(typeof(RimAgentMod), nameof(MainMenuOnGUIPostfix)));
@@ -375,38 +372,6 @@ public partial class RimAgentMod : Mod
             var buttonRect = new Rect(inner.xMax - ButtonWidth, inner.y + (inner.height - 32f) / 2f, ButtonWidth, 32f);
             if (Widgets.ButtonText(buttonRect, "RimAgent.Settings.GoToFramework".Translate())) OpenFrameworkSettings();
         }
-    }
-
-    private static void DrawAutonomousCare(Listing_Standard listing)
-    {
-        if (Settings is not { } settings) return;
-        bool careWasEnabled = settings.autonomousCare;
-        DrawToggleCard(listing, ref settings.autonomousCare, "RimAgent.Settings.AutonomousCare".Translate(),
-            "RimAgent.Settings.AutonomousCareDesc".Translate(), "RimAgent.Settings.AutonomousCareTip".Translate());
-        if (careWasEnabled && !settings.autonomousCare) RimAgentGameComponent.Instance?.DisableAutonomousCare();
-        if (!settings.autonomousCare) return;
-
-        listing.Gap(4f);
-        DrawToggleRow(listing, ref settings.confirmAutonomousMajor, "RimAgent.Settings.ConfirmAutonomousMajor".Translate(),
-            "RimAgent.Settings.ConfirmAutonomousMajorDesc".Translate(), "RimAgent.Settings.ConfirmAutonomousMajorTip".Translate(), SubIndent);
-        DrawToggleRow(listing, ref settings.autoTimeSpeed, "RimAgent.Settings.AutoTimeSpeed".Translate(),
-            "RimAgent.Settings.AutoTimeSpeedDesc".Translate(), "RimAgent.Settings.AutoTimeSpeedTip".Translate(), SubIndent);
-
-        listing.Gap(6f);
-        Rect question = listing.GetRect(24f);
-        Widgets.Label(new Rect(question.x + SubIndent, question.y, question.width - SubIndent, question.height), "RimAgent.Settings.CooldownQuestion".Translate());
-        Rect segRow = listing.GetRect(32f);
-        float segX = segRow.x + SubIndent;
-        float segWidth = (segRow.width - SubIndent) / CooldownChoices.Length;
-        for (int i = 0; i < CooldownChoices.Length; i++)
-        {
-            DrawCooldownSegment(segRow, segX + i * segWidth, segWidth, CooldownChoices[i]);
-        }
-        listing.Gap(2f);
-        string hint = "RimAgent.Settings.CooldownHint".Translate();
-        if (!CooldownChoices.Contains(settings.autonomousCooldownMinutes))
-            hint += " " + "RimAgent.Settings.CooldownCustom".Translate(settings.autonomousCooldownMinutes);
-        DrawHint(listing, hint, SubIndent, Dim);
     }
 
     private static void DrawFooter(Listing_Standard listing)

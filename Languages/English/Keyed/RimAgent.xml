@@ -325,14 +325,12 @@
   <RimAgent.Settings.Tab.Connections>Connections</RimAgent.Settings.Tab.Connections>
   <RimAgent.Settings.Tab.Advanced>Advanced</RimAgent.Settings.Tab.Advanced>
   <RimAgent.Settings.Section1Title>Tools</RimAgent.Settings.Section1Title>
-  <RimAgent.Settings.Section1Hint>Which kinds of tools the agent may use. Turned-off kinds are hidden from it entirely. Not sure? Pick the recommended one.</RimAgent.Settings.Section1Hint>
+  <RimAgent.Settings.Section1Hint>Which kinds of tools the agent may use. Turned-off kinds are hidden from it entirely.</RimAgent.Settings.Section1Hint>
   <RimAgent.Settings.Preset.LookOnly>Look only</RimAgent.Settings.Preset.LookOnly>
   <RimAgent.Settings.Preset.LookOnlyDesc>Answers questions; changes nothing.</RimAgent.Settings.Preset.LookOnlyDesc>
-  <RimAgent.Settings.Preset.Recommended>Steward</RimAgent.Settings.Preset.Recommended>
-  <RimAgent.Settings.Preset.RecommendedDesc>Builds, schedules work, treats, fights.</RimAgent.Settings.Preset.RecommendedDesc>
   <RimAgent.Settings.Preset.All>Full control</RimAgent.Settings.Preset.All>
-  <RimAgent.Settings.Preset.AllDesc>Steward plus external programs (MCP).</RimAgent.Settings.Preset.AllDesc>
-  <RimAgent.Settings.PresetTagRecommended>Recommended</RimAgent.Settings.PresetTagRecommended>
+  <RimAgent.Settings.Preset.AllDesc>Builds, schedules work, treats, fights, and external programs (MCP).</RimAgent.Settings.Preset.AllDesc>
+  <RimAgent.Settings.PresetTagDefault>Default</RimAgent.Settings.PresetTagDefault>
   <RimAgent.Settings.PresetCustomNote>Customized. Click a card to return to a preset.</RimAgent.Settings.PresetCustomNote>
   <RimAgent.Settings.PermissionGroupGreen>Green: only looks, very safe</RimAgent.Settings.PermissionGroupGreen>
   <RimAgent.Settings.PermissionGroupYellow>Yellow: changes the game, but you can change it back</RimAgent.Settings.PermissionGroupYellow>

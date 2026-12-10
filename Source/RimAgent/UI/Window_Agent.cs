@@ -45,12 +45,12 @@ public partial class Window_Agent : Window
     private const float AvatarBubbleGap = 4f;
     private const float AvatarBubbleMaxWidth = 260f;
     private const float IconClickSlack = 4f;
-    private const float WindowRadius = 12f;
+    internal const float WindowRadius = 12f;
     private const float ControlRadius = 6f;
 
-    private static readonly Color BgColor = new(0.094f, 0.094f, 0.094f, 0.97f);
-    private static readonly Color BorderColor = new(0.23f, 0.23f, 0.23f);
-    private static readonly Color TitleColor = new(0.925f, 0.925f, 0.925f);
+    internal static readonly Color BgColor = new(0.094f, 0.094f, 0.094f, 0.97f);
+    internal static readonly Color BorderColor = new(0.23f, 0.23f, 0.23f);
+    internal static readonly Color TitleColor = new(0.925f, 0.925f, 0.925f);
 
     private const string EmergencyHex = "FF5959"; // 亮紅橙：[危險急停]
     private const string PauseHex = "FFC846";     // 金黃：[自動暫停]
@@ -63,16 +63,16 @@ public partial class Window_Agent : Window
     private static readonly Color RecapBgColor = new(0.122f, 0.149f, 0.129f);
     private const float RecapPadX = 10f;
 
-    private static readonly Color ControlBgColor = new(0.188f, 0.188f, 0.188f);
-    private static readonly Color ControlBorderColor = new(0.227f, 0.227f, 0.227f);
-    private static readonly Color ToolActionColor = new(0.62f, 0.70f, 1f);
-    private static readonly Color ToolTextColor = new(0.74f, 0.74f, 0.74f);
+    internal static readonly Color ControlBgColor = new(0.188f, 0.188f, 0.188f);
+    internal static readonly Color ControlBorderColor = new(0.227f, 0.227f, 0.227f);
+    internal static readonly Color ToolActionColor = new(0.62f, 0.70f, 1f);
+    internal static readonly Color ToolTextColor = new(0.74f, 0.74f, 0.74f);
     private static readonly Color EmergencyColor = new(1f, 0.35f, 0.35f);
     private static readonly Color PauseColor = new(1f, 0.80f, 0.28f);
-    private static readonly Color NoticeColor = new(0.95f, 0.85f, 0.45f);
+    internal static readonly Color NoticeColor = new(0.95f, 0.85f, 0.45f);
     private static readonly Color BubbleColor = new(0.184f, 0.184f, 0.184f);
     private static readonly Color BubbleBorderColor = new(0.23f, 0.23f, 0.23f);
-    private static readonly Color DividerColor = new(0.149f, 0.149f, 0.149f);
+    internal static readonly Color DividerColor = new(0.149f, 0.149f, 0.149f);
 
     private enum LineKind
     {

@@ -20,7 +20,7 @@ public partial class Window_Agent
 
     private static readonly Dictionary<int, Texture2D> RoundedRingTex = [];
 
-    private static void DrawRoundedBox(Rect rect, Color fill, Color border, float radius = ControlRadius)
+    internal static void DrawRoundedBox(Rect rect, Color fill, Color border, float radius = ControlRadius)
     {
         if (Event.current.type != EventType.Repaint) return;
         int r = Mathf.Max(1, Mathf.RoundToInt(radius));

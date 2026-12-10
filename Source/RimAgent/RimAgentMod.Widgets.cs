@@ -41,52 +41,6 @@ public partial class RimAgentMod
         Text.Font = GameFont.Small;
     }
 
-    private static void DrawCooldownSegment(Rect segRow, float segX, float segWidth, int minutes)
-    {
-        bool on = Settings?.autonomousCooldownMinutes == minutes;
-        var seg = new Rect(segX, segRow.y, segWidth - 2f, segRow.height);
-        Widgets.DrawBoxSolid(seg, on ? SelectedFill : PanelFill);
-        GUI.color = on ? Gold : PanelBorder;
-        Widgets.DrawBox(seg);
-        GUI.color = on ? Gold : Color.white;
-        Text.Anchor = TextAnchor.MiddleCenter;
-        string label = minutes == 0 ? "RimAgent.Settings.CooldownNow".Translate() : "RimAgent.Settings.CooldownEvery".Translate(minutes);
-        Widgets.Label(seg, label);
-        Text.Anchor = TextAnchor.UpperLeft;
-        GUI.color = Color.white;
-        if (Mouse.IsOver(seg))
-        {
-            Widgets.DrawHighlight(seg);
-            TooltipHandler.TipRegion(seg, "RimAgent.Settings.AutoCooldownTip".Translate());
-        }
-        if (Widgets.ButtonInvisible(seg) && Settings != null) Settings.autonomousCooldownMinutes = minutes;
-    }
-
-    private static void DrawToggleCard(Listing_Standard listing, ref bool value, string title, string desc, string tip)
-    {
-        Rect card = listing.GetRect(58f);
-        Widgets.DrawBoxSolid(card, PanelFill);
-        GUI.color = value ? Green : PanelBorder;
-        Widgets.DrawBox(card, 2);
-        GUI.color = Color.white;
-        if (Mouse.IsOver(card))
-        {
-            Widgets.DrawHighlight(card);
-            TooltipHandler.TipRegion(card, tip);
-        }
-        Widgets.CheckboxDraw(card.x + 12f, card.y + (card.height - 24f) / 2f, value, disabled: false);
-        float textX = card.x + 48f;
-        float textWidth = card.xMax - textX - 10f;
-        GUI.color = value ? Green : Color.white;
-        Widgets.Label(new Rect(textX, card.y + 7f, textWidth, 24f), title);
-        GUI.color = Dim;
-        Text.Font = GameFont.Tiny;
-        Widgets.Label(new Rect(textX, card.y + 31f, textWidth, 20f), desc);
-        Text.Font = GameFont.Small;
-        GUI.color = Color.white;
-        if (Widgets.ButtonInvisible(card)) value = !value;
-    }
-
     private static void DrawToggleRow(Listing_Standard listing, ref bool value, string label, string desc, string tip, float indent, bool disabled = false)
     {
         float textX = indent + 34f;

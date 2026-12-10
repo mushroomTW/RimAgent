@@ -1,13 +1,6 @@
-﻿using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using RimAgent.Agent;
+﻿using System.Diagnostics.CodeAnalysis;
 using RimAgent.Tools;
-using RimLLM_Framework;
-using RimLLM_Framework.Manager.Services;
-using RimWorld;
+using RimAgent.UI;
 using UnityEngine;
 using Verse;
 
@@ -26,30 +19,29 @@ public partial class RimAgentMod
             RimAgentSettings.PermissionPreset preset = Presets[i];
             bool on = current == preset;
             var card = new Rect(row.x + i * (width + PresetCardGap), row.y, width, row.height);
-            Widgets.DrawBoxSolid(card, on ? SelectedFill : PanelFill);
-            GUI.color = on ? Gold : PanelBorder;
-            Widgets.DrawBox(card, 2);
-            GUI.color = Color.white;
-            if (Mouse.IsOver(card)) Widgets.DrawHighlight(card);
+            bool hover = Mouse.IsOver(card);
+            Color fill = Dialog_AgentSettings.PickCardFill(on, Dialog_AgentSettings.ActiveAccentFill, hover);
+            Color border = on ? Window_Agent.ToolActionColor : Window_Agent.ControlBorderColor;
+            Window_Agent.DrawRoundedBox(card, fill, border, 12f);
 
-            Rect inner = card.ContractedBy(10f);
+            Rect inner = card.ContractedBy(14f, 12f);
             string key = PresetKey(preset);
-            if (preset == RimAgentSettings.PermissionPreset.Recommended)
+            if (preset == RimAgentSettings.PermissionPreset.All)
             {
-                string tag = "RimAgent.Settings.PresetTagRecommended".Translate();
+                string tag = "RimAgent.Settings.PresetTagDefault".Translate();
                 Text.Font = GameFont.Tiny;
-                float tagWidth = Text.CalcSize(tag).x + 10f;
-                var tagRect = new Rect(card.xMax - tagWidth - 6f, card.y + 6f, tagWidth, 18f);
-                Widgets.DrawBoxSolid(tagRect, Gold);
+                float tagWidth = Text.CalcSize(tag).x + 14f;
+                var tagRect = new Rect(card.xMax - tagWidth - 12f, card.y + 11f, tagWidth, 18f);
+                Window_Agent.DrawRoundedBox(tagRect, on ? Window_Agent.ToolActionColor : Window_Agent.ControlBgColor, Color.clear, 9f);
                 Text.Anchor = TextAnchor.MiddleCenter;
-                GUI.color = new Color(0.12f, 0.12f, 0.12f);
-                Widgets.Label(tagRect, tag);
+                GUI.color = on ? Window_Agent.AccentTextColor : Window_Agent.ToolTextColor;
+                Widgets.Label(new Rect(tagRect.x, tagRect.y + 1f, tagRect.width, tagRect.height), tag);
                 Text.Anchor = TextAnchor.UpperLeft;
                 Text.Font = GameFont.Small;
             }
-            GUI.color = on ? Gold : Color.white;
+            GUI.color = on ? Window_Agent.ToolActionColor : Window_Agent.TitleColor;
             Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), key.Translate());
-            GUI.color = Dim;
+            GUI.color = Window_Agent.MutedTextColor;
             Text.Font = GameFont.Tiny;
             Widgets.Label(new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f), (key + "Desc").Translate());
             Text.Font = GameFont.Small;
@@ -59,22 +51,29 @@ public partial class RimAgentMod
         }
         if (current == null)
         {
-            listing.Gap(4f);
-            DrawHint(listing, "RimAgent.Settings.PresetCustomNote".Translate(), 0f, Gold);
+            listing.Gap(6f);
+            DrawHint(listing, "RimAgent.Settings.PresetCustomNote".Translate(), 0f, Window_Agent.NoticeColor);
         }
     }
 
     private static void DrawPermissionList(Listing_Standard listing)
     {
         if (Settings is not { } settings) return;
-        listing.Gap(8f);
+        listing.Gap(10f);
         EnsurePermissionLabels();
         foreach ((string key, Color color, ToolCategory[] members) in PermissionGroups)
         {
-            listing.Gap(8f);
-            Rect header = listing.GetRect(24f);
-            Widgets.DrawBoxSolid(new Rect(header.x + 2f, header.y + 7f, 10f, 10f), color);
-            Widgets.Label(new Rect(header.x + 20f, header.y, header.width - 20f, header.height), key.Translate());
+            listing.Gap(10f);
+            Rect header = listing.GetRect(22f);
+            Window_Agent.DrawRoundedBox(new Rect(header.x + 2f, header.y + 7f, 8f, 8f), color, Color.clear, 4f);
+            Text.Font = GameFont.Tiny;
+            Text.Anchor = TextAnchor.MiddleLeft;
+            GUI.color = Window_Agent.ToolTextColor;
+            Widgets.Label(new Rect(header.x + 18f, header.y, header.width - 18f, header.height), key.Translate());
+            GUI.color = Color.white;
+            Text.Anchor = TextAnchor.UpperLeft;
+            Text.Font = GameFont.Small;
+            listing.Gap(4f);
 
             int rows = (members.Length + 1) / 2;
             Rect grid = listing.GetRect(rows * PermissionRowHeight);
@@ -82,25 +81,38 @@ public partial class RimAgentMod
             for (int i = 0; i < members.Length; i++)
             {
                 int index = (int)members[i];
-                var cell = new Rect(grid.x + (i % 2) * (columnWidth + PermissionColumnGap), grid.y + (i / 2) * PermissionRowHeight, columnWidth, PermissionRowHeight - 4f);
-                Widgets.DrawBoxSolid(new Rect(cell.x, cell.y, 3f, cell.height), color);
+                var cell = new Rect(
+                    grid.x + (i % 2) * (columnWidth + PermissionColumnGap),
+                    grid.y + (i / 2) * PermissionRowHeight,
+                    columnWidth,
+                    PermissionRowHeight - 8f);
                 bool allowed = settings.GetAllow(members[i]);
-                Widgets.CheckboxDraw(cell.x + 10f, cell.y + 3f, allowed, disabled: false);
-                float textX = cell.x + 42f;
-                float textWidth = cell.xMax - textX;
+                bool hover = Mouse.IsOver(cell);
+                Window_Agent.DrawRoundedBox(
+                    cell,
+                    hover ? Dialog_AgentSettings.CardHoverColor : Window_Agent.PillColor,
+                    Window_Agent.ControlBorderColor,
+                    10f);
+
+                Color barColor = new(color.r, color.g, color.b, allowed ? 0.9f : 0.3f);
+                Window_Agent.DrawRoundedBox(new Rect(cell.x + 1f, cell.y + 8f, 3f, cell.height - 16f), barColor, Color.clear, 1.5f);
+
+                float textX = cell.x + 14f;
+                float textWidth = cell.xMax - textX - SwitchWidth - 22f;
                 Text.WordWrap = false;
-                Widgets.Label(new Rect(textX, cell.y, textWidth, 22f), _permissionLabels[index].Truncate(textWidth));
+                GUI.color = allowed ? Window_Agent.TitleColor : Window_Agent.MutedTextColor;
+                Widgets.Label(new Rect(textX, cell.y + 7f, textWidth, 20f), _permissionLabels[index].Truncate(textWidth));
                 Text.Font = GameFont.Tiny;
-                GUI.color = Dim;
-                Widgets.Label(new Rect(textX, cell.y + 21f, textWidth, 18f), _permissionDescs[index].Truncate(textWidth));
+                GUI.color = Window_Agent.MutedTextColor;
+                Widgets.Label(new Rect(textX, cell.y + 27f, textWidth, 16f), _permissionDescs[index].Truncate(textWidth));
                 GUI.color = Color.white;
                 Text.Font = GameFont.Small;
                 Text.WordWrap = true;
-                if (Mouse.IsOver(cell))
-                {
-                    Widgets.DrawHighlight(cell);
-                    TooltipHandler.TipRegion(cell, _permissionTips[index]);
-                }
+
+                var toggleRect = new Rect(cell.xMax - 12f - SwitchWidth, cell.center.y - SwitchHeight / 2f, SwitchWidth, SwitchHeight);
+                DrawToggleSwitch(toggleRect, allowed, Window_Agent.ToolActionColor);
+
+                if (hover) TooltipHandler.TipRegion(cell, _permissionTips[index]);
                 if (Widgets.ButtonInvisible(cell)) settings.SetAllow(members[i], !allowed);
             }
         }

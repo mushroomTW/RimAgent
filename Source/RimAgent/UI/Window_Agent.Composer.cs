@@ -28,7 +28,7 @@ public partial class Window_Agent
     private const float ModelLabelMaxWidth = 180f;
 
     private static readonly Color GoalBarColor = new(0.149f, 0.149f, 0.149f);
-    private static readonly Color DropdownHoverColor = new(1f, 1f, 1f, 0.08f);
+    internal static readonly Color DropdownHoverColor = new(1f, 1f, 1f, 0.08f);
 
     private bool _goalsExpanded;
     private int _editingGoal = -1;

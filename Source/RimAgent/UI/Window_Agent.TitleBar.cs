@@ -71,7 +71,7 @@ public partial class Window_Agent
         return texture;
     }
 
-    private static readonly Texture2D CloseTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Close");
+    internal static readonly Texture2D CloseTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Close");
     private static readonly Texture2D MinusTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Minus");
 
     private float DrawWindowControls(float right, float y, ColonyAgentSession session, bool sidebarShown)

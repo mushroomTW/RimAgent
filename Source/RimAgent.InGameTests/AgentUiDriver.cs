@@ -132,6 +132,11 @@ internal sealed class AgentUiDriverTests
                 while (capture.MoveNext()) yield return capture.Current;
                 Expect.IsTrue(Find.WindowStack.IsOpen<Dialog_AgentSettings>(), "RimAgent 設定視窗應已開啟");
             }
+            window.Tab = RimAgentMod.AgentSettingsTab.Instructions;
+            Dialog_AgentSettings.ReplyStylePopup.Toggle(settings, new Rect(window.windowRect.x + 324f, window.windowRect.y + 390f, 520f, 32f));
+            IEnumerator styleCapture = AgentUiDriver.CaptureProof("agent-settings-reply-style-popup", frames: 6);
+            while (styleCapture.MoveNext()) yield return styleCapture.Current;
+            Expect.IsTrue(Find.WindowStack.IsOpen<Dialog_AgentSettings.ReplyStylePopup>(), "回覆風格彈出選單應已開啟");
             Expect.IsTrue(ReferenceEquals(Dialog_AgentSettings.Open(), window), "重複開啟應沿用同一個視窗");
         }
         finally

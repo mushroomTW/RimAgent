@@ -325,14 +325,12 @@
   <RimAgent.Settings.Tab.Connections>连接</RimAgent.Settings.Tab.Connections>
   <RimAgent.Settings.Tab.Advanced>高级</RimAgent.Settings.Tab.Advanced>
   <RimAgent.Settings.Section1Title>工具</RimAgent.Settings.Section1Title>
-  <RimAgent.Settings.Section1Hint>决定 Agent 能用哪几类工具；关掉的类别，Agent 看不到也不会用。不确定就选“推荐”。</RimAgent.Settings.Section1Hint>
+  <RimAgent.Settings.Section1Hint>决定 Agent 能用哪几类工具；关掉的类别，Agent 看不到也不会用。</RimAgent.Settings.Section1Hint>
   <RimAgent.Settings.Preset.LookOnly>只看</RimAgent.Settings.Preset.LookOnly>
   <RimAgent.Settings.Preset.LookOnlyDesc>回答问题，不改动殖民地。</RimAgent.Settings.Preset.LookOnlyDesc>
-  <RimAgent.Settings.Preset.Recommended>管家</RimAgent.Settings.Preset.Recommended>
-  <RimAgent.Settings.Preset.RecommendedDesc>建造、排班、医疗、战斗。</RimAgent.Settings.Preset.RecommendedDesc>
   <RimAgent.Settings.Preset.All>全权</RimAgent.Settings.Preset.All>
-  <RimAgent.Settings.Preset.AllDesc>管家＋外部程序（MCP）。</RimAgent.Settings.Preset.AllDesc>
-  <RimAgent.Settings.PresetTagRecommended>推荐</RimAgent.Settings.PresetTagRecommended>
+  <RimAgent.Settings.Preset.AllDesc>建造、排班、医疗、战斗与外部程序（MCP）。</RimAgent.Settings.Preset.AllDesc>
+  <RimAgent.Settings.PresetTagDefault>默认</RimAgent.Settings.PresetTagDefault>
   <RimAgent.Settings.PresetCustomNote>已自定义。点任一张卡可换回预设方案。</RimAgent.Settings.PresetCustomNote>
   <RimAgent.Settings.PermissionGroupGreen>绿色：只是看看，很安全</RimAgent.Settings.PermissionGroupGreen>
   <RimAgent.Settings.PermissionGroupYellow>黄色：会改游戏，但你可以自己改回来</RimAgent.Settings.PermissionGroupYellow>

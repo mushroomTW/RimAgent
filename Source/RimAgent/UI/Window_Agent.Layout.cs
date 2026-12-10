@@ -33,7 +33,7 @@ public partial class Window_Agent
     private static readonly Texture2D NavSkillsTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Skills");
     private static readonly Texture2D NavMemoryTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Memory");
     private static readonly Texture2D NavMcpTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Mcp");
-    private static readonly Texture2D NavSettingsTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Settings");
+    internal static readonly Texture2D NavSettingsTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Settings");
     private static readonly Texture2D SidebarToggleTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Sidebar");
     private static readonly Texture2D MapTabTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Map");
     private static readonly Texture2D CaravanTabTex = ContentFinder<Texture2D>.Get("UI/RimAgent/Caravan");
@@ -41,17 +41,17 @@ public partial class Window_Agent
     private static readonly Texture2D TodoActiveTex = ContentFinder<Texture2D>.Get("UI/RimAgent/TodoActive");
     private static readonly Texture2D TodoPendingTex = ContentFinder<Texture2D>.Get("UI/RimAgent/TodoPending");
 
-    private static readonly Color SidebarColor = new(0.110f, 0.110f, 0.110f, 0.98f);
-    private static readonly Color MutedTextColor = new(0.60f, 0.60f, 0.60f);
-    private static readonly Color FaintTextColor = new(0.43f, 0.43f, 0.43f);
-    private static readonly Color DoneColor = new(0.50f, 0.82f, 0.61f);
+    internal static readonly Color SidebarColor = new(0.110f, 0.110f, 0.110f, 0.98f);
+    internal static readonly Color MutedTextColor = new(0.60f, 0.60f, 0.60f);
+    internal static readonly Color FaintTextColor = new(0.43f, 0.43f, 0.43f);
+    internal static readonly Color DoneColor = new(0.50f, 0.82f, 0.61f);
     private static readonly Color FailColor = new(0.95f, 0.45f, 0.40f);
     private static readonly Color NavActiveColor = new(0.165f, 0.165f, 0.165f);
     private static readonly Color ActiveRowColor = new(0.149f, 0.165f, 0.20f);
     private static readonly Color TabStripColor = new(0.149f, 0.149f, 0.149f);
-    private static readonly Color PillColor = new(0.137f, 0.137f, 0.137f);
+    internal static readonly Color PillColor = new(0.137f, 0.137f, 0.137f);
     private static readonly Color PendingIconColor = new(0.33f, 0.33f, 0.33f);
-    private static readonly Color AccentTextColor = new(0.063f, 0.086f, 0.165f);
+    internal static readonly Color AccentTextColor = new(0.063f, 0.086f, 0.165f);
 
     private bool _moveCaretToEnd;
     private Vector2 _sidebarScroll;
@@ -94,7 +94,7 @@ public partial class Window_Agent
         }
     }
 
-    private readonly record struct IconButtonStyle(Color HoverFill, Color? HoverIcon = null, Color? ActiveIcon = null);
+    internal readonly record struct IconButtonStyle(Color HoverFill, Color? HoverIcon = null, Color? ActiveIcon = null);
 
     private static bool NavButton(float x, ref float y, Texture2D icon, string tipKey, bool active)
     {
@@ -103,7 +103,7 @@ public partial class Window_Agent
         return IconButton(button, icon, NavIconSize, tipKey.Translate(), active, new IconButtonStyle(active ? NavActiveColor : DropdownHoverColor));
     }
 
-    private static bool IconButton(Rect rect, Texture2D icon, float iconSize, string? tip, bool active, IconButtonStyle style)
+    internal static bool IconButton(Rect rect, Texture2D icon, float iconSize, string? tip, bool active, IconButtonStyle style)
     {
         bool hover = Mouse.IsOver(rect);
         if (active) DrawRoundedBox(rect, NavActiveColor, Color.clear, 10f);
@@ -117,7 +117,7 @@ public partial class Window_Agent
         return Widgets.ButtonInvisible(rect);
     }
 
-    private static bool DrawPillButton(Rect rect, string label, bool primary, bool enabled = true, float radius = -1f)
+    internal static bool DrawPillButton(Rect rect, string label, bool primary, bool enabled = true, float radius = -1f)
     {
         bool hover = enabled && Mouse.IsOver(rect);
         float r = radius < 0f ? rect.height / 2f : radius;

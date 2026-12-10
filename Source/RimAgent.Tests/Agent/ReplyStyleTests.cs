@@ -125,4 +125,17 @@ public class PlayerNotesFileTests
         File.Delete(notes.FilePath);
         Assert.That(notes.Read(), Is.Empty);
     }
+
+    [Test]
+    public void EnsureExistsCreatesEmptyFileWithoutOverwritingExisting()
+    {
+        var notes = new PlayerNotesFile(Path.Combine(_dir, "RimAgent", "AGENTS.md"));
+        notes.EnsureExists();
+        Assert.That(File.Exists(notes.FilePath), Is.True);
+        Assert.That(notes.Read(), Is.Empty);
+
+        notes.Write("Keep this.");
+        notes.EnsureExists();
+        Assert.That(File.ReadAllText(notes.FilePath), Is.EqualTo("Keep this."));
+    }
 }
