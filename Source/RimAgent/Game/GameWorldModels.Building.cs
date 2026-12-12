@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace RimAgent.Game;
 
@@ -137,6 +139,37 @@ public sealed class DefLookupInfo
     public string Description { get; set; } = string.Empty;
     public IReadOnlyList<DefStatEntry> Stats { get; set; } = [];
     public IReadOnlyList<string> Facts { get; set; } = [];
+
+    internal static string? FormatColonyReadiness(
+        int? ownedCount,
+        IReadOnlyList<(string Label, int Count)>? benches,
+        IReadOnlyList<(string Label, int Have, int Need)>? materials)
+    {
+        var parts = new List<string>();
+        if (ownedCount.HasValue)
+        {
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{ownedCount.Value} in stock"));
+        }
+        if (benches is { Count: > 0 })
+        {
+            List<(string Label, int Count)> built = [.. benches.Where(b => b.Count > 0)];
+            if (built.Count > 0)
+            {
+                parts.Add("benches built: " + string.Join(", ", built.Select(b => string.Create(CultureInfo.InvariantCulture, $"{b.Label} x{b.Count}"))));
+            }
+            else
+            {
+                parts.Add("missing bench: " + string.Join(" or ", benches.Select(b => b.Label)));
+            }
+        }
+        if (materials is { Count: > 0 })
+        {
+            parts.Add("materials: " + string.Join(", ", materials.Select(m => m.Have < m.Need
+                ? string.Create(CultureInfo.InvariantCulture, $"{m.Label} {m.Have}/{m.Need} (short {m.Need - m.Have})")
+                : string.Create(CultureInfo.InvariantCulture, $"{m.Label} {m.Have}/{m.Need}"))));
+        }
+        return parts.Count == 0 ? null : "Colony now: " + string.Join("; ", parts) + ".";
+    }
 }
 
 public sealed class DefStatEntry

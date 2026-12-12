@@ -33,7 +33,9 @@ public sealed class CombatAutopilot
     private readonly IGameWorld _world;
     private readonly Func<IDecisionService?> _serviceFactory;
     private readonly DecisionLedger? _ledger;
+    private readonly DecisionReports? _reports;
     private readonly Dictionary<int, CombatPost> _posts = new();
+    private readonly Dictionary<int, string> _names = new();
     private readonly Dictionary<int, (int X, int Z)> _lastMove = new();
     private readonly Dictionary<int, string> _pendingLabels = new();
     /// <summary>自動駕駛下過、可能還在執行的移動或衝鋒；選「原地」時只停這些，不動玩家自己下的命令。</summary>
@@ -46,11 +48,12 @@ public sealed class CombatAutopilot
 
     private sealed record ReadyOrders(int Generation, IReadOnlyList<CombatOrder> Orders);
 
-    public CombatAutopilot(IGameWorld world, Func<IDecisionService?> serviceFactory, DecisionLedger? ledger = null)
+    public CombatAutopilot(IGameWorld world, Func<IDecisionService?> serviceFactory, DecisionLedger? ledger = null, DecisionReports? reports = null)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _serviceFactory = serviceFactory ?? throw new ArgumentNullException(nameof(serviceFactory));
         _ledger = ledger;
+        _reports = reports;
     }
 
     public bool IsActive => _posts.Count > 0;
@@ -78,6 +81,7 @@ public sealed class CombatAutopilot
         foreach (int id in pawnIds ?? [])
         {
             _posts.Remove(id);
+            _names.Remove(id);
             _lastMove.Remove(id);
             _ordered.Remove(id);
             _pendingLabels.Remove(id);
@@ -85,9 +89,11 @@ public sealed class CombatAutopilot
         if (_posts.Count == 0) Reset();
     }
 
-    public void ReleaseAll()
+    public void ReleaseAll(string? reason = null)
     {
+        if (IsActive && !string.IsNullOrWhiteSpace(reason)) _reports?.Add(reason);
         _posts.Clear();
+        _names.Clear();
         _lastMove.Clear();
         _ordered.Clear();
         _pendingLabels.Clear();
@@ -114,8 +120,9 @@ public sealed class CombatAutopilot
         if (!IsActive) return notice;
         if (situation.Enemies.Count == 0)
         {
-            ReleaseAll();
-            return "Combat autopilot ended: no hostiles left.";
+            const string ended = "Combat autopilot ended: no hostiles left.";
+            ReleaseAll(ended);
+            return ended;
         }
 
         IDecisionService? service = _serviceFactory();
@@ -134,15 +141,17 @@ public sealed class CombatAutopilot
         foreach (Combatant c in situation.Combatants)
         {
             seen.Add(c.PawnId);
+            _names[c.PawnId] = c.Name;
             if (_pendingLabels.Remove(c.PawnId, out string? id)) _ledger?.Label(id, !c.Downed, "game");
             // 只跟自己下過的移動比：接手前就在走的強制移動不算玩家搶走。
             bool tookOver = c.ForcedX.HasValue && c.ForcedZ.HasValue
                 && _lastMove.TryGetValue(c.PawnId, out (int X, int Z) last) && last != (c.ForcedX.Value, c.ForcedZ.Value);
             bool safeRetreat = c.CriticallyWounded
                 && c.Options.FirstOrDefault(o => o.Kind == CombatOptionKind.Hold) is { ExposedTo: 0 };
-            if (c.Downed || !c.Drafted || tookOver || safeRetreat)
+            string? releaseReason = ReleaseReason(c, tookOver, safeRetreat);
+            if (releaseReason != null)
             {
-                released.Add(c.Name);
+                released.Add($"{c.Name} ({releaseReason})");
                 Release([c.PawnId]);
             }
         }
@@ -152,9 +161,16 @@ public sealed class CombatAutopilot
         {
             if (_pendingLabels.Remove(id, out string? decision)) _ledger?.Label(decision, outcome: false, "game");
         }
-        if (missing.Count > 0) Release(missing);
+        if (missing.Count > 0)
+        {
+            List<string> missingNames = [.. missing.Select(NameOf)];
+            _reports?.Add("Combat autopilot released " + string.Join(", ", missingNames) + " (left map).");
+            Release(missing);
+        }
         if (released.Count == 0) return null;
-        return "Combat autopilot released " + string.Join(", ", released) + " (downed, undrafted or ordered by hand).";
+        string notice = "Combat autopilot released " + string.Join(", ", released) + ".";
+        _reports?.Add(notice);
+        return notice;
     }
 
     private void ApplyReadyOrders(int tick)
@@ -175,24 +191,53 @@ public sealed class CombatAutopilot
 
     private bool Apply(int pawnId, CombatOption o)
     {
+        string name = NameOf(pawnId);
         switch (o.Kind)
         {
             case CombatOptionKind.Hold:
                 // 只停自己下過的命令：答案可能晚到，用快照位置會把已走遠的人拉回去，所以就地停下。
-                return !_ordered.Remove(pawnId) || _world.OrderHold(pawnId).Success;
+                if (!_ordered.Remove(pawnId)) return true;
+                if (!_world.OrderHold(pawnId).Success) return false;
+                _lastMove.Remove(pawnId);
+                return true;
             case CombatOptionKind.Move:
             case CombatOptionKind.FallBack:
+                bool repeat = _lastMove.TryGetValue(pawnId, out (int X, int Z) prev) && prev == (o.X, o.Z);
                 if (!_world.OrderMoveTo(pawnId, o.X, o.Z).Success) return false;
                 _lastMove[pawnId] = (o.X, o.Z);
                 _ordered.Add(pawnId);
+                if (!repeat)
+                {
+                    string verb = o.Kind == CombatOptionKind.FallBack ? "fell back" : "moved";
+                    _reports?.Add(string.Create(CultureInfo.InvariantCulture, $"Combat autopilot {verb} {name} to ({o.X},{o.Z})."));
+                }
                 return true;
             case CombatOptionKind.Engage:
                 if (!_world.OrderAttack(pawnId, o.TargetId).Success) return false;
+                _lastMove.Remove(pawnId);
                 _ordered.Add(pawnId);
+                string target = string.IsNullOrWhiteSpace(o.TargetLabel)
+                    ? string.Create(CultureInfo.InvariantCulture, $"enemy [{o.TargetId}]")
+                    : o.TargetLabel;
+                _reports?.Add($"Combat autopilot ordered {name} to engage {target}.");
                 return true;
             default:
                 return false;
         }
+    }
+
+    private string NameOf(int pawnId) =>
+        _names.TryGetValue(pawnId, out string? name) && !string.IsNullOrWhiteSpace(name)
+            ? name
+            : string.Create(CultureInfo.InvariantCulture, $"pawn {pawnId}");
+
+    private static string? ReleaseReason(Combatant c, bool tookOver, bool safeRetreat)
+    {
+        if (c.Downed) return "downed";
+        if (!c.Drafted) return "undrafted";
+        if (tookOver) return "ordered by hand";
+        if (safeRetreat) return "critically wounded in safe cover";
+        return null;
     }
 
     private async Task AskAsync(IDecisionService service, CombatSituation situation, DecisionPlan plan, int generation)

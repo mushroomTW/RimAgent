@@ -140,19 +140,20 @@ internal sealed partial class RimWorldGameWorld
     private static IEnumerable<string> ThingFacts(ThingDef def)
     {
         List<ThingDef> things = DefDatabase<ThingDef>.AllDefsListForReading;
+        List<RecipeDef> making = [.. DefDatabase<RecipeDef>.AllDefsListForReading.Where(r => r.products != null && r.products.Any(p => p.thingDef == def))];
 
-        foreach (string fact in RecipeFacts(def)) yield return fact;
+        foreach (string fact in RecipeFacts(making, def)) yield return fact;
         foreach (string fact in PlantFacts(things, def)) yield return fact;
         foreach (string fact in MineableFacts(things, def)) yield return fact;
         foreach (string fact in AnimalProductFacts(things, def)) yield return fact;
         foreach (string fact in TraderFacts(def)) yield return fact;
         foreach (string fact in IngredientFacts(def)) yield return fact;
         foreach (string fact in BuildFacts(things, def)) yield return fact;
+        if (ThingReadinessFact(def, making) is { } readiness) yield return readiness;
     }
 
-    private static IEnumerable<string> RecipeFacts(ThingDef def)
+    private static IEnumerable<string> RecipeFacts(List<RecipeDef> making, ThingDef def)
     {
-        List<RecipeDef> making = [.. DefDatabase<RecipeDef>.AllDefsListForReading.Where(r => r.products != null && r.products.Any(p => p.thingDef == def))];
         foreach (RecipeDef recipe in making.Take(MaxListedSources)) yield return RecipeFact(recipe, def);
         if (making.Count > MaxListedSources) yield return string.Create(CultureInfo.InvariantCulture, $"{making.Count - MaxListedSources} more recipes also make it.");
     }
@@ -238,7 +239,63 @@ internal sealed partial class RimWorldGameWorld
         if (products != null) yield return "Makes: " + products + ".";
         if (recipe.addsHediff != null) yield return "Adds: " + Name(recipe.addsHediff) + ".";
         if (recipe.removesHediff != null) yield return "Removes: " + Name(recipe.removesHediff) + ".";
+        if (!recipe.IsSurgery && RecipeReadinessFact(recipe) is { } readiness) yield return readiness;
     }
+
+    private static string? ThingReadinessFact(ThingDef def, List<RecipeDef> making)
+    {
+        if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap is not { } map) return null;
+        if (making.Count == 0 && !def.BuildableByPlayer) return null;
+        int? owned = def.category == ThingCategory.Item ? MapStockCount(map, def) : (int?)null;
+        List<(string Label, int Count)>? benches = making.Count > 0
+            ? CountBenches(map, making.Take(MaxListedSources).SelectMany(r => r.AllRecipeUsers))
+            : null;
+        List<(string Label, int Have, int Need)>? materials = null;
+        if (def.BuildableByPlayer && !def.CostList.NullOrEmpty())
+        {
+            materials = [.. def.CostList.Select(c => (Name(c.thingDef), MapStockCount(map, c.thingDef), c.count))];
+        }
+        else if (making.Count > 0)
+        {
+            materials = FixedIngredientStock(map, making[0]);
+        }
+        return DefLookupInfo.FormatColonyReadiness(owned, benches, materials);
+    }
+
+    private static string? RecipeReadinessFact(RecipeDef recipe)
+    {
+        if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap is not { } map) return null;
+        List<(string Label, int Count)> benches = CountBenches(map, recipe.AllRecipeUsers);
+        List<(string Label, int Have, int Need)> materials = FixedIngredientStock(map, recipe);
+        return DefLookupInfo.FormatColonyReadiness(ownedCount: null, benches, materials);
+    }
+
+    private static List<(string Label, int Count)> CountBenches(Map map, IEnumerable<ThingDef> benchDefs)
+    {
+        List<ThingDef> distinct = [.. benchDefs.Where(b => b != null).Distinct().Take(4)];
+        if (distinct.Count == 0) return [];
+        List<Building> buildings = map.listerBuildings.allBuildingsColonist;
+        return [.. distinct.Select(b => (Name(b), buildings.Count(x => x.def == b)))];
+    }
+
+    private static List<(string Label, int Have, int Need)> FixedIngredientStock(Map map, RecipeDef recipe)
+    {
+        if (recipe.ingredients.NullOrEmpty()) return [];
+        var list = new List<(string Label, int Have, int Need)>();
+        foreach (IngredientCount ing in recipe.ingredients)
+        {
+            if (!ing.IsFixedIngredient || ing.FixedIngredient == null) continue;
+            int need = ing.CountRequiredOfFor(ing.FixedIngredient, recipe);
+            if (need <= 0) continue;
+            list.Add((Name(ing.FixedIngredient), MapStockCount(map, ing.FixedIngredient), need));
+        }
+        return list;
+    }
+
+    private static int MapStockCount(Map map, ThingDef def) =>
+        def.CountAsResource
+            ? map.resourceCounter.GetCount(def)
+            : map.listerThings.ThingsOfDef(def).Sum(t => t.stackCount);
 
     private static IEnumerable<string> ResearchFacts(ResearchProjectDef def)
     {

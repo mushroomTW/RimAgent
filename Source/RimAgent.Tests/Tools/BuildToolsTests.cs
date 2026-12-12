@@ -739,6 +739,30 @@ public class BuildToolsTests
         Assert.That(registry.Descriptors.Any(d => d.Name == "get_building_info"), Is.False);
     }
 
+    [Test]
+    public void FormatColonyReadinessSummarizesStockBenchesAndShortages()
+    {
+        string craftable = DefLookupInfo.FormatColonyReadiness(
+            ownedCount: 2,
+            benches: [("Machining table", 1), ("Fabrication bench", 0)],
+            materials: [("Steel", 40, 60), ("Component", 6, 4)]);
+        Assert.That(craftable, Is.EqualTo("Colony now: 2 in stock; benches built: Machining table x1; materials: Steel 40/60 (short 20), Component 6/4."));
+
+        string missingBench = DefLookupInfo.FormatColonyReadiness(
+            ownedCount: 0,
+            benches: [("Fabrication bench", 0)],
+            materials: [("Steel", 100, 60)]);
+        Assert.That(missingBench, Is.EqualTo("Colony now: 0 in stock; missing bench: Fabrication bench; materials: Steel 100/60."));
+
+        string building = DefLookupInfo.FormatColonyReadiness(
+            ownedCount: null,
+            benches: null,
+            materials: [("Steel", 40, 100)]);
+        Assert.That(building, Is.EqualTo("Colony now: materials: Steel 40/100 (short 60)."));
+
+        Assert.That(DefLookupInfo.FormatColonyReadiness(null, [], []), Is.Null);
+    }
+
     /// <summary>把已登記的建築規格同時登記成 lookup_def 的 thing，再查詢。</summary>
     private string LookupBuilding(string name)
     {

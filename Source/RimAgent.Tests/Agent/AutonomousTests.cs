@@ -653,4 +653,28 @@ public class AutonomousRetryDetailTests
         Assert.That(scheduler.Evaluate(12000, new AutonomousSignals { HostileCount = 2, AutopilotActive = false }, config), Is.EqualTo(AutonomousTrigger.Raid));
         Assert.That(scheduler.AttemptOf(AutonomousTrigger.Raid), Is.EqualTo(1));
     }
+
+    [Test]
+    public void StrategicContextInjectsColonyPlanOnUrgentTriggersAndTruncates()
+    {
+        string raid = AutonomousPrompts.AppendStrategicContext(
+            AutonomousTrigger.Raid, "Hostiles incoming", "Snapshot line", "Killbox at (40,50)", 100);
+        Assert.That(raid, Does.Contain("Hostiles incoming").And.Contain("Killbox at (40,50)").And.Not.Contain("Snapshot line"));
+
+        string critical = AutonomousPrompts.AppendStrategicContext(
+            AutonomousTrigger.CriticalAlert, "Active alerts: Starvation", "Snapshot line", "0123456789ABCDEF", 10);
+        Assert.That(critical, Does.Contain("Active alerts: Starvation").And.Contain("0123456789…"));
+
+        string interval = AutonomousPrompts.AppendStrategicContext(
+            AutonomousTrigger.Interval, null, "Snapshot line", "Killbox at (40,50)", 100);
+        Assert.That(interval, Does.Contain("Snapshot line").And.Contain("Killbox at (40,50)"));
+
+        string reloaded = AutonomousPrompts.AppendStrategicContext(
+            AutonomousTrigger.Reloaded, "Lesson learned", "Snapshot line", "Killbox at (40,50)", 100);
+        Assert.That(reloaded, Does.Contain("Lesson learned").And.Contain("Killbox at (40,50)").And.Not.Contain("Snapshot line"));
+
+        string alert = AutonomousPrompts.AppendStrategicContext(
+            AutonomousTrigger.Alert, "Active alerts: Minor", "Snapshot line", "Killbox at (40,50)", 100);
+        Assert.That(alert, Is.EqualTo("Active alerts: Minor"));
+    }
 }

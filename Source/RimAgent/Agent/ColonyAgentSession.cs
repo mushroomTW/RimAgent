@@ -126,7 +126,7 @@ public sealed partial class ColonyAgentSession
 
         Transcript = new AgentTranscript { Observer = RecordTranscriptEntry };
         Undo = new WorkUndoStack();
-        Autopilot = new CombatAutopilot(world, () => options.DecisionService ?? DecisionServiceFactory.Create(), options.DecisionLedger);
+        Autopilot = new CombatAutopilot(world, () => options.DecisionService ?? DecisionServiceFactory.Create(), options.DecisionLedger, DecisionReports);
         ConfirmGate = new ConfirmationGate(options.Mode);
         _world = world;
         _memory = options.Memory ?? new AgentMemoryStore();

@@ -45,7 +45,7 @@ The game is showing a critical (red) alert. The active alerts are listed below; 
 ## Interval
 
 It is time to review the colony and advance the long-term plan by one concrete step.
-Maintain a concise save-scoped `colony_plan.md` (via `file_memory_write` after loading `memory_edit`) recording: target ending, current stage, key base/ship coordinates, current milestone and bottlenecks. Keep defenses and weapons scaling with wealth, prefer steady-state bills (`repeatMode="until"` or `"forever"`), and always keep a useful research project running.
+Maintain a concise save-scoped `colony_plan.md` (via `file_memory_write` after loading `memory_edit`) with key base/defense/ship coordinates near the top (so they are never truncated on raid/alert injections), followed by target ending, current stage, current milestone and bottlenecks. Keep defenses and weapons scaling with wealth, prefer steady-state bills (`repeatMode="until"` or `"forever"`), and always keep a useful research project running.
 
 ## ColonistDied
 

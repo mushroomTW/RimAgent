@@ -364,4 +364,108 @@ public class CombatAutopilotTests
         Assert.That(autopilot.IsActive, Is.False);
         Assert.That(notice, Does.Contain("Ali"));
     }
+
+    [Test]
+    public void ActionsReleasesAndEndReportIntoDecisionReportsWithoutDuplicateMoves()
+    {
+        var reports = new DecisionReports();
+        _world.Threats.Add(new ThreatInfo { Id = 900, Label = "raider", Kind = "HostilePawn", X = 30, Z = 10 });
+        int step = 0;
+        string[] picks = ["move_a", "move_a", "fall_back", "engage"];
+        _alice = new Combatant
+        {
+            PawnId = 101,
+            Name = "Ali",
+            Drafted = true,
+            Health = 0.9f,
+            Weapon = "sword",
+            Melee = true,
+            X = 10,
+            Z = 10,
+            Options =
+            [
+                new CombatOption { Key = "hold", Kind = CombatOptionKind.Hold, X = 10, Z = 10, Cover = 0f, ExposedTo = 2 },
+                new CombatOption { Key = "move_a", Kind = CombatOptionKind.Move, X = 13, Z = 10, Cover = 0.75f, ExposedTo = 1 },
+                new CombatOption { Key = "fall_back", Kind = CombatOptionKind.FallBack, X = 6, Z = 10, Cover = 0.75f, ExposedTo = 0 },
+                new CombatOption { Key = "engage", Kind = CombatOptionKind.Engage, X = 14, Z = 10, TargetId = 900, TargetLabel = "raider" }
+            ]
+        };
+        var service = new ScriptedService(_ => Pick(picks[Math.Min(step++, picks.Length - 1)], 0.9));
+        var autopilot = new CombatAutopilot(_world, () => service, reports: reports);
+        autopilot.Engage([new CombatPost { PawnId = 101, AnchorX = 10, AnchorZ = 10, Radius = 12 }], "defend");
+
+        int tick = 0;
+        for (int i = 0; i < picks.Length; i++)
+        {
+            autopilot.Update(tick);
+            autopilot.Update(tick + 1);
+            tick += CombatAutopilot.DecideEveryTicks;
+        }
+
+        // 重傷安全撤退應標明實際釋放原因。
+        var wounded = new Combatant
+        {
+            PawnId = 101,
+            Name = "Ali",
+            Drafted = true,
+            Health = 0.25f,
+            CriticallyWounded = true,
+            X = 6,
+            Z = 10,
+            Options = [new CombatOption { Key = "hold", Kind = CombatOptionKind.Hold, X = 6, Z = 10, ExposedTo = 0, Cover = 1f }]
+        };
+        _world.CombatSituationFor = _ => new CombatSituation
+        {
+            Combatants = [wounded],
+            Enemies = [new ThreatInfo { Id = 900, Label = "raider", Kind = "HostilePawn", X = 30, Z = 10 }]
+        };
+        string releaseNotice = autopilot.Update(tick);
+
+        // 重新掛上後無敵人結束，並測試顯式 ReleaseAll(reason)。
+        autopilot.Engage([new CombatPost { PawnId = 101, AnchorX = 10, AnchorZ = 10, Radius = 12 }], "defend");
+        _world.CombatSituationFor = _ => new CombatSituation { Combatants = [_alice], Enemies = [] };
+        autopilot.Update(tick + CombatAutopilot.DecideEveryTicks);
+
+        autopilot.Engage([new CombatPost { PawnId = 101, AnchorX = 10, AnchorZ = 10, Radius = 12 }], "defend");
+        autopilot.ReleaseAll("Combat autopilot stopped after an error.");
+
+        string text = reports.TakeAll();
+        Assert.That(releaseNotice, Is.EqualTo("Combat autopilot released Ali (critically wounded in safe cover)."));
+        Assert.That(text, Does.Contain("Combat autopilot moved Ali to (13,10)."));
+        Assert.That(text.Split("moved Ali to (13,10)").Length - 1, Is.EqualTo(1));
+        Assert.That(text, Does.Contain("Combat autopilot fell back Ali to (6,10)."));
+        Assert.That(text, Does.Contain("Combat autopilot ordered Ali to engage raider."));
+        Assert.That(text, Does.Contain("Combat autopilot released Ali (critically wounded in safe cover)."));
+        Assert.That(text, Does.Contain("Combat autopilot ended: no hostiles left."));
+        Assert.That(text, Does.Contain("Combat autopilot stopped after an error."));
+    }
+
+    [Test]
+    public async Task SessionPrependsAutopilotReportsToNextInstructionAndConsumesThemOnce()
+    {
+        var client = new ScriptedChatClient();
+        client.Reply("Understood.").Reply("Still clear.");
+        var service = new ScriptedService(_ => Pick("move_a", 0.9));
+        var session = new ColonyAgentSession(client, _world,
+            () => ToolPermissions.For(ToolCategory.Combat),
+            new ColonyAgentSessionOptions { DecisionService = service, Mode = () => AgentMode.Execute });
+
+        session.Autopilot.Engage([new CombatPost { PawnId = 101, AnchorX = 10, AnchorZ = 10, Radius = 12 }], "hold");
+        session.Autopilot.Update(0);
+        session.Autopilot.Update(1);
+
+        await session.SendAsync("Status?");
+        await session.SendAsync("Anything else?");
+
+        string firstSystem = string.Join("\n", client.ReceivedMessages[0].Where(m => m.Role == Microsoft.Extensions.AI.ChatRole.System).Select(m => m.Text));
+        string secondSystem = string.Join("\n", client.ReceivedMessages[1].Where(m => m.Role == Microsoft.Extensions.AI.ChatRole.System).Select(m => m.Text));
+        string firstUser = client.ReceivedMessages[0].Last(m => m.Role == Microsoft.Extensions.AI.ChatRole.User).Text;
+        string secondUser = client.ReceivedMessages[1].Last(m => m.Role == Microsoft.Extensions.AI.ChatRole.User).Text;
+        string transcriptUser = session.Transcript.Snapshot().First(e => e.Kind == TranscriptKind.User).Text;
+
+        Assert.That(firstSystem, Is.EqualTo(secondSystem));
+        Assert.That(transcriptUser, Is.EqualTo("Status?"));
+        Assert.That(firstUser, Does.Contain("<system_one_actions>").And.Contain("Combat autopilot moved Ali to (13,10)."));
+        Assert.That(secondUser, Does.Not.Contain("<system_one_actions>"));
+    }
 }

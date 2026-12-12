@@ -650,7 +650,7 @@ public partial class RimAgentGameComponent : GameComponent
         }
         catch (Exception ex)
         {
-            session.Autopilot.ReleaseAll();
+            session.Autopilot.ReleaseAll("Combat autopilot stopped after an error.");
             WarnOnce("RimAgent combat autopilot failed and was turned off: " + ex.Message);
         }
     }
