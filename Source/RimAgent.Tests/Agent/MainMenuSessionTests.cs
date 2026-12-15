@@ -18,7 +18,7 @@ public class MainMenuSessionTests
 {
     private static readonly HashSet<string> MenuTools = new(StringComparer.Ordinal)
     {
-        "list_saves", "load_save", "list_pending_choices", "choose_option", "web_search", "web_fetch", "read_tool_output", ToolPackTools.ToolName
+        "list_saves", "load_save", "list_pending_choices", "choose_option", "web_search", "web_fetch", "wiki_search", "wiki_read", "read_tool_output", ToolPackTools.ToolName
     };
 
     [Test]

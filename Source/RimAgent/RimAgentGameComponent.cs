@@ -733,6 +733,10 @@ public partial class RimAgentGameComponent : GameComponent
         () => RunLogWriter.DefaultFolder,
         message => Log.Warning("[RimAgent] " + message));
 
+    private static readonly Knowledge.WikiKnowledgeStore SharedWikiKnowledge = new(
+        () => PackRoot != null ? Path.Combine(PackRoot, Knowledge.WikiKnowledgeStore.DefaultRelativePath) : null,
+        message => Log.Warning("[RimAgent] " + message));
+
     private ColonyAgentSession CreateSession()
     {
         IChatClient client = RimLLMProvider.CreateChatClient(ColonyAgentSession.ModId);
@@ -768,7 +772,8 @@ public partial class RimAgentGameComponent : GameComponent
                     SubagentReasoning = () => settings.subagentReasoning
                 },
                 DecisionLedger = Ledger,
-                DefSemantic = SharedDefSemantic
+                DefSemantic = SharedDefSemantic,
+                WikiKnowledge = SharedWikiKnowledge
             });
         session.Reasoning = settings.reasoning;
         session.ReasoningRouting = settings.reasoningRouting;

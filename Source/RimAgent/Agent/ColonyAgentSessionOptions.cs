@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.AI;
+using RimAgent.Knowledge;
 using RimAgent.Mcp;
 using RimAgent.Tools;
 
@@ -33,4 +34,5 @@ public sealed class ColonyAgentSessionOptions
     /// <summary>主選單會話：只登錄不需要遊戲的工具，不提供 run_script。</summary>
     public bool MainMenu { get; set; }
     public DefSemanticIndex? DefSemantic { get; set; }
+    public WikiKnowledgeStore? WikiKnowledge { get; set; }
 }

@@ -52,6 +52,7 @@ public partial class ArchitectureBoundaryTests
             "產品程式碼已全面啟用 Nullable，不得再新增 #nullable disable。");
     }
 
+    [TestCase("Knowledge")]
     [TestCase("Tools")]
     [TestCase("Mcp")]
     public void DirectoryDoesNotReferenceGameApi(string directory)
