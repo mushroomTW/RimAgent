@@ -1,6 +1,6 @@
 # Empire Titles, Throne Rooms & Permits
 
-Use `lookup_def` for exact honor costs, throne room size/impressiveness thresholds, and permit definitions. See `endgame-royal` for the Royal Ascent ending sequence.
+Use `lookup_def` for exact honor costs, throne room size/impressiveness thresholds, and permit definitions. See the `endgame` skill (royal ending) for the Royal Ascent ending sequence.
 
 ## Core mechanics & formulas
 

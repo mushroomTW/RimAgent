@@ -1,13 +1,8 @@
----
-name: endgame-journey
-description: Journey ending (Core): reach a ready-made ship far away. Read when list_quests shows one or a goal mentions the journey.
----
-
 # Journey offer ending
 
 Gizmo and right-click tools: load_toolpack interact first.
 
-The offer arrives as a quest about 20 days into the game and is accepted on its own. Unlike endgame-ship, the ship already exists and nothing has to be researched.
+The offer arrives as a quest about 20 days into the game and is accepted on its own. Unlike the starship ending (`references/ship.md`), the ship already exists and nothing has to be researched.
 
 1. list_quests for the details; list_world_objects for the ship's tile.
 2. Prepare for a long trip and a long hold: food, medicine, weapons and armor. Colonists left behind do not count, so bring everyone who should leave.

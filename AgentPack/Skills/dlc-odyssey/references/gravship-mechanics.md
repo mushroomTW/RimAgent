@@ -1,6 +1,6 @@
 # Gravships: Substructure, Fuel, Launch & Anchors
 
-Use `lookup_def` for exact gravship part dimensions, thruster range stats, and fuel tank capacities. See `endgame-mechhive` for the launch UI flow (`use_gizmo` / `list_pending_choices`).
+Use `lookup_def` for exact gravship part dimensions, thruster range stats, and fuel tank capacities. See the `endgame` skill (mechhive ending) for the launch UI flow (`use_gizmo` / `list_pending_choices`).
 
 ## Core mechanics & formulas
 

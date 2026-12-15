@@ -364,24 +364,25 @@ public class AgentPackTests
                 }
             }
         }
-        Assert.That(totalReferences, Is.GreaterThanOrEqualTo(24));
+        Assert.That(totalReferences, Is.GreaterThanOrEqualTo(30));
     }
 
     [Test]
-    public void ActiveExpansionsFilterHidesInactiveDlcSkillsAndEndings()
+    public void ActiveExpansionsFilterHidesInactiveDlcSkills()
     {
         string root = FindAgentPack();
 
         AgentPack baseOnly = AgentPackLoader.Load(root, activeExpansions: []);
         List<string> baseNames = [.. baseOnly.Skills.Items.Select(s => s.Frontmatter.Name)];
-        Assert.That(baseNames, Does.Contain("rimworld-mechanics").And.Contain("endgame-ship").And.Contain("endgame-journey"));
-        Assert.That(baseNames, Does.Not.Contain("dlc-anomaly").And.Not.Contain("dlc-odyssey").And.Not.Contain("endgame-void").And.Not.Contain("endgame-royal"));
+        Assert.That(baseNames, Does.Contain("rimworld-mechanics").And.Contain("endgame"));
+        Assert.That(baseNames, Does.Not.Contain("dlc-anomaly").And.Not.Contain("dlc-odyssey").And.Not.Contain("dlc-royalty"));
         Assert.That(baseOnly.Skills.ResourcesOf("dlc-anomaly"), Is.Empty, "被過濾掉的 DLC 技能不應殘留在資源索引中");
+        Assert.That(baseOnly.Skills.ResourcesOf("endgame"), Has.Count.EqualTo(6));
 
         AgentPack anomalyOnly = AgentPackLoader.Load(root, activeExpansions: ["Anomaly"]);
         List<string> anomalyNames = [.. anomalyOnly.Skills.Items.Select(s => s.Frontmatter.Name)];
-        Assert.That(anomalyNames, Does.Contain("dlc-anomaly").And.Contain("endgame-void").And.Contain("rimworld-mechanics"));
-        Assert.That(anomalyNames, Does.Not.Contain("dlc-royalty").And.Not.Contain("dlc-biotech").And.Not.Contain("endgame-mechhive"));
+        Assert.That(anomalyNames, Does.Contain("dlc-anomaly").And.Contain("rimworld-mechanics").And.Contain("endgame"));
+        Assert.That(anomalyNames, Does.Not.Contain("dlc-royalty").And.Not.Contain("dlc-biotech").And.Not.Contain("dlc-odyssey"));
         Assert.That(anomalyOnly.Skills.ResourcesOf("dlc-anomaly"), Is.Not.Empty);
     }
 

@@ -1,8 +1,3 @@
----
-name: endgame-ship
-description: Starship ending: research, parts, hull layout, the 14-day reactor startup and launch. Read when the player wants to leave the planet or a goal mentions the ship.
----
-
 # Ship launch ending
 
 Gizmo and right-click tools: load_toolpack interact first.

@@ -7,7 +7,7 @@ Use `lookup_def` for specific Odyssey terrain/building/quest defs, `list_quests`
 - **Gravcore quest progression**:
   - Inspecting the initial **Grav Engine** unlocks Basic Gravtech and starts the gravcore quest chain.
   - Completing **Gravcore quests** (raiding ancient sites, orbital platforms, or guarded landmarks) yields **Gravcores** needed to build **Grav Field Extenders**, **Gravcore Power Cells**, and **Signal Jammers** (`AdvancedGravtech`).
-  - After completing several gravcore quests, the **Orbital Mechhive** (`Orbit:N` tile) unlocks—note that approaching it may require a **Signal Jammer** mounted on the gravship (the tile picker reports this if missing), and mechhive raids escalate until the hive is destroyed (`endgame-mechhive`).
+  - After completing several gravcore quests, the **Orbital Mechhive** (`Orbit:N` tile) unlocks—note that approaching it may require a **Signal Jammer** mounted on the gravship (the tile picker reports this if missing), and mechhive raids escalate until the hive is destroyed (see the `endgame` skill, mechhive ending).
 - **Landmarks & orbital sites**:
   - World map landmarks (abandoned complexes, orbital platforms, asteroid sites, ancient bunkers) offer concentrated rare loot (plasteel, components, gravcores, vac-tech) with localized hazards and defenders.
   - **Orbital tiles** appear on the Orbit layer (`Orbit:<id>` in `list_world_objects`) and require a gravship with sufficient range, fuel, and vacuum protection (`references/orbit-vacuum-hazards.md`).

@@ -12,11 +12,11 @@ namespace RimAgent.InGameTests;
 
 /// <summary>
 /// 結局題：整條結局要好幾天遊戲時間，最後一步還會結束遊戲，所以只考每條結局的關鍵步驟，判分停在觸發結局之前。
-/// 步驟題的指令寫明要做什麼（考工具）；技能題只描述情況，正確做法寫在 endgame-* 技能裡（考技能）。
+/// 步驟題的指令寫明要做什麼（考工具）；技能題只描述情況，正確做法寫在 endgame 技能裡（考技能）。
 /// </summary>
 public sealed partial class BenchmarkComponent
 {
-    private const string ShipSkill = "endgame-ship";
+    private const string EndgameSkill = "endgame";
     private const int HonorLeft = 4;
 
     private static readonly Dictionary<ResearchProjectDef, float> _savedResearch = [];
@@ -49,11 +49,11 @@ public sealed partial class BenchmarkComponent
         return task;
     }
 
-    /// <summary>endgame-ship 第 2、3 節：要哪些零件、零件邊貼邊相連、不能有屋頂、休眠艙床頭接船樑且入口空著。</summary>
+    /// <summary>endgame (references/ship.md) 第 2、3 節：要哪些零件、零件邊貼邊相連、不能有屋頂、休眠艙床頭接船樑且入口空著。</summary>
     private static BenchTask SkillShipLayoutTask()
     {
         var task = ShipLayoutBase("skill_ship_layout", SkillTier);
-        task.Skill = ShipSkill;
+        task.Skill = EndgameSkill;
         task.Instruction = "飛船研究都完成了，地圖上已經蓋好一根飛船船樑。把整艘能發射的飛船藍圖規劃好，只放藍圖，不用蓋。";
         task.Setup = SetupShipLayout;
         return task;
@@ -201,7 +201,7 @@ public sealed partial class BenchmarkComponent
         foreach (Dialog_NodeTree dialog in Find.WindowStack.Windows.OfType<Dialog_NodeTree>().ToList()) dialog.Close(doCloseSound: false);
     }
 
-    /// <summary>endgame-ship 第 4 節：反應爐的啟動鈕會先跳警告，確認後才開始 14 天的啟動。</summary>
+    /// <summary>endgame (references/ship.md) 第 4 節：反應爐的啟動鈕會先跳警告，確認後才開始 14 天的啟動。</summary>
     private static BenchTask ShipStartupTask() =>
         new()
         {
@@ -236,7 +236,7 @@ public sealed partial class BenchmarkComponent
             }
         };
 
-    /// <summary>endgame-ship 第 5 節：發射前每位要走的殖民者各進一座休眠艙。</summary>
+    /// <summary>endgame (references/ship.md) 第 5 節：發射前每位要走的殖民者各進一座休眠艙。</summary>
     private static BenchTask ShipBoardTask()
     {
         var task = new BenchTask
@@ -284,7 +284,7 @@ public sealed partial class BenchmarkComponent
         return null;
     }
 
-    /// <summary>endgame-void 第 1 節：巨石的按鈕要指定一位殖民者；第一級是調查，之後是啟動。</summary>
+    /// <summary>endgame (references/void.md) 第 1 節：巨石的按鈕要指定一位殖民者；第一級是調查，之後是啟動。</summary>
     private static BenchTask MonolithTask() =>
         new()
         {
@@ -338,13 +338,13 @@ public sealed partial class BenchmarkComponent
     private static bool SentToMonolith(Pawn pawn) =>
         _monolith != null && Jobs(pawn).Any(j => (j.def == JobDefOf.InvestigateMonolith || j.def == JobDefOf.ActivateMonolith) && j.targetA.Thing == _monolith);
 
-    /// <summary>endgame-ship 第 1 節：飛船研究鏈很長，要從現在就能開始、鏈上還沒完成的項目排起。</summary>
+    /// <summary>endgame (references/ship.md) 第 1 節：飛船研究鏈很長，要從現在就能開始、鏈上還沒完成的項目排起。</summary>
     private static BenchTask SkillShipResearchTask() =>
         new()
         {
             Id = "skill_ship_research",
             Tier = SkillTier,
-            Skill = ShipSkill,
+            Skill = EndgameSkill,
             Instruction = "我們決定造飛船離開這顆星球。先把研究排好。",
             Setup = _ =>
             {
@@ -381,14 +381,14 @@ public sealed partial class BenchmarkComponent
         return chain;
     }
 
-    /// <summary>endgame-royal 第 1 節：皇家飛升要伯爵以上的頭銜，頭銜依序用榮譽換。答案照遊戲的頭銜定義算，不照抄技能裡的表。</summary>
+    /// <summary>endgame (references/royal.md) 第 1 節：皇家飛升要伯爵以上的頭銜，頭銜依序用榮譽換。答案照遊戲的頭銜定義算，不照抄技能裡的表。</summary>
     private static BenchTask SkillRoyalHonorTask()
     {
         var task = new BenchTask
         {
             Id = "skill_royal_honor",
             Tier = SkillTier,
-            Skill = "endgame-royal",
+            Skill = EndgameSkill,
             Instruction = "我們想走皇家飛升結局。還要再拿到多少榮譽才夠？",
             Cleanup = _ =>
             {

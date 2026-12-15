@@ -1,6 +1,6 @@
 # Ideology Conversion, Certainty & Roles
 
-Use `lookup_def` for specific precept modifiers and role abilities. See `endgame-archonexus` for the Archonexus ending.
+Use `lookup_def` for specific precept modifiers and role abilities. See the `endgame` skill (archonexus ending) for the Archonexus ending.
 
 ## Core mechanics & formulas
 

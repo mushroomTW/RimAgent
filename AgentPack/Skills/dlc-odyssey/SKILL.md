@@ -7,7 +7,7 @@ metadata:
 
 # Odyssey DLC Mechanics Index
 
-Use `read_skill_resource` with `skillName="dlc-odyssey"` and one of the paths below. Use `lookup_def` for gravship part sizes/costs, thruster range bonuses, and vacsuit stats. See `endgame-mechhive` for the Mechhive ending walkthrough.
+Use `read_skill_resource` with `skillName="dlc-odyssey"` and one of the paths below. Use `lookup_def` for gravship part sizes/costs, thruster range bonuses, and vacsuit stats. See the `endgame` skill (mechhive ending) for the Mechhive ending walkthrough.
 
 | Resource | When to read |
 | --- | --- |

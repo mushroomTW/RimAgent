@@ -7,7 +7,7 @@ metadata:
 
 # Anomaly DLC Mechanics Index
 
-Use `read_skill_resource` with `skillName="dlc-anomaly"` and one of the paths below. Use `lookup_def` for specific entity stats, ritual shard costs, or Anomaly buildings. See `endgame-void` for the Void ending sequence.
+Use `read_skill_resource` with `skillName="dlc-anomaly"` and one of the paths below. Use `lookup_def` for specific entity stats, ritual shard costs, or Anomaly buildings. See the `endgame` skill (void ending) for the Void ending sequence.
 
 | Resource | When to read |
 | --- | --- |

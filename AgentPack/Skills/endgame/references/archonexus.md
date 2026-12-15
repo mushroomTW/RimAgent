@@ -1,10 +1,3 @@
----
-name: endgame-archonexus
-description: Archonexus ending (Ideology DLC). Read when a quest or goal mentions the archonexus.
-metadata:
-  expansion: Ideology
----
-
 # Archonexus ending
 
 Gizmo and right-click tools: load_toolpack interact first.

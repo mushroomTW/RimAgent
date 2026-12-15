@@ -1,13 +1,13 @@
 # Void Monolith & Dark Research
 
-Use `lookup_def` for dark research prerequisites and shard/bioferrite recipes. See `endgame-void` for the full Void ending walkthrough.
+Use `lookup_def` for dark research prerequisites and shard/bioferrite recipes. See the `endgame` skill (void ending) for the full Void ending walkthrough.
 
 ## Core mechanics & formulas
 
 - **Monolith tiers**:
   - **Level 0 (Dormant)**: Minimal Anomaly incidents; activate once to start **Level 1** (unlocks **Basic** dark research and tier-1 entities).
   - **Level 2**: Unlocks **Advanced** dark research and tier-2 threats (Revenants, Metalhorrors, Nociosphere, Devourers, Pit Gates, Unnatural Darkness). Do not activate Level 2 until your colony has strong combat gear, medical capacity, and high-strength containment cells.
-  - **Level 3**: Triggers the Void Awakening endgame sequence (`endgame-void`).
+  - **Level 3**: Triggers the Void Awakening endgame sequence (see the `endgame` skill, void ending).
 - **Dark research**:
   - Progresses **only by studying contained entities or Anomaly objects** (monolith, unnatural corpse, cube, etc.), **not** at standard research benches.
   - Assign high-Intellectual colonists to **`Dark Study`** work priority. Each entity has a study cooldown and contributes either Basic or Advanced dark knowledge depending on entity tier.

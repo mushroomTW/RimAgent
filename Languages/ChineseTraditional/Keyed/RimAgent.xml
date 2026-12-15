@@ -359,18 +359,8 @@
   <RimAgent.Skill.colony-progression.Desc>「接下來做什麼」、閒時例行檢查、研究選擇與長期規劃：依殖民地階段挑下一個目標。</RimAgent.Skill.colony-progression.Desc>
   <RimAgent.Skill.defense-building.Label>防禦工事</RimAgent.Skill.defense-building.Label>
   <RimAgent.Skill.defense-building.Desc>在襲擊來之前蓋防禦：隘口、殺戮箱、沙袋、砲塔、陷阱與迫擊砲，依殖民地財富規劃規模。</RimAgent.Skill.defense-building.Desc>
-  <RimAgent.Skill.endgame-archonexus.Label>結局：Archonexus</RimAgent.Skill.endgame-archonexus.Label>
-  <RimAgent.Skill.endgame-archonexus.Desc>Archonexus 結局（Ideology DLC）：累積財富、帶殖民地遷移三次，最後啟動核心。</RimAgent.Skill.endgame-archonexus.Desc>
-  <RimAgent.Skill.endgame-journey.Label>結局：遠方飛船</RimAgent.Skill.endgame-journey.Label>
-  <RimAgent.Skill.endgame-journey.Desc>前往遠方現成飛船的結局（本體）：抵達任務中的飛船並離開星球。</RimAgent.Skill.endgame-journey.Desc>
-  <RimAgent.Skill.endgame-mechhive.Label>結局：機械巢</RimAgent.Skill.endgame-mechhive.Label>
-  <RimAgent.Skill.endgame-mechhive.Desc>機械巢結局（Odyssey DLC）：建造並駕駛重力船，循重力核心任務前往軌道機械巢，摧毀 Cerebrex 核心。</RimAgent.Skill.endgame-mechhive.Desc>
-  <RimAgent.Skill.endgame-royal.Label>結局：皇家飛升</RimAgent.Skill.endgame-royal.Label>
-  <RimAgent.Skill.endgame-royal.Desc>皇家飛升結局（Royalty DLC）：取得帝國伯爵爵位、接待星系長並搭皇家穿梭機離開。</RimAgent.Skill.endgame-royal.Desc>
-  <RimAgent.Skill.endgame-ship.Label>結局：建造飛船</RimAgent.Skill.endgame-ship.Label>
-  <RimAgent.Skill.endgame-ship.Desc>自建飛船離開星球：研究、零件、材料、船體配置、在襲擊下撐過 14 天反應爐啟動，然後發射。</RimAgent.Skill.endgame-ship.Desc>
-  <RimAgent.Skill.endgame-void.Label>結局：虛空</RimAgent.Skill.endgame-void.Label>
-  <RimAgent.Skill.endgame-void.Desc>虛空結局（Anomaly DLC）：喚醒巨石碑、研究實體、進入虛空，最後擁抱或切斷連結。</RimAgent.Skill.endgame-void.Desc>
+  <RimAgent.Skill.endgame.Label>通關結局</RimAgent.Skill.endgame.Label>
+  <RimAgent.Skill.endgame.Desc>各種通關結局路線（自建飛船、遠方飛船、皇家飛升、Archonexus、虛空、機械巢）：先讀索引再依目標查看對應結局步驟。</RimAgent.Skill.endgame.Desc>
   <RimAgent.Skill.food-security.Label>糧食安全</RimAgent.Skill.food-security.Label>
   <RimAgent.Skill.food-security.Desc>缺糧、糧食問題、農田或狩獵規劃：算出糧食還能撐幾天並補足缺口。</RimAgent.Skill.food-security.Desc>
   <RimAgent.Skill.medical-triage.Label>醫療分診</RimAgent.Skill.medical-triage.Label>

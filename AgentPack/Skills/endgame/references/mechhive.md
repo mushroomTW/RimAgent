@@ -1,10 +1,3 @@
----
-name: endgame-mechhive
-description: Mechhive ending (Odyssey DLC): fly a gravship to the orbital mechhive. Read when a goal mentions the gravship, mechhive or Cerebrex.
-metadata:
-  expansion: Odyssey
----
-
 # Mechhive ending
 
 Gizmo and right-click tools: load_toolpack interact first.

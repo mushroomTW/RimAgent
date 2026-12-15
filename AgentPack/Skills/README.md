@@ -7,7 +7,7 @@ Changes take effect when you reload a save or start a new game.
 ## Built-in Skills
 
 - **Everyday play:** `raid-defense`, `defense-building`, `food-security`, `mood-management`, `work-assignment`, `medical-triage`, `seasonal-prep`, `colony-progression`.
-- **Endings:** `endgame-ship`, `endgame-journey`, `endgame-archonexus`, `endgame-royal`, `endgame-void`, `endgame-mechhive`.
+- **Endings:** `endgame` (`SKILL.md` index with per-ending guides in `references/`: `ship.md`, `journey.md`, `archonexus.md`, `royal.md`, `void.md`, `mechhive.md`).
 - **Mechanics & DLC reference wiki:** `rimworld-mechanics`, `dlc-royalty`, `dlc-ideology`, `dlc-biotech`, `dlc-anomaly`, `dlc-odyssey`. Each `SKILL.md` acts as a domain index; detailed topic pages live in `references/*.md` and are loaded on demand with `read_skill_resource`.
 
 ## Adding a Skill
