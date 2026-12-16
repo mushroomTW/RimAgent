@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using RimAgent.Agent;
-using RimLLM_Framework;
+using RimLLM;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -113,7 +113,7 @@ public partial class Window_Agent : Window
         /// <summary>工具摘要列或群組摘要列後面畫盾牌：決策模型審過這次（或這組裡的）工具呼叫。</summary>
         public bool Reviewed;
         public bool TurnStart;
-        public RimLLM_Framework.Mod.RimLLMMarkdownTable? Table;
+        public RimLLM.Mod.RimLLMMarkdownTable? Table;
         public List<NextStepChip>? NextStepChips;
     }
 

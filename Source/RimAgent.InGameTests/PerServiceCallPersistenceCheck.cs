@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using RimAgent.Agent;
-using RimLLM_Framework;
+using RimLLM;
 using Verse;
 
 namespace RimAgent.InGameTests;

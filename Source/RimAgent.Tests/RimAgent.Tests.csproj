@@ -68,8 +68,8 @@
       <HintPath>$(RimWorldDir)Waylith.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <Reference Include="RimLLM Framework">
-      <HintPath>$(RimLLMDir)RimLLM Framework.dll</HintPath>
+    <Reference Include="RimLLM">
+      <HintPath>$(RimLLMDir)RimLLM.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="Microsoft.Extensions.AI">

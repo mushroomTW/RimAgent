@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using RimLLM_Framework;
+using RimLLM;
 using TypeSafeAI;
 
 namespace RimAgent.Agent;
@@ -59,7 +59,7 @@ public sealed class TypeSafeDecisionService : IDecisionService
         {
             string? provider = _providerId?.Invoke();
             string? model = _model?.Invoke();
-            // 未指定供應商時走 EvaluateAsync，才能使用 RimLLM Framework 的決策備援鏈；
+            // 未指定供應商時走 EvaluateAsync，才能使用 RimLLM 的決策備援鏈；
             // 呼叫端明確指定供應商時才走 EvaluateWithProviderAsync（依框架契約不換家）。
             return await (string.IsNullOrWhiteSpace(provider)
                 ? client.EvaluateAsync(state, questionSet, model, cancellationToken)

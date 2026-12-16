@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using RimLLM_Framework.Mod;
+using RimLLM.Mod;
 
 namespace RimAgent.UI;
 

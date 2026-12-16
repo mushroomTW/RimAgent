@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using RimAgent.Agent;
-using RimLLM_Framework;
-using RimLLM_Framework.Api;
+using RimLLM;
+using RimLLM.Api;
 
 namespace RimAgent.Tools;
 

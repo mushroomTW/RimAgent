@@ -487,7 +487,7 @@ public partial class Window_Agent
             line.PlainText = string.Empty;
             return;
         }
-        var segments = RimLLM_Framework.Mod.RimLLMMarkdownTable.Split(line.Text);
+        var segments = RimLLM.Mod.RimLLMMarkdownTable.Split(line.Text);
         IReadOnlyList<string[]>? rows = segments.Count > 0 ? segments[0].Rows : null;
         if (rows == null || rows.Count == 0)
         {
@@ -495,7 +495,7 @@ public partial class Window_Agent
             line.PlainText = string.Empty;
             return;
         }
-        line.Table = RimLLM_Framework.Mod.RimLLMMarkdownTable.Layout(rows, width, RenderCell);
+        line.Table = RimLLM.Mod.RimLLMMarkdownTable.Layout(rows, width, RenderCell);
         line.Height = line.Table.Height;
         line.PlainText = line.Table.PlainText;
     }
@@ -600,7 +600,7 @@ public partial class Window_Agent
         try
         {
             // 先把 $...$／$$...$$ 數學轉成易讀純文字：框架的 Markdig 管線沒有數學擴充。
-            string? rich = RimLLM_Framework.Mod.RimLLMMarkdown.ToRichText(LatexMath.ConvertMath(text));
+            string? rich = RimLLM.Mod.RimLLMMarkdown.ToRichText(LatexMath.ConvertMath(text));
             _markdownAvailable = true;
             return rich ?? text;
         }
@@ -628,7 +628,7 @@ public partial class Window_Agent
             // 病態輸入讓數學轉換逾時：這格就照原文顯示，不讓例外冒到繪製迴圈。
             math = cell;
         }
-        return ColorTagPrefix + TextHex + ">" + RimLLM_Framework.Mod.RimLLMMarkdown.CellToRichText(math) + ColorTagClose;
+        return ColorTagPrefix + TextHex + ">" + RimLLM.Mod.RimLLMMarkdown.CellToRichText(math) + ColorTagClose;
     }
 
     private sealed class TextCache<TKey>

@@ -5,7 +5,7 @@
 **出貨說明**：
 - SmashTools 採用 bundled DLL 方式隨 RimAgent 發行（複製至 `Assemblies/`）。
 - 玩家無需安裝額外前置 Mod。
-- 不複製 RimWorld 遊戲根目錄或 RimLLM Framework 已提供的組件（如 Harmony、System.*、UnityStubs、Waylith 等）。
+- 不複製 RimWorld 遊戲根目錄或 RimLLM 已提供的組件（如 Harmony、System.*、UnityStubs、Waylith 等）。
 - 於 Mod 載入時由 RimWorld 自動實例化 `ProjectSetup` (Verse.Mod) 與執行 `ProjectStartup` ([StaticConstructorOnStartup])，確保初始化恰好一次。
 
 來源：上游 https://github.com/SmashPhil/SmashTools ，develop 分支 commit `be9eb6fe762d9762e09faee20005db12ca9592b0`。

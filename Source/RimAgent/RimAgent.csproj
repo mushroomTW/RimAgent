@@ -16,7 +16,7 @@
     <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <!--
-      RimAgent 只出貨自己與必要擴充之 DLL。MEAI 與其相依全部由 RimLLM Framework 的 Assemblies/ 提供，
+      RimAgent 只出貨自己與必要擴充之 DLL。MEAI 與其相依全部由 RimLLM 的 Assemblies/ 提供，
       與框架共用相同的 MEAI 組件身分，避免重複載入造成 IChatClient 型別不相容。
       因此絕不開 CopyLocalLockFileAssemblies，套件一律 ExcludeAssets="runtime"。
     -->
@@ -35,10 +35,10 @@
     </Reference>
   </ItemGroup>
 
-  <!-- RimLLM Framework 組件參考（由框架出貨，Private=false 不複製） -->
+  <!-- RimLLM 組件參考（由框架出貨，Private=false 不複製） -->
   <ItemGroup>
-    <Reference Include="RimLLM Framework">
-      <HintPath>$(RimLLMDir)RimLLM Framework.dll</HintPath>
+    <Reference Include="RimLLM">
+      <HintPath>$(RimLLMDir)RimLLM.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Microsoft.Extensions.AI">
@@ -116,11 +116,11 @@
                                  Condition="!$([System.String]::Copy('%(PackageReference.ExcludeAssets)').ToLowerInvariant().Contains('runtime')) and !$([System.String]::Copy('%(PackageReference.ExcludeAssets)').ToLowerInvariant().Contains('all'))" />
     </ItemGroup>
     <Error Condition="'@(_PackageWithRuntimeAssets)' != ''"
-           Text="PackageReference without ExcludeAssets=&quot;runtime&quot;: @(_PackageWithRuntimeAssets). RimAgent must not ship package DLLs that the game or RimLLM Framework already provide; add ExcludeAssets=&quot;runtime&quot; and, if RimAgent really ships it, add the DLL to CopyAgentFrameworkAssemblies." />
+           Text="PackageReference without ExcludeAssets=&quot;runtime&quot;: @(_PackageWithRuntimeAssets). RimAgent must not ship package DLLs that the game or RimLLM already provide; add ExcludeAssets=&quot;runtime&quot; and, if RimAgent really ships it, add the DLL to CopyAgentFrameworkAssemblies." />
     <Error Condition="'$(CopyLocalLockFileAssemblies)' == 'true'"
-           Text="CopyLocalLockFileAssemblies must stay false: loading a second copy of MEAI makes IChatClient types incompatible with RimLLM Framework." />
+           Text="CopyLocalLockFileAssemblies must stay false: loading a second copy of MEAI makes IChatClient types incompatible with RimLLM." />
     <Error Condition="!Exists('$(RimLLMDir)Microsoft.Extensions.AI.dll')"
-           Text="RimLLM Framework's Microsoft.Extensions.AI.dll was not found at $(RimLLMDir). Install or build RimLLM Framework first; RimAgent compiles against the DLL it ships." />
+           Text="RimLLM's Microsoft.Extensions.AI.dll was not found at $(RimLLMDir). Install or build RimLLM first; RimAgent compiles against the DLL it ships." />
     <GetAssemblyIdentity AssemblyFiles="$(RimLLMDir)Microsoft.Extensions.AI.dll">
       <Output TaskParameter="Assemblies" ItemName="_FrameworkMeaiIdentity" />
     </GetAssemblyIdentity>
@@ -133,7 +133,7 @@
       <_FrameworkMeaiCore>$([System.Version]::Parse($(_FrameworkMeaiVersion)).ToString(2))</_FrameworkMeaiCore>
     </PropertyGroup>
     <Error Condition="'$(_MeaiPackageCore)' != '$(_FrameworkMeaiCore)'"
-           Text="Microsoft.Extensions.AI PackageReference is $(_MeaiPackageVersion) but RimLLM Framework ships $(_FrameworkMeaiVersion). Set the PackageReference to the framework's version, then re-check Microsoft.Agents.AI / ModelContextProtocol.Core dependencies (see AGENTS.md)." />
+           Text="Microsoft.Extensions.AI PackageReference is $(_MeaiPackageVersion) but RimLLM ships $(_FrameworkMeaiVersion). Set the PackageReference to the framework's version, then re-check Microsoft.Agents.AI / ModelContextProtocol.Core dependencies (see AGENTS.md)." />
   </Target>
 
   <Target Name="CopyAgentFrameworkAssemblies" AfterTargets="Build">

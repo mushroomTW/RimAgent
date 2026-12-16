@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RimAgent.Agent;
 using RimAgent.UI;
-using RimLLM_Framework;
+using RimLLM;
 using RimWorld;
 using UnityEngine;
 using Verse;

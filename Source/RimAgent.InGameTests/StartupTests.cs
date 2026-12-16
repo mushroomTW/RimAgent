@@ -27,7 +27,7 @@ namespace RimAgent.InGameTests;
 #pragma warning disable MA0036, S1118 // 類別不能改成 static，也不能為此宣告私有建構式
 internal sealed partial class StartupTests
 {
-    private const string FrameworkPackageId = "GreenMushroom.RimLLMFramework";
+    private const string FrameworkPackageId = "GreenMushroom.RimLLM";
     private const string RimAgentModNotLoaded = "RimAgentMod is not loaded";
 
     /// <summary>
@@ -94,7 +94,7 @@ internal sealed partial class StartupTests
     }
 
     /// <summary>
-    /// RimAgent 與 RimLLM Framework 出貨的 DLL 在 AppDomain 裡各只有一份：
+    /// RimAgent 與 RimLLM 出貨的 DLL 在 AppDomain 裡各只有一份：
     /// 第二份 MEAI 會讓 IChatClient 等型別轉換全部失敗（RimAgent.csproj 的出貨白名單就是為此而設）。
     /// </summary>
     [Test]
@@ -104,13 +104,13 @@ internal sealed partial class StartupTests
         ModContentPack agent = TestHelpers.RimAgentContent;
         ModContentPack framework = TestHelpers.ModByPackageId(FrameworkPackageId);
         Expect.IsNotNull(agent, "RimAgent is not loaded");
-        Expect.IsNotNull(framework, "RimLLM Framework is not loaded");
+        Expect.IsNotNull(framework, "RimLLM is not loaded");
         if (agent == null || framework == null) return;
 
         List<string> agentNames = TestHelpers.ShippedAssemblyNames(agent);
         List<string> frameworkNames = TestHelpers.ShippedAssemblyNames(framework);
         foreach (string name in agentNames.Intersect(frameworkNames, StringComparer.OrdinalIgnoreCase))
-            failures.Add($"{name}: shipped by both RimAgent and RimLLM Framework");
+            failures.Add($"{name}: shipped by both RimAgent and RimLLM");
 
         ILookup<string, Assembly> byName = AppDomain.CurrentDomain.GetAssemblies()
             .ToLookup(a => a.GetName().Name, StringComparer.OrdinalIgnoreCase);

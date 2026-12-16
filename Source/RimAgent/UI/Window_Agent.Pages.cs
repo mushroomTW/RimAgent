@@ -207,7 +207,7 @@ public partial class Window_Agent
     {
         public string? Rich;
         public IReadOnlyList<string[]>? Rows;
-        public RimLLM_Framework.Mod.RimLLMMarkdownTable? Table;
+        public RimLLM.Mod.RimLLMMarkdownTable? Table;
         public float Width = -1f;
         public float Height;
     }
@@ -232,7 +232,7 @@ public partial class Window_Agent
             if (!Mathf.Approximately(block.Width, width))
             {
                 block.Width = width;
-                if (block.Rows != null) block.Table = RimLLM_Framework.Mod.RimLLMMarkdownTable.Layout(block.Rows, width, RenderCell);
+                if (block.Rows != null) block.Table = RimLLM.Mod.RimLLMMarkdownTable.Layout(block.Rows, width, RenderCell);
                 block.Height = block.Table?.Height ?? MeasureRichHeight(block.Rich ?? string.Empty, width);
             }
             var rect = new Rect(x, y, width, block.Height);
@@ -246,7 +246,7 @@ public partial class Window_Agent
     private static List<MarkdownBlock> ParseMarkdown(string markdown)
     {
         var blocks = new List<MarkdownBlock>();
-        foreach (RimLLM_Framework.Mod.RimLLMMarkdownSegment segment in RimLLM_Framework.Mod.RimLLMMarkdownTable.Split(ReplyMarkdown.EscapeAngleBrackets(markdown)))
+        foreach (RimLLM.Mod.RimLLMMarkdownSegment segment in RimLLM.Mod.RimLLMMarkdownTable.Split(ReplyMarkdown.EscapeAngleBrackets(markdown)))
         {
             if (segment.IsTable && segment.Rows is { Count: > 0 } rows)
             {

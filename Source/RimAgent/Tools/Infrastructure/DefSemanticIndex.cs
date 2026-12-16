@@ -19,7 +19,7 @@ namespace RimAgent.Tools;
 public sealed class DefSemanticIndex
 {
     private const string CachePrefix = "def-embeddings-";
-    // RimLLM Framework RimLLMEmbeddingService.ComputeEmbeddingsCoreAsync：沒選嵌入供應商時丟的訊息；這是玩家的選擇，不必警告。
+    // RimLLM RimLLMEmbeddingService.ComputeEmbeddingsCoreAsync：沒選嵌入供應商時丟的訊息；這是玩家的選擇，不必警告。
     private const string NotConfiguredMessage = "No embedding provider is configured";
 
     private readonly Func<IEmbeddingGenerator<string, Embedding<float>>> _createGenerator;

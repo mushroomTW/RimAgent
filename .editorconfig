@@ -1,4 +1,4 @@
-# RimAgent 與 RimLLM Framework 共用的程式碼風格設定。
+# RimAgent 與 RimLLM 共用的程式碼風格設定。
 # 兩個儲存庫的此檔案內容須保持一致，修改時請同步。
 # 規則嚴重性一律以 dotnet_diagnostic.<ID>.severity 指定，
 # 因為選項尾端的「:severity」寫法只有 IDE 會讀，建置（EnforceCodeStyleInBuild）不會採用。
@@ -145,7 +145,7 @@ dotnet_diagnostic.VSTHRD003.severity = none
 dotnet_diagnostic.VSTHRD200.severity = none
 
 # .NET 內建分析器（AnalysisMode = Recommended）：關閉與 RimWorld 慣例或既有公開 API 衝突的規則
-# CA1707（名稱不可含底線）：RimWorld 慣例的 Dialog_／Window_／MainButtonWorker_ 前綴，與 RimLLM_Framework 命名空間
+# CA1707（名稱不可含底線）：RimWorld 慣例的 Dialog_／Window_／MainButtonWorker_ 前綴，與 RimLLM 命名空間
 dotnet_diagnostic.CA1707.severity = none
 # CA1051（不可公開執行個體欄位）：RimWorld 的 Def 與 Scribe 存檔需要公開欄位
 dotnet_diagnostic.CA1051.severity = none

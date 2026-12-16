@@ -24,7 +24,7 @@
     <PackageReference Include="A2A.AspNetCore" Version="$(A2AVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="A2A.Grpc" Version="$(A2AVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="Grpc.AspNetCore.Server" Version="$(GrpcVersion)" ExcludeAssets="runtime" />
-    <!-- MEAI 由 RimLLM Framework 出貨，版本對齊框架那份。 -->
+    <!-- MEAI 由 RimLLM 出貨，版本對齊框架那份。 -->
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="$(ExtensionsAiAbstractionsVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="Google.Protobuf" Version="$(ProtobufVersion)" ExcludeAssets="runtime" />
     <!-- 遊戲沒有 ASP.NET Core 共用框架：執行期 DLL 從同版本的 runtime pack 取出，隨 Mod 出貨到 A2A/。 -->
@@ -32,7 +32,7 @@
   </ItemGroup>
 
   <!--
-    出貨白名單：RimAgent.A2A.dll 的組件參考封閉集合，扣掉遊戲根目錄、RimLLM Framework 與 RimAgent Assemblies/ 已有的。
+    出貨白名單：RimAgent.A2A.dll 的組件參考封閉集合，扣掉遊戲根目錄、RimLLM 與 RimAgent Assemblies/ 已有的。
     A2AShippingTests 會檢查 A2A/ 內每個 DLL 的參考都解析得到、且沒有與其他來源重複；升級套件後照它的失敗訊息增減。
   -->
   <PropertyGroup>

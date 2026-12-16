@@ -10,7 +10,7 @@ using RimAgent.Agent;
 using RimAgent.Game;
 using RimAgent.Mcp;
 using RimAgent.Tools;
-using RimLLM_Framework;
+using RimLLM;
 using Verse;
 
 namespace RimAgent;

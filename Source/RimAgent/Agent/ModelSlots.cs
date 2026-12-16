@@ -4,8 +4,8 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
-using RimLLM_Framework;
-using RimLLM_Framework.Api;
+using RimLLM;
+using RimLLM.Api;
 
 namespace RimAgent.Agent;
 

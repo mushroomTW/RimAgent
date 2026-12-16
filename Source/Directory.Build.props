@@ -22,7 +22,7 @@
     <WorkshopDir>$([MSBuild]::EnsureTrailingSlash('$(WorkshopDir)'))</WorkshopDir>
     <HarmonyDll Condition="'$(HarmonyDll)' == ''">$(WorkshopDir)2009463077\1.7\Assemblies\0Harmony.dll</HarmonyDll>
     <RimLLMDir Condition="'$(RimLLMDir)' == '' and '$(RIMLLM_DIR)' != ''">$(RIMLLM_DIR)</RimLLMDir>
-    <RimLLMDir Condition="'$(RimLLMDir)' == ''">$(MSBuildThisFileDirectory)..\..\RimLLM Framework\Assemblies\</RimLLMDir>
+    <RimLLMDir Condition="'$(RimLLMDir)' == ''">$(MSBuildThisFileDirectory)..\..\RimLLM\Assemblies\</RimLLMDir>
     <RimLLMDir>$([MSBuild]::EnsureTrailingSlash('$(RimLLMDir)'))</RimLLMDir>
     <DevToolsDll Condition="'$(DevToolsDll)' == ''">$(MSBuildThisFileDirectory)Libs\DevTools\DevTools.dll</DevToolsDll>
     <SmashToolsDir Condition="'$(SmashToolsDir)' == '' and '$(SMASHTOOLS_DIR)' != ''">$(SMASHTOOLS_DIR)</SmashToolsDir>

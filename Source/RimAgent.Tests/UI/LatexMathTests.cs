@@ -77,7 +77,7 @@ public class LatexMathTests
     [Test]
     public void RenderedRichTextContainsNoRawMath()
     {
-        string rendered = RimLLM_Framework.Mod.RimLLMMarkdown.ToRichText(
+        string rendered = RimLLM.Mod.RimLLMMarkdown.ToRichText(
             LatexMath.ConvertMath("平均情況為 $O(n \\log n)$，最差為 $O(n^2)$。"));
         Assert.That(rendered, Does.Contain("O(n log n)"));
         Assert.That(rendered, Does.Contain("O(n²)"));

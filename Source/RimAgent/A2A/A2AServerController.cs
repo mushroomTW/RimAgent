@@ -7,7 +7,7 @@ using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using RimAgent.Agent;
-using RimLLM_Framework.Core;
+using RimLLM.Core;
 using Verse;
 
 namespace RimAgent.A2A;

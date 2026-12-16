@@ -1,7 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using RimAgent.UI;
-using RimLLM_Framework.Mod;
+using RimLLM.Mod;
 
 namespace RimAgent.Tests;
 

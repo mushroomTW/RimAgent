@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using RimAgent.Agent;
-using RimLLM_Framework;
+using RimLLM;
 using RimWorld;
 using UnityEngine;
 using Verse;

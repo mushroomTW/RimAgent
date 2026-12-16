@@ -17,7 +17,7 @@
 **RimWorld 1.7** &nbsp;·&nbsp; **88 項工具** &nbsp;·&nbsp; **主動照顧** &nbsp;·&nbsp; **支援 MCP 擴充**
 
 [![RimWorld 1.7](https://img.shields.io/badge/RimWorld-1.7-10b981.svg?style=flat)](#先決條件)
-[![RimLLM Framework](https://img.shields.io/badge/RimLLM_Framework-%E2%89%A5_2026.11.24.2-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
+[![RimLLM](https://img.shields.io/badge/RimLLM-%E2%89%A5_2026.12.16.1-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512bd4.svg?style=flat)](#建置)
 
 </div>
@@ -33,16 +33,16 @@
 ### 先決條件
 
 - **RimWorld 1.7**
-- **[RimLLM Framework](https://github.com/mushroomTW/RimLLM-Framework)**（版本需求 **2026.11.24.2 或更高**，以支援原生工具呼叫與決策模型）
-- **模組載入順序：** `RimAgent` 必須排列於 `RimLLM Framework` **之後**載入。
+- **[RimLLM](https://github.com/mushroomTW/RimLLM-Framework)**（版本需求 **2026.12.16.1 或更高**，以支援原生工具呼叫與決策模型）
+- **模組載入順序：** `RimAgent` 必須排列於 `RimLLM` **之後**載入。
 
 > [!IMPORTANT]
-> 所有底層大型語言模型（LLM）連線配置（API 供應商、金鑰、模型挑選、備援鏈與 Token 預算）皆在 **RimLLM Framework** 模組設定中管理。RimAgent 專注於提供殖民地操作工具與類別權限開關。
+> 所有底層大型語言模型（LLM）連線配置（API 供應商、金鑰、模型挑選、備援鏈與 Token 預算）皆在 **RimLLM** 模組設定中管理。RimAgent 專注於提供殖民地操作工具與類別權限開關。
 
 ### 入門步驟
 
-1. 安裝並啟用 **RimLLM Framework** 與 **RimAgent**，確保 RimAgent 排在框架之後載入。
-2. 前往 **模組設定 > RimLLM Framework**，配置支援的模型供應商與連線憑證。
+1. 安裝並啟用 **RimLLM** 與 **RimAgent**，確保 RimAgent 排在框架之後載入。
+2. 前往 **模組設定 > RimLLM**，配置支援的模型供應商與連線憑證。
 3. 載入存檔或開新遊戲，點擊底部導覽列上的精簡 **Agent** 圖示開啟助手視窗。初次使用建議選擇 **確認** 模式，可在每次命令執行前預覽具體動作。
 4. 輸入指令（例如「殖民地現在狀況如何？」、「把 Alice 的就醫優先度設為 1」或「徵召所有人並移動到 (25, 30)」），按下 **發送** 或 Enter。
 
@@ -97,7 +97,7 @@
 
 ## 決策模型（選用）
 
-在 **RimLLM Framework 的 Decision 分頁**中配置專用決策模型後，RimAgent 會將其運用於高頻、低延遲的結構化評判場景。這類任務的可能選項固定且無需生成長文本，因此比通用對話模型更便宜、反應更迅捷：
+在 **RimLLM 的 Decision 分頁**中配置專用決策模型後，RimAgent 會將其運用於高頻、低延遲的結構化評判場景。這類任務的可能選項固定且無需生成長文本，因此比通用對話模型更便宜、反應更迅捷：
 
 - **自動模式風險判定：** 代替原本每步呼叫通用對話模型進行安全分類的做法，改由決策模型快速評判「該操作是否易於復原」與「是否為玩家明確要求」。評判依據內建於模組中。
 - **長期目標完成審計：** 當 Agent 宣告 `/goal` 已達成時，決策模型會獨立進行客觀核對：是否所有步驟均已落實、是否仍有 Agent 可自主處理的遺漏、或是否遭遇必須由玩家介入的外部障礙。未通過審計的目標不會被草率移除，而是維持執行並要求 Agent 提供進一步驗證證據。
@@ -186,7 +186,7 @@ Agent 單次可指派最多四項獨立任務說明；每項任務均在全新�
 ## 運作架構
 
 ```text
-玩家指令 → ColonyAgentSession → RimLLM Framework 模型 → 殖民地工具 → IGameWorld → RimWorld
+玩家指令 → ColonyAgentSession → RimLLM 模型 → 殖民地工具 → IGameWorld → RimWorld
 ```
 
 模型取得的可用工具清單由當前執行模式與類別權限即時篩選決定；啟用子代理類別時，注入 `delegate_task` 以透過獨立模型呼叫協同運作。專案採用兩大抽象介面，確保核心邏輯無需啟動 RimWorld 即可進行高覆蓋率自動化測試：
@@ -209,7 +209,7 @@ Release 建置會將產物輸出至 `Assemblies/RimAgent.dll`，並一併複製�
 - **隨附 SmashTools 組件：** `SmashTools.dll`、`CoreLib.dll`。
 - **Agent Framework 與 MCP SDK 組件：** `Microsoft.Agents.AI`、`Microsoft.Agents.AI.Abstractions`、`Microsoft.Extensions.AI.Evaluation`、`Microsoft.Extensions.Compliance.Abstractions`、`Microsoft.Extensions.VectorData.Abstractions`、`Microsoft.Extensions.FileSystemGlobbing`、`ModelContextProtocol.Core`。
 
-RimWorld 1.7 原生具備 `System.Collections.Immutable`、`Microsoft.Bcl.Memory` 與 `Microsoft.Extensions.ObjectPool`，`HashCode` 則由 .NET 10 執行階段原生提供。RimWorld 在遊戲啟動時會透過 `Assembly.GetTypes()` 與 `GetFields()` 掃描所有組件，因此所有基底型別與欄位依賴均能完美解析。本專案預設透過相對路徑 `../RimLLM Framework/Assemblies` 引用框架組件（非預設目錄時可透過建置參數 `/p:RimLLMDir=<路徑>` 自訂覆寫）。
+RimWorld 1.7 原生具備 `System.Collections.Immutable`、`Microsoft.Bcl.Memory` 與 `Microsoft.Extensions.ObjectPool`，`HashCode` 則由 .NET 10 執行階段原生提供。RimWorld 在遊戲啟動時會透過 `Assembly.GetTypes()` 與 `GetFields()` 掃描所有組件，因此所有基底型別與欄位依賴均能完美解析。本專案預設透過相對路徑 `../RimLLM/Assemblies` 引用框架組件（非預設目錄時可透過建置參數 `/p:RimLLMDir=<路徑>` 自訂覆寫）。
 
 ---
 

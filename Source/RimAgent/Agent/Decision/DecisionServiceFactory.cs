@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using RimLLM_Framework;
+using RimLLM;
 
 namespace RimAgent.Agent;
 
-/// <summary>建立決策模型服務並回答「玩家到底有沒有設定決策模型」；供應商、金鑰與端點都在 RimLLM Framework 的設定裡，框架版本太舊或尚未初始化時一律視為「沒有決策模型」。</summary>
+/// <summary>建立決策模型服務並回答「玩家到底有沒有設定決策模型」；供應商、金鑰與端點都在 RimLLM 的設定裡，框架版本太舊或尚未初始化時一律視為「沒有決策模型」。</summary>
 public static class DecisionServiceFactory
 {
     /// <summary>框架未初始化或版本太舊時回 null（功能不啟用），不擲例外。</summary>

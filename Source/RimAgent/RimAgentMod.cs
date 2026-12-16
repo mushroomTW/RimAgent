@@ -8,8 +8,8 @@ using RimAgent.A2A;
 using RimAgent.Agent;
 using RimAgent.Tools;
 using RimAgent.UI;
-using RimLLM_Framework;
-using RimLLM_Framework.Mod;
+using RimLLM;
+using RimLLM.Mod;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -26,7 +26,7 @@ public partial class RimAgentMod : Mod
     private const float PresetCardGap = 12f;
     private const float OpenFolderButtonWidth = 104f;
     private const float SubIndent = 20f;
-    private const string FrameworkPackageId = "GreenMushroom.RimLLMFramework";
+    private const string FrameworkPackageId = "GreenMushroom.RimLLM";
     private const string OwnPackageId = "GreenMushroom.RimAgent";
 
     internal static bool IsOwnOrFramework(string packageId)

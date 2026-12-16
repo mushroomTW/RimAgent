@@ -169,7 +169,7 @@ internal sealed class AutonomousRunner
         {
             Kind = TranscriptKind.Notice,
             Text = "Autonomous tasks are paused for one in-game day: the model provider reported a key, balance or availability problem. " +
-                   "Fix it in the RimLLM Framework settings; player instructions still work."
+                   "Fix it in the RimLLM settings; player instructions still work."
         });
     }
 }

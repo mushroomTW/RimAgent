@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using RimAgent.Agent;
 using RimAgent.Tools;
-using RimLLM_Framework;
+using RimLLM;
 
 namespace RimAgent.Tests;
 

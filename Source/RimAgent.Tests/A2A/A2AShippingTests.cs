@@ -27,7 +27,7 @@ public class A2AShippingTests
             Assert.Fail("A2A/RimAgent.A2A.dll not found; build Source/RimAgent.A2A in Release first.");
         }
         string gameRoot = Path.GetFullPath(Path.Combine(modRoot, "..", ".."));
-        _provided = new[] { gameRoot, Path.Combine(gameRoot, "Mods", "RimLLM Framework", "Assemblies"), Path.Combine(modRoot, "Assemblies") }
+        _provided = new[] { gameRoot, Path.Combine(gameRoot, "Mods", "RimLLM", "Assemblies"), Path.Combine(modRoot, "Assemblies") }
             .Where(Directory.Exists)
             .SelectMany(d => Directory.GetFiles(d, "*.dll"))
             .Select(Path.GetFileNameWithoutExtension)
@@ -39,7 +39,7 @@ public class A2AShippingTests
     public void ShippedAssembliesDoNotDuplicateGameFrameworkOrRimAgent()
     {
         Assert.That(_shipped.Keys.Where(_provided.Contains), Is.Empty,
-            "These are already provided by the game, RimLLM Framework or RimAgent's Assemblies/; remove them from the A2A whitelist.");
+            "These are already provided by the game, RimLLM or RimAgent's Assemblies/; remove them from the A2A whitelist.");
     }
 
     [Test]

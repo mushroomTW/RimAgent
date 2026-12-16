@@ -11,7 +11,7 @@ using NUnit.Framework;
 using RimAgent.Agent;
 using RimAgent.Game;
 using RimAgent.Tools;
-using RimLLM_Framework;
+using RimLLM;
 
 namespace RimAgent.Tests;
 

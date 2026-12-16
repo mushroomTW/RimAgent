@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using RimAgent.Agent;
-using RimLLM_Framework;
+using RimLLM;
 using RimWorld;
 using UnityEngine;
 using Verse;

@@ -10,7 +10,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using RimAgent.Mcp;
 using RimAgent.Tools;
-using RimLLM_Framework;
+using RimLLM;
 
 namespace RimAgent.Agent;
 

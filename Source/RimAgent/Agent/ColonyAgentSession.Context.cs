@@ -9,7 +9,7 @@ using Microsoft.Agents.AI.Compaction;
 using Microsoft.Extensions.AI;
 using RimAgent.Game;
 using RimAgent.Tools;
-using RimLLM_Framework;
+using RimLLM;
 
 namespace RimAgent.Agent;
 
@@ -405,7 +405,7 @@ public sealed partial class ColonyAgentSession
     {
         byte[] png = await Task.Run(() => world.ReadScreenshotFile(path)).ConfigureAwait(false);
         if (png.Length == 0) return png;
-        return await RimLLM_Framework.Core.RimLLMDispatcher.EnqueueOnMainThreadAsync(() => ModelImageEncoder.FromEncoded(png)).ConfigureAwait(false);
+        return await RimLLM.Core.RimLLMDispatcher.EnqueueOnMainThreadAsync(() => ModelImageEncoder.FromEncoded(png)).ConfigureAwait(false);
     }
 
     /// <summary>目前主模型（"供應商:模型"）：有指定就用它，跟隨框架時是備援鏈第一個；都沒有時為 null。</summary>

@@ -41,8 +41,8 @@
       <HintPath>$(DevToolsDll)</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="RimLLM Framework">
-      <HintPath>$(RimLLMDir)RimLLM Framework.dll</HintPath>
+    <Reference Include="RimLLM">
+      <HintPath>$(RimLLMDir)RimLLM.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Microsoft.Extensions.AI.Abstractions">

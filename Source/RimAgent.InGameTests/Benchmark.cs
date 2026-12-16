@@ -13,7 +13,7 @@ using LudeonTK;
 using RimAgent.Agent;
 using RimAgent.Game;
 using RimAgent.Tools;
-using RimLLM_Framework;
+using RimLLM;
 using RimWorld;
 using Verse;
 
@@ -736,7 +736,7 @@ public sealed partial class BenchmarkComponent : GameComponent
         string expectedModel = ColonyAgentSession.ResolveModel(settings.agentModel);
         if (expectedModel == null || RimLLMProvider.GetMaxOutputTokens(expectedModel) == null)
         {
-            Log.Warning(LogPrefix + "output limit unknown for " + (expectedModel ?? "(no model)") + ": refresh the provider's model list in RimLLM Framework settings, or reasoning may use up the default limit");
+            Log.Warning(LogPrefix + "output limit unknown for " + (expectedModel ?? "(no model)") + ": refresh the provider's model list in RimLLM settings, or reasoning may use up the default limit");
         }
         string tierName = tier ?? "all";
         return new RunAccumulator

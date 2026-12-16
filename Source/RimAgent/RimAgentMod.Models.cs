@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RimAgent.Agent;
 using RimAgent.UI;
-using RimLLM_Framework.Manager.Services;
+using RimLLM.Manager.Services;
 using RimWorld;
 using UnityEngine;
 using Verse;

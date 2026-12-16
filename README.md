@@ -17,7 +17,7 @@ An in-game AI agent for RimWorld 1.7. Inspect your colony and issue orders in na
 **RimWorld 1.7** &nbsp;·&nbsp; **88 Tools** &nbsp;·&nbsp; **Proactive Care** &nbsp;·&nbsp; **MCP Extensible**
 
 [![RimWorld 1.7](https://img.shields.io/badge/RimWorld-1.7-10b981.svg?style=flat)](#prerequisites)
-[![RimLLM Framework](https://img.shields.io/badge/RimLLM_Framework-%E2%89%A5_2026.11.24.2-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
+[![RimLLM](https://img.shields.io/badge/RimLLM-%E2%89%A5_2026.12.16.1-38bdf8.svg?style=flat)](https://github.com/mushroomTW/RimLLM-Framework)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512bd4.svg?style=flat)](#building)
 
 </div>
@@ -33,16 +33,16 @@ An in-game AI agent for RimWorld 1.7. Inspect your colony and issue orders in na
 ### Prerequisites
 
 - **RimWorld 1.7**
-- **[RimLLM Framework](https://github.com/mushroomTW/RimLLM-Framework)** (version **2026.11.24.2 or later**, required for native tool calling and decision models)
-- **Mod load order:** `RimAgent` must be placed and loaded **after** `RimLLM Framework`.
+- **[RimLLM](https://github.com/mushroomTW/RimLLM-Framework)** (version **2026.12.16.1 or later**, required for native tool calling and decision models)
+- **Mod load order:** `RimAgent` must be placed and loaded **after** `RimLLM`.
 
 > [!IMPORTANT]
-> All LLM plumbing (provider selection, API key, model selection, fallback chains, and token budget) is configured in **RimLLM Framework**. RimAgent provides colony tools and per-category tool permissions.
+> All LLM plumbing (provider selection, API key, model selection, fallback chains, and token budget) is configured in **RimLLM**. RimAgent provides colony tools and per-category tool permissions.
 
 ### Quick Start
 
-1. Install and enable **RimLLM Framework** and **RimAgent**, ensuring RimAgent loads after the framework.
-2. In **Mod Settings > RimLLM Framework**, configure a supported model provider and its API credentials.
+1. Install and enable **RimLLM** and **RimAgent**, ensuring RimAgent loads after the framework.
+2. In **Mod Settings > RimLLM**, configure a supported model provider and its API credentials.
 3. Load a save or start a new game, then click the compact **Agent** icon on the bottom navigation bar. Start with **Confirm** mode to preview every command before it takes effect.
 4. Enter an instruction such as `How is the colony doing?`, `Set Alice's Doctor priority to 1`, or `Draft everyone and move to (25, 30)`, then press **Send** or Enter.
 
@@ -97,7 +97,7 @@ A single execution mode configuration governs the autonomy and safety boundaries
 
 ## Decision Models (Optional)
 
-Configure a dedicated decision model in **RimLLM Framework's Decision tab** to delegate high-frequency, low-latency categorical evaluations to specialized, lightweight models. Because outputs are constrained to known option sets without generating freeform text, these calls are significantly faster and cheaper:
+Configure a dedicated decision model in **RimLLM's Decision tab** to delegate high-frequency, low-latency categorical evaluations to specialized, lightweight models. Because outputs are constrained to known option sets without generating freeform text, these calls are significantly faster and cheaper:
 
 - **Auto Mode Risk Evaluation:** Replaces secondary chat-model invocations by evaluating "how difficult is this action to reverse" and "did the player explicitly request this action". Evaluation criteria are built into the mod.
 - **Goal Completion Audit:** When the agent reports a `/goal` as completed, the decision model independently verifies whether all tasks were truly fulfilled, whether remaining autonomous steps exist, or whether the agent is blocked by requirements only the player can provide. Unverified goals continue running and request evidence rather than prematurely closing.
@@ -186,7 +186,7 @@ The primary agent can delegate up to four distinct task briefs per invocation. E
 ## How It Works
 
 ```text
-Player request → ColonyAgentSession → RimLLM Framework model → colony tools → IGameWorld → RimWorld
+Player request → ColonyAgentSession → RimLLM model → colony tools → IGameWorld → RimWorld
 ```
 
 Available tools are dynamically filtered based on current mode and category permissions. When the Subagents category is active, `delegate_task` is exposed to invoke subagents via separate model calls. Two core abstractions ensure extensive testability without booting RimWorld:
@@ -209,7 +209,7 @@ Release compilation outputs `Assemblies/RimAgent.dll`, alongside bundled SmashTo
 - **Bundled SmashTools Assemblies:** `SmashTools.dll`, `CoreLib.dll`.
 - **Agent Framework & MCP SDK Assemblies:** `Microsoft.Agents.AI`, `Microsoft.Agents.AI.Abstractions`, `Microsoft.Extensions.AI.Evaluation`, `Microsoft.Extensions.Compliance.Abstractions`, `Microsoft.Extensions.VectorData.Abstractions`, `Microsoft.Extensions.FileSystemGlobbing`, `ModelContextProtocol.Core`.
 
-RimWorld 1.7 natively supplies `System.Collections.Immutable`, `Microsoft.Bcl.Memory`, and `Microsoft.Extensions.ObjectPool`; `HashCode` is provided by the .NET 10 runtime. Because RimWorld inspects types via `Assembly.GetTypes()` and `GetFields()` during startup, all base and referenced types resolve cleanly. The project references RimLLM Framework assemblies from `../RimLLM Framework/Assemblies` (override with `/p:RimLLMDir=<path>` if installed elsewhere).
+RimWorld 1.7 natively supplies `System.Collections.Immutable`, `Microsoft.Bcl.Memory`, and `Microsoft.Extensions.ObjectPool`; `HashCode` is provided by the .NET 10 runtime. Because RimWorld inspects types via `Assembly.GetTypes()` and `GetFields()` during startup, all base and referenced types resolve cleanly. The project references RimLLM assemblies from `../RimLLM/Assemblies` (override with `/p:RimLLMDir=<path>` if installed elsewhere).
 
 ### P/Invoke & unsafe code
 

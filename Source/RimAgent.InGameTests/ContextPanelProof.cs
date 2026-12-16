@@ -23,7 +23,7 @@ internal sealed class ContextPanelProof
             .ToList();
         Expect.IsTrue(tokenizers.Count == 1, "Microsoft.ML.Tokenizers 應只載入一份，實際 " + tokenizers.Count.ToString(CultureInfo.InvariantCulture));
         string location = tokenizers.Count == 1 ? tokenizers[0].Location : string.Empty;
-        Expect.IsTrue(location.Contains("RimLLM Framework", StringComparison.OrdinalIgnoreCase), "應由框架出貨：" + location);
+        Expect.IsTrue(location.Contains("RimLLM", StringComparison.OrdinalIgnoreCase), "應由框架出貨：" + location);
     }
 
     [Test]

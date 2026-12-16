@@ -10,8 +10,8 @@ using Microsoft.Extensions.AI;
 using RimAgent.Game;
 using RimAgent.Mcp;
 using RimAgent.Tools;
-using RimLLM_Framework;
-using RimLLM_Framework.Api;
+using RimLLM;
+using RimLLM.Api;
 
 namespace RimAgent.Agent;
 
