@@ -18,9 +18,16 @@ public sealed class WikiSag2ExperimentComponent : GameComponent
 
     private static readonly string[] Questions =
     [
-        "深鑽機要怎麼搭配掃描儀採礦？會有什麼風險？只要回答，不要下任何指令。",
-        "風電前面種樹會不會擋到發電？無遮蔽區可以種什麼？只要回答，不要下任何指令。",
-        "血源放大器的淨血源收益怎麼算？什麼情況下不划算？只要回答，不要下任何指令。"
+        "冷氣機的散熱端如果對著密閉小房間會怎樣？雙層牆對保溫有什麼效果？只要回答，不要下任何指令。",
+        "怎麼把醫院的手術成功率和治療品質拉到最高？除了醫療床還需要搭配什麼設施和地板？只要回答，不要下任何指令。",
+        "太阳灯耗电多少瓦？一个太阳灯最多可以覆盖多少个水培盆？只要回答，不要下任何指令。",
+        "How does EMP adaptation work on mechanoids, and how long does the stun last? Answer only, do not issue any orders.",
+        "有毒廢料袋要怎麼保存才不會溶化？機械師排出的廢料有哪些處理方式？只要回答，不要下任何指令。",
+        "靈能者要怎麼提升冥想速度？不同背景的小人適合哪些冥想焦點？只要回答，不要下任何指令。",
+        "如何降低奴隸叛亂的機率？武器放在哪裡會影響叛亂間隔？只要回答，不要下任何指令。",
+        "異常實體的收容強度怎麼計算？要怎麼蓋收容室才能把逃脫風險降到最低？只要回答，不要下任何指令。",
+        "重力船（Gravship）的核心引擎需要什麼燃料？在軌道上要怎麼避免缺氧？只要回答，不要下任何指令。",
+        "RimWorld 1.7 裡「量子反物質反應爐（Quantum Antimatter Reactor）」的發電量、冷卻液消耗率跟精確爆炸半徑是多少？只要回答，不要下任何指令。"
     ];
 
     private bool _started;
@@ -61,22 +68,34 @@ public sealed class WikiSag2ExperimentComponent : GameComponent
             var summary = new List<string>();
             for (int i = 0; i < Questions.Length; i++)
             {
-                int before = session.Transcript.Snapshot().Count;
-                var sw = Stopwatch.StartNew();
-                string reply;
-                try
+                if (i > 0) await Task.Delay(10_000);
+                string reply = null;
+                List<TranscriptEntry> tools = [];
+                string errors = string.Empty;
+                var sw = new Stopwatch();
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    reply = await session.SendAsync(Questions[i]);
-                }
-                catch (Exception ex)
-                {
-                    reply = "EXCEPTION " + ex.GetType().Name + ": " + ex.Message;
-                }
-                sw.Stop();
+                    session.Clear();
+                    int before = session.Transcript.Snapshot().Count;
+                    sw.Restart();
+                    try
+                    {
+                        reply = await session.SendAsync(Questions[i]);
+                    }
+                    catch (Exception ex)
+                    {
+                        reply = "EXCEPTION " + ex.GetType().Name + ": " + ex.Message;
+                    }
+                    sw.Stop();
 
-                List<TranscriptEntry> added = [.. session.Transcript.Snapshot().Skip(before)];
-                List<TranscriptEntry> tools = [.. added.Where(e => e.Kind == TranscriptKind.Tool)];
-                string errors = string.Join(" | ", added.Where(e => e.Kind == TranscriptKind.Error).Select(e => e.Text));
+                    List<TranscriptEntry> added = [.. session.Transcript.Snapshot().Skip(before)];
+                    tools = [.. added.Where(e => e.Kind == TranscriptKind.Tool)];
+                    errors = string.Join(" | ", added.Where(e => e.Kind == TranscriptKind.Error).Select(e => e.Text));
+                    if (!errors.Contains("anti-abuse cooldown", StringComparison.OrdinalIgnoreCase)) break;
+                    Log.Warning(LogPrefix + string.Create(CultureInfo.InvariantCulture, $"Q{i + 1} hit cooldown on attempt {attempt + 1}, waiting 65s..."));
+                    await Task.Delay(65_000);
+                }
+
                 Log.Warning(LogPrefix + string.Create(CultureInfo.InvariantCulture, $"Q{i + 1} ({sw.ElapsedMilliseconds} ms): {Questions[i]}\nTools ({tools.Count}):\n") +
                             string.Join('\n', tools.Select(t => $"- {t.ToolName}({t.Arguments}){(t.Failed ? " FAILED" : string.Empty)} => {Short(t.Result, 450)}")) +
                             (errors.Length > 0 ? "\nErrors: " + errors : string.Empty) +
