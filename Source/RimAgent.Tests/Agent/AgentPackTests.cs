@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Agents.AI;
 using NUnit.Framework;
 using RimAgent.Agent;
+using RimAgent.Knowledge;
 using RimAgent.Tools;
 using RimAgent.UI;
 
@@ -317,7 +318,7 @@ public class AgentPackTests
     }
 
     [Test]
-    public async Task ShippedWikiReferencesPassLintChecks()
+    public async Task ShippedSkillReferencesPassLintChecks()
     {
         string root = FindAgentPack();
         AgentPack pack = AgentPackLoader.Load(root);
@@ -364,25 +365,63 @@ public class AgentPackTests
                 }
             }
         }
-        Assert.That(totalReferences, Is.GreaterThanOrEqualTo(30));
+        Assert.That(totalReferences, Is.GreaterThanOrEqualTo(6));
+    }
+
+    [Test]
+    public void ShippedSkillsExcludeMigratedEncyclopediaSkills()
+    {
+        AgentPack shipped = AgentPackLoader.Load(FindAgentPack(), activeExpansions: []);
+        List<string> shippedNames = [.. shipped.Skills.Items.Select(s => s.Frontmatter.Name)];
+        Assert.That(shippedNames, Does.Contain("endgame").And.Contain("raid-defense"));
+        Assert.That(shippedNames, Does.Not.Contain("rimworld-mechanics")
+            .And.Not.Contain("dlc-royalty")
+            .And.Not.Contain("dlc-ideology")
+            .And.Not.Contain("dlc-biotech")
+            .And.Not.Contain("dlc-anomaly")
+            .And.Not.Contain("dlc-odyssey"));
+        Assert.That(shipped.Skills.ResourcesOf("endgame"), Has.Count.EqualTo(6));
+    }
+
+    [Test]
+    public void ShippedKnowledgeDirectoryIndexesMigratedMarkdownNotes()
+    {
+        string knowledgeDir = Path.Combine(FindAgentPack(), "Knowledge");
+        List<string> mdFiles = [.. Directory.EnumerateFiles(knowledgeDir, "*.md", SearchOption.AllDirectories)];
+        Assert.That(mdFiles, Has.Count.EqualTo(24));
+        foreach (string file in mdFiles)
+        {
+            Assert.That(File.ReadAllText(file), Does.Not.Contain("references/"), file + " 不應殘留舊技能 references/ 路徑");
+        }
+
+        using var store = new WikiKnowledgeStore(() => [knowledgeDir], enableWatch: false);
+        WikiBm25Index index = store.GetIndex();
+        Assert.That(index, Is.Not.Null);
+        Assert.That(index.DocumentCount, Is.GreaterThan(2500));
+        IReadOnlyList<WikiSearchHit> hits = index.Search("RoomStatWorker_Impressiveness", 5);
+        Assert.That(hits.Any(h => h.Document.Title == "Temperature, Insulation & Rooms"), Is.True);
     }
 
     [Test]
     public void ActiveExpansionsFilterHidesInactiveDlcSkills()
     {
-        string root = FindAgentPack();
+        foreach ((string name, string expansion) in new[] { ("dlc-anomaly", "Anomaly"), ("dlc-royalty", "Royalty") })
+        {
+            string dir = Path.Combine(_root, "Skills", name);
+            Directory.CreateDirectory(Path.Combine(dir, "references"));
+            File.WriteAllText(Path.Combine(dir, "SKILL.md"),
+                $"---\nname: {name}\ndescription: Test {expansion} guide.\nmetadata:\n  expansion: {expansion}\n---\nSee references/info.md.");
+            File.WriteAllText(Path.Combine(dir, "references", "info.md"), "# Info\nDetails.");
+        }
 
-        AgentPack baseOnly = AgentPackLoader.Load(root, activeExpansions: []);
+        AgentPack baseOnly = AgentPackLoader.Load(_root, activeExpansions: []);
         List<string> baseNames = [.. baseOnly.Skills.Items.Select(s => s.Frontmatter.Name)];
-        Assert.That(baseNames, Does.Contain("rimworld-mechanics").And.Contain("endgame"));
-        Assert.That(baseNames, Does.Not.Contain("dlc-anomaly").And.Not.Contain("dlc-odyssey").And.Not.Contain("dlc-royalty"));
+        Assert.That(baseNames, Does.Not.Contain("dlc-anomaly").And.Not.Contain("dlc-royalty"));
         Assert.That(baseOnly.Skills.ResourcesOf("dlc-anomaly"), Is.Empty, "被過濾掉的 DLC 技能不應殘留在資源索引中");
-        Assert.That(baseOnly.Skills.ResourcesOf("endgame"), Has.Count.EqualTo(6));
 
-        AgentPack anomalyOnly = AgentPackLoader.Load(root, activeExpansions: ["Anomaly"]);
+        AgentPack anomalyOnly = AgentPackLoader.Load(_root, activeExpansions: ["Anomaly"]);
         List<string> anomalyNames = [.. anomalyOnly.Skills.Items.Select(s => s.Frontmatter.Name)];
-        Assert.That(anomalyNames, Does.Contain("dlc-anomaly").And.Contain("rimworld-mechanics").And.Contain("endgame"));
-        Assert.That(anomalyNames, Does.Not.Contain("dlc-royalty").And.Not.Contain("dlc-biotech").And.Not.Contain("dlc-odyssey"));
+        Assert.That(anomalyNames, Does.Contain("dlc-anomaly").And.Not.Contain("dlc-royalty"));
         Assert.That(anomalyOnly.Skills.ResourcesOf("dlc-anomaly"), Is.Not.Empty);
     }
 

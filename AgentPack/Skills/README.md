@@ -8,7 +8,8 @@ Changes take effect when you reload a save or start a new game.
 
 - **Everyday play:** `raid-defense`, `defense-building`, `food-security`, `mood-management`, `work-assignment`, `medical-triage`, `seasonal-prep`, `colony-progression`.
 - **Endings:** `endgame` (`SKILL.md` index with per-ending guides in `references/`: `ship.md`, `journey.md`, `archonexus.md`, `royal.md`, `void.md`, `mechhive.md`).
-- **Mechanics & DLC reference wiki:** `rimworld-mechanics`, `dlc-royalty`, `dlc-ideology`, `dlc-biotech`, `dlc-anomaly`, `dlc-odyssey`. Each `SKILL.md` acts as a domain index; detailed topic pages live in `references/*.md` and are loaded on demand with `read_skill_resource`.
+
+> Note: Core mechanics, C# formulas, and DLC reference notes live in `AgentPack/Knowledge/` and are indexed automatically by SAG2 (`wiki_search` / `wiki_read`).
 
 ## Adding a Skill
 

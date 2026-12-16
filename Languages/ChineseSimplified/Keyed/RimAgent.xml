@@ -52,14 +52,14 @@
   <RimAgent.CombatLatencyNote>战斗指令会在你说完后数秒才送达，只适合部署与撤退，不适合实时对战。</RimAgent.CombatLatencyNote>
 
   <!-- 能力警告 -->
-  <RimAgent.NoFunctionCalling>RimLLM Framework 的备援链里没有任何模型支持工具调用，Agent 无法执行操作。请到 RimLLM Framework 的 mod 设置调整备援链。</RimAgent.NoFunctionCalling>
-  <RimAgent.NoProvider>RimLLM Framework 没有可用的供应商：{0}。请到 RimLLM Framework 的 mod 设置完成设置。</RimAgent.NoProvider>
-  <RimAgent.FrameworkNotInitialized>RimLLM Framework 未完成初始化。请查看调试日志中 RimLLM Framework 加载时的错误。</RimAgent.FrameworkNotInitialized>
-  <RimAgent.FrameworkTooOld>安装的 RimLLM Framework 版本太旧，RimAgent 无法使用。请更新到 2026-11-24 之后的版本。</RimAgent.FrameworkTooOld>
+  <RimAgent.NoFunctionCalling>RimLLM 的备援链里没有任何模型支持工具调用，Agent 无法执行操作。请到 RimLLM 的 mod 设置调整备援链。</RimAgent.NoFunctionCalling>
+  <RimAgent.NoProvider>RimLLM 没有可用的供应商：{0}。请到 RimLLM 的 mod 设置完成设置。</RimAgent.NoProvider>
+  <RimAgent.FrameworkNotInitialized>RimLLM 未完成初始化。请查看调试日志中 RimLLM 加载时的错误。</RimAgent.FrameworkNotInitialized>
+  <RimAgent.FrameworkTooOld>安装的 RimLLM 版本太旧，RimAgent 无法使用。请更新到 2026-11-24 之后的版本。</RimAgent.FrameworkTooOld>
 
   <!-- 错误 -->
   <RimAgent.Error.Cancelled>已停止。</RimAgent.Error.Cancelled>
-  <RimAgent.Error.Configuration>LLM 供应商拒绝了请求（{0}）。请到 RimLLM Framework 的 mod 设置检查 API 密钥、额度与备援链，或在 Agent 窗口改选其他模型。</RimAgent.Error.Configuration>
+  <RimAgent.Error.Configuration>LLM 供应商拒绝了请求（{0}）。请到 RimLLM 的 mod 设置检查 API 密钥、额度与备援链，或在 Agent 窗口改选其他模型。</RimAgent.Error.Configuration>
   <RimAgent.Error.Transient>请求没有送达（{0}）。请稍后再试。</RimAgent.Error.Transient>
   <RimAgent.Error.ContextTooLong>对话已超过模型的长度上限。请按「清除对话」重新开始。</RimAgent.Error.ContextTooLong>
   <RimAgent.Error.Unknown>发生错误：{0}</RimAgent.Error.Unknown>
@@ -96,7 +96,7 @@
   <RimAgent.Settings.LayoutsTip>让 agent 一次放好整间预先设计的 13×13 房间（墙、门、家具与地板蓝图）。关闭后只能一件一件放。</RimAgent.Settings.LayoutsTip>
   <RimAgent.Settings.ImageHeader>图片</RimAgent.Settings.ImageHeader>
   <RimAgent.Settings.ImageInput>模型支持图片输入（无法判断时）</RimAgent.Settings.ImageInput>
-  <RimAgent.Settings.ImageInputTip>让 agent 看得到 take_screenshot 的截图，并可在输入栏用 Ctrl+V 粘贴图片。在 RimLLM Framework 刷新过模型列表后，已知是否支持图片的模型会自动判断；无法判断时才依此设置。只在模型支持图片输入时开启；不支持的模型会直接返回错误。</RimAgent.Settings.ImageInputTip>
+  <RimAgent.Settings.ImageInputTip>让 agent 看得到 take_screenshot 的截图，并可在输入栏用 Ctrl+V 粘贴图片。在 RimLLM 刷新过模型列表后，已知是否支持图片的模型会自动判断；无法判断时才依此设置。只在模型支持图片输入时开启；不支持的模型会直接返回错误。</RimAgent.Settings.ImageInputTip>
   <RimAgent.Settings.AssistHeader>回复辅助</RimAgent.Settings.AssistHeader>
   <RimAgent.Settings.PromptSuggestions>提示建议</RimAgent.Settings.PromptSuggestions>
   <RimAgent.Settings.PromptSuggestionsTip>在 RimAgent 回复后建议下一个提示词。会略微增加你的用量。显示 RimAgent 的摘要与后续步骤时，建议会保持隐藏。在空白的输入栏按 Tab 即可采用。</RimAgent.Settings.PromptSuggestionsTip>
@@ -146,13 +146,13 @@
   <RimAgent.Settings.DecisionEnabled>使用小模型辅助</RimAgent.Settings.DecisionEnabled>
   <RimAgent.Settings.DecisionEnabledTip>关闭后不再调用决策模型：风险判定改用分类器，思考强度分流改用备用思考强度，日常自动调速固定用「加速」，筛选游戏警报与目标审计都停用，交给主模型处理。</RimAgent.Settings.DecisionEnabledTip>
   <RimAgent.Settings.DecisionProvider>用哪家 AI：</RimAgent.Settings.DecisionProvider>
-  <RimAgent.Settings.DecisionProviderTip>用于 Auto 模式风险判定等结构化快速判定的决策模型。供应商与模型沿用 RimLLM Framework 的决策设置；不想让本模组使用决策模型时选“不使用”。</RimAgent.Settings.DecisionProviderTip>
+  <RimAgent.Settings.DecisionProviderTip>用于 Auto 模式风险判定等结构化快速判定的决策模型。供应商与模型沿用 RimLLM 的决策设置；不想让本模组使用决策模型时选“不使用”。</RimAgent.Settings.DecisionProviderTip>
   <RimAgent.Settings.DecisionProviderNone>不使用决策模型</RimAgent.Settings.DecisionProviderNone>
   <RimAgent.Settings.DecisionModel>用哪个模型：</RimAgent.Settings.DecisionModel>
   <RimAgent.Settings.DecisionModelTip>决策供应商的模型名称。留空则沿用该供应商设置的默认模型。</RimAgent.Settings.DecisionModelTip>
-  <RimAgent.Settings.DecisionStatusDisabled>还没设置：到 RimLLM Framework 的「决策」分页设置</RimAgent.Settings.DecisionStatusDisabled>
+  <RimAgent.Settings.DecisionStatusDisabled>还没设置：到 RimLLM 的「决策」分页设置</RimAgent.Settings.DecisionStatusDisabled>
   <RimAgent.Settings.DecisionStatusEnabled>已连接：{0} · {1}</RimAgent.Settings.DecisionStatusEnabled>
-  <RimAgent.Settings.DecisionStatusNoKey>还没填密钥：到 RimLLM Framework 为 {0} 填写密钥</RimAgent.Settings.DecisionStatusNoKey>
+  <RimAgent.Settings.DecisionStatusNoKey>还没填密钥：到 RimLLM 为 {0} 填写密钥</RimAgent.Settings.DecisionStatusNoKey>
   <RimAgent.Settings.DecisionTest>试一下</RimAgent.Settings.DecisionTest>
   <RimAgent.Settings.DecisionTestRunning>测试中…</RimAgent.Settings.DecisionTestRunning>
   <RimAgent.Settings.DecisionTestTip>以上方选定的供应商与模型发送一道简单的选项题，确认决策模型能正常回答。</RimAgent.Settings.DecisionTestTip>
@@ -181,14 +181,14 @@
   <RimAgent.Settings.ConfirmAutonomousMajor>做大事之前先问我</RimAgent.Settings.ConfirmAutonomousMajor>
   <RimAgent.Settings.ConfirmAutonomousMajorTip>在执行模式中，依据工具的固定风险标记判断重大操作并等待确认。完整权限模式不受此设置限制；确认模式仍确认所有操作。</RimAgent.Settings.ConfirmAutonomousMajorTip>
   <RimAgent.Settings.AutoCooldownTip>两次自主任务之间的最短等待时间。设为 0 代表完全关闭冷却，事件或周期到达立即反应。</RimAgent.Settings.AutoCooldownTip>
-  <RimAgent.Settings.FrameworkNote>AI 密钥、要用哪家 AI，都在 RimLLM Framework 的设置里。</RimAgent.Settings.FrameworkNote>
+  <RimAgent.Settings.FrameworkNote>AI 密钥、要用哪家 AI，都在 RimLLM 的设置里。</RimAgent.Settings.FrameworkNote>
 
   <!-- 状态栏与斜线指令 -->
   <RimAgent.Auto.StatusUnlimited>今日自主任务已调用 {0} 次 (无上限)</RimAgent.Auto.StatusUnlimited>
   <RimAgent.Save.ReloadedNotice>已读回存档 {0}（第 {1}/{2} 次）：{3}</RimAgent.Save.ReloadedNotice>
   <RimAgent.Reasoning.Status>推理：{0}</RimAgent.Reasoning.Status>
   <RimAgent.Model.Default>备援</RimAgent.Model.Default>
-  <RimAgent.Model.DefaultTip>按 RimLLM Framework 的备援链选择模型。</RimAgent.Model.DefaultTip>
+  <RimAgent.Model.DefaultTip>按 RimLLM 的备援链选择模型。</RimAgent.Model.DefaultTip>
   <RimAgent.Model.FollowAgent>默认（Agent 当前模型）</RimAgent.Model.FollowAgent>
   <RimAgent.Model.FollowAgentTip>跟着 Agent 窗口当前选的模型走；在那边换模型，这里会自动跟上，不必分开设置。Agent 窗口为备援时，这一格也走备援链。</RimAgent.Model.FollowAgentTip>
   <RimAgent.Reasoning.Auto>默认</RimAgent.Reasoning.Auto>
@@ -317,10 +317,10 @@
   <RimAgent.Settings.ReadyTitle>已就绪</RimAgent.Settings.ReadyTitle>
   <RimAgent.Settings.ReadyDetail>模型：{0}。点下方工具栏的 Agent 按钮开始。</RimAgent.Settings.ReadyDetail>
   <RimAgent.Settings.NotReadyTitle>尚未设置 AI 模型</RimAgent.Settings.NotReadyTitle>
-  <RimAgent.Settings.NotReadyDetail>到 RimLLM Framework 填入密钥并选择模型。</RimAgent.Settings.NotReadyDetail>
-  <RimAgent.Settings.GoToFramework>去 RimLLM Framework 设置 →</RimAgent.Settings.GoToFramework>
+  <RimAgent.Settings.NotReadyDetail>到 RimLLM 填入密钥并选择模型。</RimAgent.Settings.NotReadyDetail>
+  <RimAgent.Settings.GoToFramework>去 RimLLM 设置 →</RimAgent.Settings.GoToFramework>
   <RimAgent.Settings.GoShort>前往 →</RimAgent.Settings.GoShort>
-  <RimAgent.Settings.FrameworkNotFound>找不到 RimLLM Framework 的设置页，请确认它已启用。</RimAgent.Settings.FrameworkNotFound>
+  <RimAgent.Settings.FrameworkNotFound>找不到 RimLLM 的设置页，请确认它已启用。</RimAgent.Settings.FrameworkNotFound>
   <RimAgent.Settings.Tab.General>常规</RimAgent.Settings.Tab.General>
   <RimAgent.Settings.Tab.Connections>连接</RimAgent.Settings.Tab.Connections>
   <RimAgent.Settings.Tab.Advanced>高级</RimAgent.Settings.Tab.Advanced>
@@ -346,7 +346,7 @@
   <RimAgent.Settings.CooldownHint>按游戏内时间计算。次数越少，花的 AI 费用越少。</RimAgent.Settings.CooldownHint>
   <RimAgent.Settings.CooldownCustom>目前是 {0} 分钟。</RimAgent.Settings.CooldownCustom>
   <RimAgent.Settings.Section3Title>小模型辅助</RimAgent.Settings.Section3Title>
-  <RimAgent.Settings.Section3Hint>用便宜、快速的决策模型处理确认、快进等小判断，响应更快也更省钱。需先在 RimLLM Framework 的“决策”分页设置。</RimAgent.Settings.Section3Hint>
+  <RimAgent.Settings.Section3Hint>用便宜、快速的决策模型处理确认、快进等小判断，响应更快也更省钱。需先在 RimLLM 的“决策”分页设置。</RimAgent.Settings.Section3Hint>
   <RimAgent.Settings.DecisionEnabledDesc>关掉也能用，只是较慢、较贵。</RimAgent.Settings.DecisionEnabledDesc>
   <RimAgent.Settings.ResetDefaults>恢复默认</RimAgent.Settings.ResetDefaults>
   <RimAgent.Settings.ResetDefaultsConfirm>要把模组设置恢复成默认吗？\n\nAgent 窗口里选的模型和执行模式、RimAgent 设置窗口里的项目都不会变。</RimAgent.Settings.ResetDefaultsConfirm>
@@ -373,18 +373,6 @@
   <RimAgent.Skill.seasonal-prep.Desc>即将入冬或入夏、寒流、热浪、危险气温、毒尘或火山冬天：检查粮食、保暖、燃料与衣物并补足缺口。</RimAgent.Skill.seasonal-prep.Desc>
   <RimAgent.Skill.work-assignment.Label>工作分配</RimAgent.Skill.work-assignment.Label>
   <RimAgent.Skill.work-assignment.Desc>工作优先级或作息、新殖民者加入、没人做的工作：依覆盖率、技能与热情分配工作。</RimAgent.Skill.work-assignment.Desc>
-  <RimAgent.Skill.rimworld-mechanics.Label>核心机制参考</RimAgent.Skill.rimworld-mechanics.Label>
-  <RimAgent.Skill.rimworld-mechanics.Desc>lookup_def 查不到的 RimWorld 1.7 隐藏规则与公式：袭击点数、战斗掩体与 AI、温度房间、免疫医疗、心情崩溃、制作与商队。</RimAgent.Skill.rimworld-mechanics.Desc>
-  <RimAgent.Skill.dlc-royalty.Label>DLC：Royalty 机制</RimAgent.Skill.dlc-royalty.Label>
-  <RimAgent.Skill.dlc-royalty.Desc>Royalty DLC 系统规则：帝国爵位与许可、灵能冥想与神经热、机械簇对策。</RimAgent.Skill.dlc-royalty.Desc>
-  <RimAgent.Skill.dlc-ideology.Label>DLC：Ideology 机制</RimAgent.Skill.dlc-ideology.Label>
-  <RimAgent.Skill.dlc-ideology.Desc>Ideology DLC 系统规则：信仰改宗与角色、仪式圣物与生体塑形舱、奴隶压制与叛乱。</RimAgent.Skill.dlc-ideology.Desc>
-  <RimAgent.Skill.dlc-biotech.Label>DLC：Biotech 机制</RimAgent.Skill.dlc-biotech.Label>
-  <RimAgent.Skill.dlc-biotech.Desc>Biotech DLC 系统规则：机械师与废料包、基因代谢与血族、儿童成长阶梯与污染毒气。</RimAgent.Skill.dlc-biotech.Desc>
-  <RimAgent.Skill.dlc-anomaly.Label>DLC：Anomaly 机制</RimAgent.Skill.dlc-anomaly.Label>
-  <RimAgent.Skill.dlc-anomaly.Desc>Anomaly DLC 系统规则：巨石碑阶段、收容强度公式与生铁、实体对策、灵能仪式与食尸鬼。</RimAgent.Skill.dlc-anomaly.Desc>
-  <RimAgent.Skill.dlc-odyssey.Label>DLC：Odyssey 机制</RimAgent.Skill.dlc-odyssey.Label>
-  <RimAgent.Skill.dlc-odyssey.Desc>Odyssey DLC 系统规则：重力船与子结构上限、轨道真空危害、地标生态与重力核心推进。</RimAgent.Skill.dlc-odyssey.Desc>
   <RimAgent.Nav.Home>对话</RimAgent.Nav.Home>
   <RimAgent.Nav.Skills>技能目录</RimAgent.Nav.Skills>
   <RimAgent.Nav.Memory>记忆</RimAgent.Nav.Memory>

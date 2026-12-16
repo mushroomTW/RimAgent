@@ -52,14 +52,14 @@
   <RimAgent.CombatLatencyNote>Combat orders arrive several seconds after you speak. Use them for positioning and retreats, not real-time fighting.</RimAgent.CombatLatencyNote>
 
   <!-- Capability warnings -->
-  <RimAgent.NoFunctionCalling>None of the models in your RimLLM Framework fallback chain supports tool calling, so the agent cannot act. Adjust the chain in RimLLM Framework's mod settings.</RimAgent.NoFunctionCalling>
-  <RimAgent.NoProvider>RimLLM Framework has no usable provider: {0}. Configure one in RimLLM Framework's mod settings.</RimAgent.NoProvider>
-  <RimAgent.FrameworkNotInitialized>RimLLM Framework did not initialize. Check the debug log for errors when RimLLM Framework was loading.</RimAgent.FrameworkNotInitialized>
-  <RimAgent.FrameworkTooOld>The installed RimLLM Framework is too old for RimAgent. Update it to a version from 2026-11-24 or later.</RimAgent.FrameworkTooOld>
+  <RimAgent.NoFunctionCalling>None of the models in your RimLLM fallback chain supports tool calling, so the agent cannot act. Adjust the chain in RimLLM's mod settings.</RimAgent.NoFunctionCalling>
+  <RimAgent.NoProvider>RimLLM has no usable provider: {0}. Configure one in RimLLM's mod settings.</RimAgent.NoProvider>
+  <RimAgent.FrameworkNotInitialized>RimLLM did not initialize. Check the debug log for errors when RimLLM was loading.</RimAgent.FrameworkNotInitialized>
+  <RimAgent.FrameworkTooOld>The installed RimLLM is too old for RimAgent. Update it to a version from 2026-11-24 or later.</RimAgent.FrameworkTooOld>
 
   <!-- Errors -->
   <RimAgent.Error.Cancelled>Stopped.</RimAgent.Error.Cancelled>
-  <RimAgent.Error.Configuration>The LLM provider refused the request ({0}). Check the API key, credit and fallback chain in RimLLM Framework's mod settings, or pick another model in the Agent window.</RimAgent.Error.Configuration>
+  <RimAgent.Error.Configuration>The LLM provider refused the request ({0}). Check the API key, credit and fallback chain in RimLLM's mod settings, or pick another model in the Agent window.</RimAgent.Error.Configuration>
   <RimAgent.Error.Transient>The request did not get through ({0}). Try again in a moment.</RimAgent.Error.Transient>
   <RimAgent.Error.ContextTooLong>The conversation is too long for the model. Press Clear and start again.</RimAgent.Error.ContextTooLong>
   <RimAgent.Error.Unknown>Something went wrong: {0}</RimAgent.Error.Unknown>
@@ -96,7 +96,7 @@
   <RimAgent.Settings.LayoutsTip>Lets the agent place a whole predesigned 13x13 room (walls, door, furniture and floor blueprints) in one step. Turn off to make it build everything piece by piece.</RimAgent.Settings.LayoutsTip>
   <RimAgent.Settings.ImageHeader>Images</RimAgent.Settings.ImageHeader>
   <RimAgent.Settings.ImageInput>Model accepts images (when unknown)</RimAgent.Settings.ImageInput>
-  <RimAgent.Settings.ImageInputTip>Shows take_screenshot images to the agent and lets you paste an image into the input box with Ctrl+V. Once you refresh the model list in RimLLM Framework, models with known image support are detected automatically; this setting is used only when that is unknown. Turn it on only if your model supports image input; a model without it will return an error.</RimAgent.Settings.ImageInputTip>
+  <RimAgent.Settings.ImageInputTip>Shows take_screenshot images to the agent and lets you paste an image into the input box with Ctrl+V. Once you refresh the model list in RimLLM, models with known image support are detected automatically; this setting is used only when that is unknown. Turn it on only if your model supports image input; a model without it will return an error.</RimAgent.Settings.ImageInputTip>
   <RimAgent.Settings.AssistHeader>Reply extras</RimAgent.Settings.AssistHeader>
   <RimAgent.Settings.PromptSuggestions>Prompt suggestions</RimAgent.Settings.PromptSuggestions>
   <RimAgent.Settings.PromptSuggestionsTip>Suggests your next prompt after RimAgent replies. Slightly increases your usage. Suggestions stay hidden while RimAgent's summary and next steps are shown. Press Tab in the empty input box to use one.</RimAgent.Settings.PromptSuggestionsTip>
@@ -146,13 +146,13 @@
   <RimAgent.Settings.DecisionEnabled>Use the helper model</RimAgent.Settings.DecisionEnabled>
   <RimAgent.Settings.DecisionEnabledTip>When off, the decision model is never called: risk checks use the classifier, reasoning routing uses the fallback reasoning level, daily auto time speed always uses "fast", and alert triage and goal audits are disabled and left to the main model.</RimAgent.Settings.DecisionEnabledTip>
   <RimAgent.Settings.DecisionProvider>Which AI service:</RimAgent.Settings.DecisionProvider>
-  <RimAgent.Settings.DecisionProviderTip>Decision model used for fast structured checks such as Auto-mode risk review. The provider and model come from RimLLM Framework's decision settings; choose "Don't use" to stop RimAgent from using the decision model.</RimAgent.Settings.DecisionProviderTip>
+  <RimAgent.Settings.DecisionProviderTip>Decision model used for fast structured checks such as Auto-mode risk review. The provider and model come from RimLLM's decision settings; choose "Don't use" to stop RimAgent from using the decision model.</RimAgent.Settings.DecisionProviderTip>
   <RimAgent.Settings.DecisionProviderNone>Don't use the decision model</RimAgent.Settings.DecisionProviderNone>
   <RimAgent.Settings.DecisionModel>Which model:</RimAgent.Settings.DecisionModel>
   <RimAgent.Settings.DecisionModelTip>Model name for the decision provider. Leave empty to use the provider's default model.</RimAgent.Settings.DecisionModelTip>
-  <RimAgent.Settings.DecisionStatusDisabled>Not set up: set it in the Decision tab of RimLLM Framework</RimAgent.Settings.DecisionStatusDisabled>
+  <RimAgent.Settings.DecisionStatusDisabled>Not set up: set it in the Decision tab of RimLLM</RimAgent.Settings.DecisionStatusDisabled>
   <RimAgent.Settings.DecisionStatusEnabled>Connected: {0} · {1}</RimAgent.Settings.DecisionStatusEnabled>
-  <RimAgent.Settings.DecisionStatusNoKey>No key yet: enter a key for {0} in RimLLM Framework</RimAgent.Settings.DecisionStatusNoKey>
+  <RimAgent.Settings.DecisionStatusNoKey>No key yet: enter a key for {0} in RimLLM</RimAgent.Settings.DecisionStatusNoKey>
   <RimAgent.Settings.DecisionTest>Try it</RimAgent.Settings.DecisionTest>
   <RimAgent.Settings.DecisionTestRunning>Testing…</RimAgent.Settings.DecisionTestRunning>
   <RimAgent.Settings.DecisionTestTip>Sends one simple multiple-choice question using the provider and model selected above, to confirm the decision model answers correctly.</RimAgent.Settings.DecisionTestTip>
@@ -181,14 +181,14 @@
   <RimAgent.Settings.ConfirmAutonomousMajor>Ask me before big actions</RimAgent.Settings.ConfirmAutonomousMajor>
   <RimAgent.Settings.ConfirmAutonomousMajorTip>In Execute mode, proactive actions marked as major by their tool wait for confirmation. Full access ignores this setting; Confirm mode still confirms every action.</RimAgent.Settings.ConfirmAutonomousMajorTip>
   <RimAgent.Settings.AutoCooldownTip>Minimum wait time between two autonomous runs. Set to 0 to completely disable cooldown and react immediately to events and cycles.</RimAgent.Settings.AutoCooldownTip>
-  <RimAgent.Settings.FrameworkNote>AI keys and which AI to use are in the RimLLM Framework settings.</RimAgent.Settings.FrameworkNote>
+  <RimAgent.Settings.FrameworkNote>AI keys and which AI to use are in the RimLLM settings.</RimAgent.Settings.FrameworkNote>
 
   <!-- Status strip and slash commands -->
   <RimAgent.Auto.StatusUnlimited>{0} tool calls used today (unlimited)</RimAgent.Auto.StatusUnlimited>
   <RimAgent.Save.ReloadedNotice>Reloaded {0} (attempt {1}/{2}): {3}</RimAgent.Save.ReloadedNotice>
   <RimAgent.Reasoning.Status>Reasoning: {0}</RimAgent.Reasoning.Status>
   <RimAgent.Model.Default>Fallback</RimAgent.Model.Default>
-  <RimAgent.Model.DefaultTip>Use the RimLLM Framework fallback chain.</RimAgent.Model.DefaultTip>
+  <RimAgent.Model.DefaultTip>Use the RimLLM fallback chain.</RimAgent.Model.DefaultTip>
   <RimAgent.Model.FollowAgent>Default (agent's current model)</RimAgent.Model.FollowAgent>
   <RimAgent.Model.FollowAgentTip>Uses whichever model the Agent window is currently set to, so switching models there carries over automatically. While the Agent window is on Fallback, this role follows the fallback chain too.</RimAgent.Model.FollowAgentTip>
   <RimAgent.Reasoning.Auto>Default</RimAgent.Reasoning.Auto>
@@ -317,10 +317,10 @@
   <RimAgent.Settings.ReadyTitle>Ready</RimAgent.Settings.ReadyTitle>
   <RimAgent.Settings.ReadyDetail>Model: {0}. Open the Agent button on the bottom bar to start.</RimAgent.Settings.ReadyDetail>
   <RimAgent.Settings.NotReadyTitle>No AI model yet</RimAgent.Settings.NotReadyTitle>
-  <RimAgent.Settings.NotReadyDetail>Add a key and choose a model in RimLLM Framework.</RimAgent.Settings.NotReadyDetail>
-  <RimAgent.Settings.GoToFramework>Open RimLLM Framework →</RimAgent.Settings.GoToFramework>
+  <RimAgent.Settings.NotReadyDetail>Add a key and choose a model in RimLLM.</RimAgent.Settings.NotReadyDetail>
+  <RimAgent.Settings.GoToFramework>Open RimLLM →</RimAgent.Settings.GoToFramework>
   <RimAgent.Settings.GoShort>Open →</RimAgent.Settings.GoShort>
-  <RimAgent.Settings.FrameworkNotFound>Could not find the RimLLM Framework settings. Make sure it is enabled.</RimAgent.Settings.FrameworkNotFound>
+  <RimAgent.Settings.FrameworkNotFound>Could not find the RimLLM settings. Make sure it is enabled.</RimAgent.Settings.FrameworkNotFound>
   <RimAgent.Settings.Tab.General>General</RimAgent.Settings.Tab.General>
   <RimAgent.Settings.Tab.Connections>Connections</RimAgent.Settings.Tab.Connections>
   <RimAgent.Settings.Tab.Advanced>Advanced</RimAgent.Settings.Tab.Advanced>
@@ -346,7 +346,7 @@
   <RimAgent.Settings.CooldownHint>In game time. Fewer actions cost less AI money.</RimAgent.Settings.CooldownHint>
   <RimAgent.Settings.CooldownCustom>Currently {0} minutes.</RimAgent.Settings.CooldownCustom>
   <RimAgent.Settings.Section3Title>Helper model</RimAgent.Settings.Section3Title>
-  <RimAgent.Settings.Section3Hint>A cheap, fast decision model handles small calls such as confirmations and time speed. Set it up on the Decision tab of RimLLM Framework first.</RimAgent.Settings.Section3Hint>
+  <RimAgent.Settings.Section3Hint>A cheap, fast decision model handles small calls such as confirmations and time speed. Set it up on the Decision tab of RimLLM first.</RimAgent.Settings.Section3Hint>
   <RimAgent.Settings.DecisionEnabledDesc>Works without it, just slower and costlier.</RimAgent.Settings.DecisionEnabledDesc>
   <RimAgent.Settings.ResetDefaults>Reset to defaults</RimAgent.Settings.ResetDefaults>
   <RimAgent.Settings.ResetDefaultsConfirm>Reset the mod settings to defaults?\n\nThe model and mode chosen in the Agent window, and everything in the RimAgent settings window, stay as they are.</RimAgent.Settings.ResetDefaultsConfirm>
@@ -373,18 +373,6 @@
   <RimAgent.Skill.seasonal-prep.Desc>Coming winter or summer, cold snaps, heat waves, toxic fallout: checks food, heat, fuel and clothing for the season.</RimAgent.Skill.seasonal-prep.Desc>
   <RimAgent.Skill.work-assignment.Label>Work assignment</RimAgent.Skill.work-assignment.Label>
   <RimAgent.Skill.work-assignment.Desc>Work priorities or schedules, a new colonist, a job nobody does: assigns jobs by coverage, skill and passion.</RimAgent.Skill.work-assignment.Desc>
-  <RimAgent.Skill.rimworld-mechanics.Label>Mechanics reference</RimAgent.Skill.rimworld-mechanics.Label>
-  <RimAgent.Skill.rimworld-mechanics.Desc>Core RimWorld 1.7 formulas and hidden rules not in lookup_def: raid points, combat cover/AI, temperature, rooms, immunity, mood, crafting quality and caravans.</RimAgent.Skill.rimworld-mechanics.Desc>
-  <RimAgent.Skill.dlc-royalty.Label>DLC: Royalty mechanics</RimAgent.Skill.dlc-royalty.Label>
-  <RimAgent.Skill.dlc-royalty.Desc>Royalty DLC mechanics: Empire titles, permits, psycasts, meditation focus and mech clusters.</RimAgent.Skill.dlc-royalty.Desc>
-  <RimAgent.Skill.dlc-ideology.Label>DLC: Ideology mechanics</RimAgent.Skill.dlc-ideology.Label>
-  <RimAgent.Skill.dlc-ideology.Desc>Ideology DLC mechanics: conversion, roles, rituals, relics, biosculpters, Gauranlen trees and slavery.</RimAgent.Skill.dlc-ideology.Desc>
-  <RimAgent.Skill.dlc-biotech.Label>DLC: Biotech mechanics</RimAgent.Skill.dlc-biotech.Label>
-  <RimAgent.Skill.dlc-biotech.Desc>Biotech DLC mechanics: mechanitors, wastepacks, genetics, sanguophages, children growth tiers and pollution.</RimAgent.Skill.dlc-biotech.Desc>
-  <RimAgent.Skill.dlc-anomaly.Label>DLC: Anomaly mechanics</RimAgent.Skill.dlc-anomaly.Label>
-  <RimAgent.Skill.dlc-anomaly.Desc>Anomaly DLC mechanics: monolith tiers, containment strength, bioferrite, entity counters, psychic rituals and ghouls.</RimAgent.Skill.dlc-anomaly.Desc>
-  <RimAgent.Skill.dlc-odyssey.Label>DLC: Odyssey mechanics</RimAgent.Skill.dlc-odyssey.Label>
-  <RimAgent.Skill.dlc-odyssey.Desc>Odyssey DLC mechanics: gravships, substructure limits, orbit vacuum hazards, landmarks and gravcore progression.</RimAgent.Skill.dlc-odyssey.Desc>
   <RimAgent.Nav.Home>Chat</RimAgent.Nav.Home>
   <RimAgent.Nav.Skills>Skill library</RimAgent.Nav.Skills>
   <RimAgent.Nav.Memory>Memory</RimAgent.Nav.Memory>
