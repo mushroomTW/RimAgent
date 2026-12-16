@@ -154,6 +154,87 @@ public class WikiBm25IndexTests
     }
 
     [Test]
+    public async Task WikiSearchRunsMultiHopAndReturnsProvenanceBlocks()
+    {
+        using var store = new WikiKnowledgeStore(FindKnowledgeBundlePath());
+        var tools = new WikiKnowledgeTools(store);
+
+        string result = await tools.WikiSearchAsync("Deep drill underground deposits", topK: 4, hops: 2);
+
+        Assert.That(result, Does.Contain("[Hop 1]"));
+        Assert.That(result, Does.Contain("Deep drill >"));
+        Assert.That(result, Does.Contain("Excerpt:"));
+    }
+
+    [Test]
+    public void BlockSearchPinpointsSpecificNonOverviewSectionInLongArticle()
+    {
+        using var store = new WikiKnowledgeStore(FindKnowledgeBundlePath());
+        WikiBm25Index index = store.GetIndex();
+
+        IReadOnlyList<WikiBlockHit> hits = index.SearchBlocks("Combat Interception", topK: 5);
+
+        Assert.That(hits, Is.Not.Empty);
+        Assert.That(
+            hits.Any(h => h.Block.Document.Title == "Combat" && h.Block.SectionIndex > 0 && h.Block.SectionHeading.Contains("Interception", StringComparison.OrdinalIgnoreCase)),
+            Is.True);
+    }
+
+    [Test]
+    public void IncrementalUpsertAndRemoveUpdateIndexWithinFiveMilliseconds()
+    {
+        using var store = new WikiKnowledgeStore(FindKnowledgeBundlePath());
+        WikiBm25Index index = store.GetIndex();
+        int initialDocs = index.DocumentCount;
+
+        var warmup = new WikiDocument { Title = "Warmup Note", Overview = "Warmup." };
+        index.UpsertSource("custom://warmup.md", [warmup]);
+        index.RemoveSource("custom://warmup.md");
+
+        var custom = new WikiDocument
+        {
+            Title = "Orbital Relay Note",
+            Aliases = ["軌道中繼筆記"],
+            Overview = "Custom strategy note for orbital trade beacon placement."
+        };
+
+        var sw = Stopwatch.StartNew();
+        index.UpsertSource("custom://note.md", [custom]);
+        sw.Stop();
+
+        Assert.That(sw.Elapsed.TotalMilliseconds, Is.LessThan(5.0));
+        Assert.That(index.DocumentCount, Is.EqualTo(initialDocs + 1));
+        Assert.That(index.Search("軌道中繼筆記", 3)[0].Document.Title, Is.EqualTo("Orbital Relay Note"));
+
+        Assert.That(index.RemoveSource("custom://note.md"), Is.True);
+        Assert.That(index.DocumentCount, Is.EqualTo(initialDocs));
+        Assert.That(index.FindByTitle("軌道中繼筆記"), Is.Null);
+    }
+
+    [Test]
+    public void PassageToTermToPassageDiscoversLinkedRimWorldArticlesAndAliasesWithoutLlm()
+    {
+        using var store = new WikiKnowledgeStore(FindKnowledgeBundlePath());
+        WikiBm25Index index = store.GetIndex();
+
+        IReadOnlyList<WikiBlockHit> drillSeeds = index.SearchBlocks("Deep drill", topK: 3);
+        IReadOnlyList<string> drillTerms = index.ExtractAssociativeTerms(drillSeeds, "Deep drill", maxTerms: 8);
+        Assert.That(drillTerms.Any(t => t.Contains("scanner", StringComparison.OrdinalIgnoreCase)), Is.True);
+
+        IReadOnlyList<WikiBlockHit> bedSeeds = index.SearchBlocks("Hospital bed", topK: 3);
+        IReadOnlyList<string> bedTerms = index.ExtractAssociativeTerms(bedSeeds, "Hospital bed", maxTerms: 8);
+        Assert.That(bedTerms.Any(t => t.Contains("Vitals monitor", StringComparison.OrdinalIgnoreCase)), Is.True);
+
+        var aliasIndex = new WikiBm25Index([
+            new WikiDocument { Title = "Alpha Note", Overview = "搭配生命監測儀可以提升醫療效率。" },
+            new WikiDocument { Title = "Vitals monitor", Aliases = ["生命監測儀"], Overview = "Boosts medical immunity." }
+        ]);
+        IReadOnlyList<WikiBlockHit> aliasSeeds = aliasIndex.SearchBlocks("Alpha Note", topK: 1);
+        IReadOnlyList<string> aliasLinked = aliasIndex.ExtractAssociativeTerms(aliasSeeds, "Alpha Note", maxTerms: 4);
+        Assert.That(aliasLinked, Does.Contain("Vitals monitor"));
+    }
+
+    [Test]
     public void RealBundleLoadsLazilyAndMeetsMemoryAndQueryBudget()
     {
         string bundlePath = FindKnowledgeBundlePath();

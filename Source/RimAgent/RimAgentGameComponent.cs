@@ -176,6 +176,7 @@ public partial class RimAgentGameComponent : GameComponent
         {
             SharedLedger.Value.Dispose();
         }
+        SharedWikiKnowledge.Dispose();
     }
 
     /// <summary>
@@ -734,8 +735,32 @@ public partial class RimAgentGameComponent : GameComponent
         message => Log.Warning("[RimAgent] " + message));
 
     private static readonly Knowledge.WikiKnowledgeStore SharedWikiKnowledge = new(
-        () => PackRoot != null ? Path.Combine(PackRoot, Knowledge.WikiKnowledgeStore.DefaultRelativePath) : null,
-        message => Log.Warning("[RimAgent] " + message));
+        ResolveKnowledgeDirectories,
+        enableWatch: true,
+        warn: message => Log.Warning("[RimAgent] " + message));
+
+    private static List<string> ResolveKnowledgeDirectories()
+    {
+        var dirs = new List<string>(2);
+        string? packRoot = PackRoot;
+        if (!string.IsNullOrWhiteSpace(packRoot))
+        {
+            string builtIn = Path.Combine(packRoot, Knowledge.WikiKnowledgeStore.DefaultFolderName);
+            if (Directory.Exists(builtIn)) dirs.Add(builtIn);
+        }
+
+        string userKnowledge = Path.Combine(RunLogWriter.DefaultFolder, Knowledge.WikiKnowledgeStore.DefaultFolderName);
+        try
+        {
+            Directory.CreateDirectory(userKnowledge);
+            dirs.Add(userKnowledge);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning("[RimAgent] Could not prepare user knowledge folder: " + ex.Message);
+        }
+        return dirs;
+    }
 
     private ColonyAgentSession CreateSession()
     {

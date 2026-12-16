@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -15,23 +16,30 @@ public sealed class WikiKnowledgeTools
 {
     private const int DefaultTopK = 5;
     private const int MaxTopK = 10;
+    private const int DefaultHops = 2;
     private const int MaxReadChars = 6000;
 
     private readonly WikiKnowledgeStore? _store;
     private readonly IChatClient? _chatClient;
+    private readonly Func<IWikiEvidenceJudge?>? _judgeFactory;
     private WikiSag2Retriever? _retriever;
 
-    public WikiKnowledgeTools(WikiKnowledgeStore? store, IChatClient? chatClient = null)
+    public WikiKnowledgeTools(
+        WikiKnowledgeStore? store,
+        IChatClient? chatClient = null,
+        Func<IWikiEvidenceJudge?>? judgeFactory = null)
     {
         _store = store;
         _chatClient = chatClient;
+        _judgeFactory = judgeFactory;
     }
 
     [AgentTool("wiki_search", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
-    [Description("Search offline RimWorld 1.7 Wiki (EN/ZH) for guides, mechanics and tactics beyond lookup_def. Follow up with wiki_read.")]
+    [Description("Search offline RimWorld Wiki & custom notes (EN/ZH) with SAG2 multi-hop retrieval.")]
     public async Task<string> WikiSearchAsync(
-        [Description("EN or ZH query.")] string query,
-        [Description("Max results (1-10, default 5).")] int topK = DefaultTopK,
+        [Description("Query.")] string query,
+        [Description("Max results (1-10).")] int topK = DefaultTopK,
+        [Description("Hops (1-2).")] int hops = DefaultHops,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -42,16 +50,17 @@ public sealed class WikiKnowledgeTools
             return ToolText.Error("RimWorld Wiki knowledge bundle is not available.");
 
         int clampedK = Math.Clamp(topK, 1, MaxTopK);
+        int clampedHops = Math.Clamp(hops, 1, 2);
         string trimmed = query.Trim();
-        WikiSearchResult result = await retriever.SearchAsync(trimmed, clampedK, cancellationToken).ConfigureAwait(false);
-        return FormatSearchHits(trimmed, result);
+        WikiMultiHopResult result = await retriever.RetrieveMultiHopAsync(trimmed, clampedK, clampedHops, cancellationToken).ConfigureAwait(false);
+        return FormatMultiHopHits(trimmed, result);
     }
 
     [AgentTool("wiki_read", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
-    [Description("Read a RimWorld Wiki article or section by title or Chinese alias.")]
+    [Description("Read a Wiki article or section by title/alias.")]
     public string WikiRead(
-        [Description("Article title or alias.")] string title,
-        [Description("Optional section heading.")] string section = "")
+        [Description("Title or alias.")] string title,
+        [Description("Section heading.")] string section = "")
     {
         if (string.IsNullOrWhiteSpace(title))
             return ToolText.Error("title is required.");
@@ -82,38 +91,40 @@ public sealed class WikiKnowledgeTools
         if (_retriever != null) return _retriever;
         WikiBm25Index? index = _store?.GetIndex();
         if (index == null) return null;
-        _retriever = new WikiSag2Retriever(index, _chatClient);
+        _retriever = new WikiSag2Retriever(index, _chatClient, evidenceJudgeFactory: _judgeFactory);
         return _retriever;
     }
 
-    private static string FormatSearchHits(string query, WikiSearchResult result)
+    private static string FormatMultiHopHits(string query, WikiMultiHopResult result)
     {
-        if (result.Hits.Count == 0)
-            return $"No RimWorld Wiki articles matched \"{query}\". Try broader or English terms.";
+        if (result.EvidenceBlocks.Count == 0)
+            return $"No RimWorld Wiki or custom knowledge matched \"{query}\". Try broader or English terms.";
 
         var sb = new StringBuilder();
-        sb.Append("RimWorld Wiki search results for \"").Append(query).Append('"');
+        sb.Append(CultureInfo.InvariantCulture, $"SAG2 results for \"{query}\" ({result.HopsExecuted} hop");
+        if (result.HopsExecuted > 1) sb.Append('s');
         if (result.UsedLlmExpansion && !string.IsNullOrWhiteSpace(result.ExpandedQuery))
-            sb.Append(" (expanded: ").Append(result.ExpandedQuery).Append(')');
-        sb.AppendLine(":");
+            sb.Append(", expanded: ").Append(result.ExpandedQuery);
+        if (result.AssociativeTerms.Count > 0)
+            sb.Append(", linked: ").Append(string.Join(", ", result.AssociativeTerms.Take(5)));
+        sb.AppendLine("):");
 
-        for (int i = 0; i < result.Hits.Count; i++)
+        for (int i = 0; i < result.EvidenceBlocks.Count; i++)
         {
-            WikiDocument doc = result.Hits[i].Document;
-            sb.Append(i + 1).Append(". ").Append(doc.Title);
+            WikiBlockHit hit = result.EvidenceBlocks[i];
+            WikiBlock block = hit.Block;
+            WikiDocument doc = block.Document;
+            sb.Append(CultureInfo.InvariantCulture, $"[Hop {hit.Hop}] {i + 1}. {doc.Title} > {block.SectionHeading}");
             if (doc.Aliases.Count > 0)
                 sb.Append(" [").Append(string.Join(" / ", doc.Aliases.Take(3))).Append(']');
             sb.AppendLine();
 
-            if (doc.Categories.Count > 0)
-                sb.Append("   Categories: ").AppendLine(string.Join(", ", doc.Categories.Take(5)));
-
-            if (doc.Sections.Count > 0)
+            if (doc.Sections.Count > 0 && block.SectionIndex == 0)
                 sb.Append("   Sections: ").AppendLine(string.Join(", ", doc.Sections.Select(s => s.Heading).Where(h => h.Length > 0).Take(8)));
 
-            string snippet = BuildSnippet(doc.Overview, 220);
+            string snippet = BuildSnippet(block.Text, 260);
             if (snippet.Length > 0)
-                sb.Append("   Summary: ").AppendLine(snippet);
+                sb.Append("   Excerpt: ").AppendLine(snippet);
         }
 
         sb.Append("Use wiki_read(title, section) to read full details or a specific section.");
@@ -128,6 +139,8 @@ public sealed class WikiKnowledgeTools
             sb.Append("Aliases: ").AppendLine(string.Join(", ", doc.Aliases));
         if (doc.Categories.Count > 0)
             sb.Append("Categories: ").AppendLine(string.Join(", ", doc.Categories));
+        if (!string.IsNullOrWhiteSpace(doc.SourcePath) && !doc.SourcePath.EndsWith(".json.gz", StringComparison.OrdinalIgnoreCase))
+            sb.Append("Source: ").AppendLine(Path.GetFileName(doc.SourcePath));
 
         if (doc.Infobox.Count > 0)
         {

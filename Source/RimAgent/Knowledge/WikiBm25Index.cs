@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using RimAgent.Tools;
 
 namespace RimAgent.Knowledge;
@@ -14,125 +15,306 @@ public sealed class WikiBm25Index
     private const double K1 = 1.5;
     private const double B = 0.75;
     private const float TitleWeight = 6.0f;
+    private const float SectionTitleInheritanceWeight = 2.0f;
     private const float AliasWeight = 6.0f;
+    private const float SectionAliasInheritanceWeight = 1.5f;
     private const float ZhHintsWeight = 2.5f;
-    private const float HeadingWeight = 2.0f;
+    private const float HeadingWeight = 3.0f;
     private const float BodyWeight = 1.0f;
     private const double ExactTitleBonus = 8.0;
+    private const int MaxBlockChars = 1400;
+    private const string DefaultSourceKey = "__default__";
 
-    private readonly record struct Posting(int DocIndex, float WeightedTf);
-
-    private readonly IReadOnlyList<WikiDocument> _docs;
-    private readonly bool _includeBilingualFields;
-    private readonly Dictionary<string, List<Posting>> _postings = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _docIndexByExactKey = new(StringComparer.Ordinal);
-    private readonly float[] _docLengths;
-    private readonly double _avgLen;
-
-    public WikiBm25Index(IReadOnlyList<WikiDocument> documents, bool includeBilingualFields = true)
+    private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
     {
-        ArgumentNullException.ThrowIfNull(documents);
-        _docs = documents;
+        "the", "and", "for", "that", "this", "with", "from", "are", "was", "were", "have", "has", "had",
+        "not", "but", "can", "will", "into", "than", "then", "also", "when", "where", "which", "their",
+        "there", "they", "them", "its", "more", "most", "some", "such", "only", "very", "used", "using",
+        "each", "other", "about", "after", "before", "between", "does", "may", "might", "must", "should",
+        "would", "could", "all", "any", "both", "one", "two", "per", "see", "note", "rimworld", "pawn",
+        "pawns", "colonist", "colonists", "colony", "item", "items", "building", "buildings", "time"
+    };
+
+    private readonly record struct Posting(int BlockId, float WeightedTf);
+    private readonly record struct PhraseTarget(string Phrase, string CanonicalTitle);
+
+    private readonly bool _includeBilingualFields;
+    private readonly ReaderWriterLockSlim _lock = new(LockRecursionPolicy.NoRecursion);
+    private readonly List<WikiBlock?> _blocks = [];
+    private readonly List<float> _blockLengths = [];
+    private readonly Dictionary<string, List<Posting>> _postings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<int>> _sourceBlocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<WikiDocument>> _sourceDocs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, WikiDocument> _docByExactKey = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _overviewBlockByExactKey = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<PhraseTarget>> _phrasesByFirstToken = new(StringComparer.Ordinal);
+
+    private int _activeBlockCount;
+    private int _tombstoneCount;
+    private int _documentCount;
+    private double _totalBlockLength;
+
+    public WikiBm25Index(bool includeBilingualFields = true)
+    {
         _includeBilingualFields = includeBilingualFields;
-        int n = documents.Count;
-        _docLengths = new float[n];
-
-        double totalLen = 0;
-        var docTerms = new Dictionary<string, float>(256, StringComparer.Ordinal);
-
-        for (int docIdx = 0; docIdx < n; docIdx++)
-        {
-            WikiDocument doc = documents[docIdx];
-            RegisterExactKey(doc.Title, docIdx);
-            if (includeBilingualFields)
-            {
-                foreach (string alias in doc.Aliases) RegisterExactKey(alias, docIdx);
-            }
-
-            docTerms.Clear();
-            AddWeightedTerms(doc.Title, TitleWeight, docTerms);
-            foreach (string cat in doc.Categories) AddWeightedTerms(cat, HeadingWeight, docTerms);
-            foreach (WikiSection sec in doc.Sections) AddWeightedTerms(sec.Heading, HeadingWeight, docTerms);
-            AddWeightedTerms(doc.Overview, BodyWeight, docTerms);
-            foreach (KeyValuePair<string, string> kv in doc.Infobox)
-            {
-                AddWeightedTerms(kv.Key, BodyWeight, docTerms);
-                AddWeightedTerms(kv.Value, BodyWeight, docTerms);
-            }
-            foreach (WikiSection sec in doc.Sections) AddWeightedTerms(sec.Content, BodyWeight, docTerms);
-
-            if (includeBilingualFields)
-            {
-                foreach (string alias in doc.Aliases) AddWeightedTerms(alias, AliasWeight, docTerms);
-                if (!string.IsNullOrWhiteSpace(doc.ZhHints)) AddWeightedTerms(doc.ZhHints, ZhHintsWeight, docTerms);
-            }
-
-            float len = 0f;
-            foreach (KeyValuePair<string, float> kv in docTerms)
-            {
-                len += kv.Value;
-                ref List<Posting>? list = ref CollectionsMarshal.GetValueRefOrAddDefault(_postings, kv.Key, out bool exists);
-                if (!exists) list = new List<Posting>(4);
-                list!.Add(new Posting(docIdx, kv.Value));
-            }
-            _docLengths[docIdx] = len;
-            totalLen += len;
-        }
-
-        _avgLen = n > 0 && totalLen > 0 ? totalLen / n : 1.0;
     }
 
-    public int DocumentCount => _docs.Count;
+    public WikiBm25Index(IReadOnlyList<WikiDocument> documents, bool includeBilingualFields = true)
+        : this(includeBilingualFields)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        UpsertSource(DefaultSourceKey, documents);
+    }
+
+    public int DocumentCount
+    {
+        get
+        {
+            _lock.EnterReadLock();
+            try { return _documentCount; }
+            finally { _lock.ExitReadLock(); }
+        }
+    }
+
     public bool IncludeBilingualFields => _includeBilingualFields;
+
+    public void UpsertSource(string sourceKey, IReadOnlyList<WikiDocument> documents)
+    {
+        if (string.IsNullOrWhiteSpace(sourceKey)) throw new ArgumentException("Source key is required.", nameof(sourceKey));
+        ArgumentNullException.ThrowIfNull(documents);
+
+        _lock.EnterWriteLock();
+        try
+        {
+            RemoveSourceCore(sourceKey);
+            if (documents.Count > 0)
+            {
+                var docTerms = new Dictionary<string, float>(256, StringComparer.Ordinal);
+                IndexSourceDocumentsCore(sourceKey, documents, docTerms);
+            }
+            MaybeCompactCore();
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
+    }
+
+    public bool RemoveSource(string sourceKey)
+    {
+        if (string.IsNullOrWhiteSpace(sourceKey)) return false;
+
+        _lock.EnterWriteLock();
+        try
+        {
+            bool removed = RemoveSourceCore(sourceKey);
+            if (removed) MaybeCompactCore();
+            return removed;
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
+    }
 
     public WikiDocument? FindByTitle(string title)
     {
         if (string.IsNullOrWhiteSpace(title)) return null;
         string key = NormalizeExactKey(title);
-        return _docIndexByExactKey.TryGetValue(key, out int idx) ? _docs[idx] : null;
+        if (key.Length == 0) return null;
+
+        _lock.EnterReadLock();
+        try
+        {
+            return _docByExactKey.TryGetValue(key, out WikiDocument? doc) ? doc : null;
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
     }
 
     public IReadOnlyList<WikiSearchHit> Search(string query, int topK = 5)
     {
-        if (string.IsNullOrWhiteSpace(query) || topK <= 0 || _docs.Count == 0) return [];
+        if (string.IsNullOrWhiteSpace(query) || topK <= 0) return [];
+        IReadOnlyList<WikiBlockHit> blockHits = SearchBlocks(query, topK * 4);
+        return DeduplicateDocuments(blockHits, topK);
+    }
+
+    public static IReadOnlyList<WikiSearchHit> DeduplicateDocuments(IReadOnlyList<WikiBlockHit> blocks, int topK)
+    {
+        if (blocks == null || blocks.Count == 0 || topK <= 0) return [];
+
+        var bestByTitle = new Dictionary<string, WikiSearchHit>(StringComparer.OrdinalIgnoreCase);
+        foreach (WikiBlockHit hit in blocks)
+        {
+            string title = hit.Block.Document.Title;
+            if (!bestByTitle.TryGetValue(title, out WikiSearchHit? cur) || hit.Score > cur.Score)
+                bestByTitle[title] = new WikiSearchHit(hit.Block.Document, hit.Score);
+        }
+
+        return [.. bestByTitle.Values
+            .OrderByDescending(h => h.Score)
+            .ThenBy(h => h.Document.Title, StringComparer.OrdinalIgnoreCase)
+            .Take(topK)];
+    }
+
+    public IReadOnlyList<WikiBlockHit> SearchBlocks(string query, int topK = 5, IReadOnlySet<int>? excludedBlockIds = null)
+    {
+        if (string.IsNullOrWhiteSpace(query) || topK <= 0) return [];
 
         List<string> terms = Tokenize(query);
         if (terms.Count == 0) return [];
 
-        int n = _docs.Count;
-        var scores = new Dictionary<int, double>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (string term in terms)
+        _lock.EnterReadLock();
+        try
         {
-            if (!seen.Add(term) || !_postings.TryGetValue(term, out List<Posting>? postings)) continue;
-            int df = postings.Count;
-            double idf = Math.Log(((n - df + 0.5) / (df + 0.5)) + 1.0);
-            foreach (Posting p in postings)
+            if (_activeBlockCount == 0) return [];
+
+            int n = _activeBlockCount;
+            double avgLen = _totalBlockLength > 0 ? _totalBlockLength / n : 1.0;
+            var scores = new Dictionary<int, double>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            bool hasTombstones = _tombstoneCount > 0;
+
+            foreach (string term in terms)
             {
-                double dl = _docLengths[p.DocIndex];
-                double tf = p.WeightedTf;
-                double denom = tf + (K1 * (1.0 - B + (B * dl / _avgLen)));
-                double contrib = idf * (tf * (K1 + 1.0)) / denom;
-                ref double score = ref CollectionsMarshal.GetValueRefOrAddDefault(scores, p.DocIndex, out _);
-                score += contrib;
+                if (!seen.Add(term) || !_postings.TryGetValue(term, out List<Posting>? postings)) continue;
+                int df = hasTombstones ? CountActivePostingsCore(postings) : postings.Count;
+                if (df == 0) continue;
+
+                double idf = Math.Log(((n - df + 0.5) / (df + 0.5)) + 1.0);
+                foreach (Posting p in postings)
+                {
+                    if (hasTombstones && _blocks[p.BlockId] == null) continue;
+                    if (excludedBlockIds != null && excludedBlockIds.Contains(p.BlockId)) continue;
+                    double dl = _blockLengths[p.BlockId];
+                    double tf = p.WeightedTf;
+                    double denom = tf + (K1 * (1.0 - B + (B * dl / avgLen)));
+                    double contrib = idf * (tf * (K1 + 1.0)) / denom;
+                    ref double score = ref CollectionsMarshal.GetValueRefOrAddDefault(scores, p.BlockId, out _);
+                    score += contrib;
+                }
             }
-        }
 
-        string exactKey = NormalizeExactKey(query);
-        if (exactKey.Length > 0 && _docIndexByExactKey.TryGetValue(exactKey, out int exactIdx))
+            string exactKey = NormalizeExactKey(query);
+            if (exactKey.Length > 0
+                && _overviewBlockByExactKey.TryGetValue(exactKey, out int exactBlockId)
+                && _blocks[exactBlockId] != null
+                && (excludedBlockIds == null || !excludedBlockIds.Contains(exactBlockId)))
+            {
+                ref double score = ref CollectionsMarshal.GetValueRefOrAddDefault(scores, exactBlockId, out _);
+                score += ExactTitleBonus;
+            }
+
+            if (scores.Count == 0) return [];
+
+            return [.. scores
+                .OrderByDescending(kv => kv.Value)
+                .ThenBy(kv => _blocks[kv.Key]!.Document.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(kv => _blocks[kv.Key]!.SectionIndex)
+                .Take(topK)
+                .Select(kv => new WikiBlockHit(_blocks[kv.Key]!, kv.Value))];
+        }
+        finally
         {
-            ref double score = ref CollectionsMarshal.GetValueRefOrAddDefault(scores, exactIdx, out _);
-            score += ExactTitleBonus;
+            _lock.ExitReadLock();
         }
+    }
 
-        if (scores.Count == 0) return [];
+    public IReadOnlyList<string> ExtractAssociativeTerms(
+        IReadOnlyList<WikiBlockHit> seedBlocks,
+        string originalQuery,
+        int maxTerms = 8)
+    {
+        if (seedBlocks == null || seedBlocks.Count == 0 || maxTerms <= 0) return [];
 
-        return [.. scores
-            .OrderByDescending(kv => kv.Value)
-            .ThenBy(kv => _docs[kv.Key].Title, StringComparer.OrdinalIgnoreCase)
-            .Take(topK)
-            .Select(kv => new WikiSearchHit(_docs[kv.Key], kv.Value))];
+        var queryTokens = new HashSet<string>(Tokenize(originalQuery), StringComparer.Ordinal);
+        var seedTitles = new HashSet<string>(seedBlocks.Select(b => b.Block.Document.Title), StringComparer.OrdinalIgnoreCase);
+
+        _lock.EnterReadLock();
+        try
+        {
+            if (_activeBlockCount == 0) return [];
+
+            var results = new List<string>(maxTerms);
+            var addedNorm = new HashSet<string>(StringComparer.Ordinal);
+
+            var titleHits = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (WikiBlockHit hit in seedBlocks)
+            {
+                string blockText = hit.Block.Text;
+                if (string.IsNullOrWhiteSpace(blockText)) continue;
+                string foldedLowerText = " " + (ContainsCjk(blockText) ? ChineseScript.Fold(blockText) : blockText).ToLowerInvariant() + " ";
+                var blockTokens = new HashSet<string>(Tokenize(blockText), StringComparer.Ordinal);
+
+                foreach (string tok in blockTokens)
+                {
+                    if (!_phrasesByFirstToken.TryGetValue(tok, out List<PhraseTarget>? candidates)) continue;
+                    foreach (PhraseTarget target in candidates)
+                    {
+                        if (seedTitles.Contains(target.CanonicalTitle)) continue;
+                        if (ContainsWholePhrase(foldedLowerText, target.Phrase))
+                        {
+                            ref int cnt = ref CollectionsMarshal.GetValueRefOrAddDefault(titleHits, target.CanonicalTitle, out _);
+                            cnt++;
+                        }
+                    }
+                }
+            }
+
+            foreach (string linkedTitle in titleHits
+                .OrderByDescending(kv => kv.Value)
+                .ThenByDescending(kv => kv.Key.Length)
+                .Select(kv => kv.Key))
+            {
+                string norm = NormalizeExactKey(linkedTitle);
+                if (norm.Length > 0 && addedNorm.Add(norm))
+                {
+                    results.Add(linkedTitle);
+                    if (results.Count >= maxTerms) return results;
+                }
+            }
+
+            int n = _activeBlockCount;
+            int maxDf = Math.Max(4, (int)(n * 0.08));
+            bool hasTombstones = _tombstoneCount > 0;
+            var termScores = new Dictionary<string, double>(StringComparer.Ordinal);
+
+            foreach (WikiBlockHit hit in seedBlocks)
+            {
+                var localTf = new Dictionary<string, int>(StringComparer.Ordinal);
+                ForEachToken(hit.Block.Text, tok =>
+                {
+                    if (tok.Length < 3 || queryTokens.Contains(tok) || StopWords.Contains(tok)) return;
+                    ref int tf = ref CollectionsMarshal.GetValueRefOrAddDefault(localTf, tok, out _);
+                    tf++;
+                });
+
+                foreach (KeyValuePair<string, int> kv in localTf)
+                {
+                    if (!_postings.TryGetValue(kv.Key, out List<Posting>? postings)) continue;
+                    int df = hasTombstones ? CountActivePostingsCore(postings) : postings.Count;
+                    if (df < 2 || df > maxDf) continue;
+                    double idf = Math.Log(((n - df + 0.5) / (df + 0.5)) + 1.0);
+                    double score = (1.0 + Math.Log(kv.Value)) * idf;
+                    ref double total = ref CollectionsMarshal.GetValueRefOrAddDefault(termScores, kv.Key, out _);
+                    total += score;
+                }
+            }
+
+            foreach (string term in termScores.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).Where(addedNorm.Add))
+            {
+                results.Add(term);
+                if (results.Count >= maxTerms) break;
+            }
+
+            return results;
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
     }
 
     public static bool ContainsCjk(string text)
@@ -148,10 +330,273 @@ public sealed class WikiBm25Index
         return tokens;
     }
 
-    private void RegisterExactKey(string raw, int docIdx)
+    private void IndexSourceDocumentsCore(string sourceKey, IReadOnlyList<WikiDocument> documents, Dictionary<string, float> docTerms)
+    {
+        var blockIds = new List<int>(documents.Count * 2);
+        var validDocs = new List<WikiDocument>(documents.Count);
+
+        foreach (WikiDocument doc in documents)
+        {
+            if (string.IsNullOrWhiteSpace(doc.Title)) continue;
+            validDocs.Add(doc);
+            int overviewBlockId = AddOverviewBlockCore(sourceKey, doc, docTerms);
+            blockIds.Add(overviewBlockId);
+            RegisterDocumentKeysCore(doc, overviewBlockId);
+
+            for (int secIdx = 0; secIdx < doc.Sections.Count; secIdx++)
+            {
+                WikiSection sec = doc.Sections[secIdx];
+                if (string.IsNullOrWhiteSpace(sec.Heading) && string.IsNullOrWhiteSpace(sec.Content)) continue;
+                foreach (string chunk in SplitSectionChunks(sec.Content, MaxBlockChars))
+                    blockIds.Add(AddSectionBlockCore(sourceKey, doc, sec.Heading, secIdx + 1, chunk, docTerms));
+            }
+        }
+
+        _sourceBlocks[sourceKey] = blockIds;
+        _sourceDocs[sourceKey] = validDocs;
+        _documentCount += validDocs.Count;
+    }
+
+    private int AddOverviewBlockCore(string sourceKey, WikiDocument doc, Dictionary<string, float> terms)
+    {
+        terms.Clear();
+        AddWeightedTerms(doc.Title, TitleWeight, terms);
+        foreach (string cat in doc.Categories) AddWeightedTerms(cat, HeadingWeight, terms);
+        AddWeightedTerms(doc.Overview, BodyWeight, terms);
+
+        var textBuilder = new StringBuilder();
+        if (doc.Infobox.Count > 0)
+        {
+            foreach (KeyValuePair<string, string> kv in doc.Infobox)
+            {
+                AddWeightedTerms(kv.Key, BodyWeight, terms);
+                AddWeightedTerms(kv.Value, BodyWeight, terms);
+                if (textBuilder.Length < 400)
+                    textBuilder.Append(kv.Key).Append(": ").Append(kv.Value).Append("; ");
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(doc.Overview))
+        {
+            if (textBuilder.Length > 0) textBuilder.Append('\n');
+            textBuilder.Append(doc.Overview.Trim());
+        }
+
+        if (_includeBilingualFields)
+        {
+            foreach (string alias in doc.Aliases) AddWeightedTerms(alias, AliasWeight, terms);
+            if (!string.IsNullOrWhiteSpace(doc.ZhHints)) AddWeightedTerms(doc.ZhHints, ZhHintsWeight, terms);
+        }
+
+        return AppendBlockCore(sourceKey, doc, "Overview", 0, textBuilder.ToString().Trim(), terms);
+    }
+
+    private int AddSectionBlockCore(
+        string sourceKey,
+        WikiDocument doc,
+        string heading,
+        int sectionIndex,
+        string content,
+        Dictionary<string, float> terms)
+    {
+        terms.Clear();
+        AddWeightedTerms(doc.Title, SectionTitleInheritanceWeight, terms);
+        AddWeightedTerms(heading, HeadingWeight, terms);
+        AddWeightedTerms(content, BodyWeight, terms);
+        if (_includeBilingualFields)
+        {
+            foreach (string alias in doc.Aliases) AddWeightedTerms(alias, SectionAliasInheritanceWeight, terms);
+        }
+
+        return AppendBlockCore(sourceKey, doc, string.IsNullOrWhiteSpace(heading) ? "Section" : heading, sectionIndex, content, terms);
+    }
+
+    private int AppendBlockCore(
+        string sourceKey,
+        WikiDocument doc,
+        string sectionHeading,
+        int sectionIndex,
+        string text,
+        Dictionary<string, float> terms)
+    {
+        int blockId = _blocks.Count;
+        _blocks.Add(new WikiBlock(blockId, sourceKey, doc, sectionHeading, sectionIndex, text));
+
+        float len = 0f;
+        foreach (KeyValuePair<string, float> kv in terms)
+        {
+            len += kv.Value;
+            ref List<Posting>? list = ref CollectionsMarshal.GetValueRefOrAddDefault(_postings, kv.Key, out bool exists);
+            if (!exists) list = new List<Posting>(4);
+            list!.Add(new Posting(blockId, kv.Value));
+        }
+
+        _blockLengths.Add(len);
+        _totalBlockLength += len;
+        _activeBlockCount++;
+        return blockId;
+    }
+
+    private int CountActivePostingsCore(List<Posting> postings)
+    {
+        int count = 0;
+        foreach (Posting p in postings)
+        {
+            if (_blocks[p.BlockId] != null) count++;
+        }
+        return count;
+    }
+
+    private void RegisterDocumentKeysCore(WikiDocument doc, int overviewBlockId)
+    {
+        RegisterExactKeyCore(doc.Title, doc, overviewBlockId);
+        RegisterPhraseTargetCore(doc.Title, doc.Title);
+        if (_includeBilingualFields)
+        {
+            foreach (string alias in doc.Aliases)
+            {
+                RegisterExactKeyCore(alias, doc, overviewBlockId);
+                RegisterPhraseTargetCore(alias, doc.Title);
+            }
+        }
+    }
+
+    private void RegisterPhraseTargetCore(string phrase, string canonicalTitle)
+    {
+        if (string.IsNullOrWhiteSpace(phrase)) return;
+        bool isCjk = ContainsCjk(phrase);
+        int minLen = isCjk ? 2 : 5;
+        string trimmed = phrase.Trim();
+        if (trimmed.Length < minLen || (!isCjk && StopWords.Contains(trimmed.ToLowerInvariant())))
+            return;
+
+        string foldedLower = (isCjk ? ChineseScript.Fold(trimmed) : trimmed).ToLowerInvariant();
+        List<string> tokens = Tokenize(foldedLower);
+        if (tokens.Count == 0) return;
+
+        ref List<PhraseTarget>? list = ref CollectionsMarshal.GetValueRefOrAddDefault(_phrasesByFirstToken, tokens[0], out _);
+        list ??= [];
+        var target = new PhraseTarget(foldedLower, canonicalTitle);
+        if (!list.Contains(target))
+            list.Add(target);
+    }
+
+    private void RegisterExactKeyCore(string raw, WikiDocument doc, int overviewBlockId)
     {
         string key = NormalizeExactKey(raw);
-        if (key.Length > 0) _docIndexByExactKey.TryAdd(key, docIdx);
+        if (key.Length == 0) return;
+        _docByExactKey[key] = doc;
+        _overviewBlockByExactKey[key] = overviewBlockId;
+    }
+
+    private bool RemoveSourceCore(string sourceKey)
+    {
+        if (!_sourceBlocks.Remove(sourceKey, out List<int>? oldBlocks))
+            return false;
+
+        foreach (int blockId in oldBlocks)
+        {
+            if (blockId < _blocks.Count && _blocks[blockId] != null)
+            {
+                _blocks[blockId] = null;
+                _totalBlockLength = Math.Max(0, _totalBlockLength - _blockLengths[blockId]);
+                _blockLengths[blockId] = 0f;
+                _activeBlockCount--;
+                _tombstoneCount++;
+            }
+        }
+
+        if (_sourceDocs.Remove(sourceKey, out List<WikiDocument>? oldDocs))
+        {
+            _documentCount = Math.Max(0, _documentCount - oldDocs.Count);
+            RebuildExactKeysCore();
+        }
+
+        return true;
+    }
+
+    private void RebuildExactKeysCore()
+    {
+        _docByExactKey.Clear();
+        _overviewBlockByExactKey.Clear();
+        _phrasesByFirstToken.Clear();
+        foreach (WikiBlock block in _blocks.OfType<WikiBlock>().Where(b => b.SectionIndex == 0))
+            RegisterDocumentKeysCore(block.Document, block.BlockId);
+    }
+
+    private void MaybeCompactCore()
+    {
+        if (_tombstoneCount == 0 || _blocks.Count < 128) return;
+        if (_tombstoneCount * 4 < _blocks.Count) return;
+
+        var survivingSources = new Dictionary<string, List<WikiDocument>>(_sourceDocs, StringComparer.OrdinalIgnoreCase);
+        _blocks.Clear();
+        _blockLengths.Clear();
+        _postings.Clear();
+        _sourceBlocks.Clear();
+        _sourceDocs.Clear();
+        _docByExactKey.Clear();
+        _overviewBlockByExactKey.Clear();
+        _phrasesByFirstToken.Clear();
+        _activeBlockCount = 0;
+        _tombstoneCount = 0;
+        _documentCount = 0;
+        _totalBlockLength = 0;
+
+        var docTerms = new Dictionary<string, float>(256, StringComparer.Ordinal);
+        foreach (KeyValuePair<string, List<WikiDocument>> kv in survivingSources)
+            IndexSourceDocumentsCore(kv.Key, kv.Value, docTerms);
+    }
+
+    private static IEnumerable<string> SplitSectionChunks(string content, int maxChars)
+    {
+        string trimmed = (content ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            yield return string.Empty;
+            yield break;
+        }
+        if (trimmed.Length <= maxChars)
+        {
+            yield return trimmed;
+            yield break;
+        }
+
+        int start = 0;
+        while (start < trimmed.Length)
+        {
+            int remaining = trimmed.Length - start;
+            if (remaining <= maxChars)
+            {
+                yield return trimmed[start..].Trim();
+                yield break;
+            }
+
+            int cut = trimmed.LastIndexOf('\n', start + maxChars, maxChars / 2);
+            if (cut <= start) cut = trimmed.LastIndexOf(' ', start + maxChars, maxChars / 3);
+            if (cut <= start) cut = start + maxChars;
+
+            string slice = trimmed[start..cut].Trim();
+            if (slice.Length > 0) yield return slice;
+            start = cut;
+            while (start < trimmed.Length && char.IsWhiteSpace(trimmed[start])) start++;
+        }
+    }
+
+    private static bool ContainsWholePhrase(string lowerPaddedText, string lowerPhrase)
+    {
+        int idx = lowerPaddedText.IndexOf(lowerPhrase, StringComparison.Ordinal);
+        bool isCjk = ContainsCjk(lowerPhrase);
+        while (idx >= 0)
+        {
+            if (isCjk) return true;
+            char before = idx > 0 ? lowerPaddedText[idx - 1] : ' ';
+            int afterIdx = idx + lowerPhrase.Length;
+            char after = afterIdx < lowerPaddedText.Length ? lowerPaddedText[afterIdx] : ' ';
+            if (!IsAsciiAlphaNum(before) && !IsAsciiAlphaNum(after))
+                return true;
+            idx = lowerPaddedText.IndexOf(lowerPhrase, idx + 1, StringComparison.Ordinal);
+        }
+        return false;
     }
 
     private static string NormalizeExactKey(string raw)

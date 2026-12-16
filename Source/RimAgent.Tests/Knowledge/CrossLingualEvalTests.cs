@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using RimAgent.Agent;
 using RimAgent.Knowledge;
 
 namespace RimAgent.Tests.Knowledge;
@@ -134,9 +135,9 @@ public class CrossLingualEvalTests
         Task<string> SimulatedExpander(string q, CancellationToken _) =>
             Task.FromResult(expansionLookup.TryGetValue(q, out string exp) ? exp : q);
 
-        EvalMetrics schemeA = await EvaluateAsync("Scheme A (Query-side Expansion)", _englishOnlyIndex, WikiRetrievalMode.QueryExpansionOnly, SimulatedExpander, threshold: 0);
-        EvalMetrics schemeB = await EvaluateAsync("Scheme B (Bilingual Index Offline)", _bilingualIndex, WikiRetrievalMode.BilingualIndexOnly, expander: null, threshold: 0);
-        EvalMetrics schemeC = await EvaluateAsync("Scheme C (Hybrid: B primary + A fallback)", _bilingualIndex, WikiRetrievalMode.Hybrid, SimulatedExpander, threshold: WikiSag2Retriever.DefaultConfidenceThreshold);
+        EvalMetrics schemeA = await EvaluateSchemeAsync("Scheme A (Query-side Expansion)", _englishOnlyIndex, WikiRetrievalMode.QueryExpansionOnly, SimulatedExpander, threshold: 0);
+        EvalMetrics schemeB = await EvaluateSchemeAsync("Scheme B (Bilingual Index Offline)", _bilingualIndex, WikiRetrievalMode.BilingualIndexOnly, expander: null, threshold: 0);
+        EvalMetrics schemeC = await EvaluateSchemeAsync("Scheme C (Hybrid: B primary + A fallback)", _bilingualIndex, WikiRetrievalMode.Hybrid, SimulatedExpander, threshold: WikiSag2Retriever.DefaultConfidenceThreshold);
 
         TestContext.Out.WriteLine("=== 40-Question Cross-Lingual Retrieval Benchmark (Multi-Hop requires ALL targets via Judge-Expand) ===");
         foreach (EvalMetrics m in new[] { schemeA, schemeB, schemeC })
@@ -184,7 +185,101 @@ public class CrossLingualEvalTests
         Assert.That(sag2Rate, Is.GreaterThanOrEqualTo(0.85));
     }
 
-    private static async Task<EvalMetrics> EvaluateAsync(
+    [Test]
+    public async Task CompareSingleHopVsSag2MultiHopAndJevAcrossAll40AndMultiHopCases()
+    {
+        var expansionLookup = Benchmark40.ToDictionary(c => c.Query, c => c.SimulatedLlmExpansion, StringComparer.Ordinal);
+        Task<string> SimulatedExpander(string q, CancellationToken _) =>
+            Task.FromResult(expansionLookup.TryGetValue(q, out string exp) ? exp : q);
+
+        var oneHopRetriever = new WikiSag2Retriever(_bilingualIndex, SimulatedExpander, mode: WikiRetrievalMode.Hybrid);
+        var twoHopLexicalRetriever = new WikiSag2Retriever(_bilingualIndex, SimulatedExpander, mode: WikiRetrievalMode.Hybrid);
+        var twoHopJevRetriever = new WikiSag2Retriever(
+            _bilingualIndex,
+            SimulatedExpander,
+            mode: WikiRetrievalMode.Hybrid,
+            evidenceJudgeFactory: () => new DecisionWikiEvidenceJudge(new HeuristicDecisionService()));
+
+        (double allR5_1, double allMrr_1, double mhR5_1, double mhMrr_1) = await EvaluateMultiHopModeAsync(oneHopRetriever, maxHops: 1);
+        (double allR5_2, double allMrr_2, double mhR5_2, double mhMrr_2) = await EvaluateMultiHopModeAsync(twoHopLexicalRetriever, maxHops: 2);
+        (double allR5_jev, double allMrr_jev, double mhR5_jev, double mhMrr_jev) = await EvaluateMultiHopModeAsync(twoHopJevRetriever, maxHops: 2);
+
+        TestContext.Out.WriteLine("=== 1-Hop vs 2-Hop SAG2 (Lexical) vs 2-Hop SAG2 + JEV ===");
+        TestContext.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"1-Hop BM25       | All40 R@5: {allR5_1 * 100,5:F1}% MRR: {allMrr_1:F3} | MultiHop(5) R@5: {mhR5_1 * 100,5:F1}% MRR: {mhMrr_1:F3}"));
+        TestContext.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"2-Hop SAG2 (Lex) | All40 R@5: {allR5_2 * 100,5:F1}% MRR: {allMrr_2:F3} | MultiHop(5) R@5: {mhR5_2 * 100,5:F1}% MRR: {mhMrr_2:F3}"));
+        TestContext.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"2-Hop SAG2 + JEV | All40 R@5: {allR5_jev * 100,5:F1}% MRR: {allMrr_jev:F3} | MultiHop(5) R@5: {mhR5_jev * 100,5:F1}% MRR: {mhMrr_jev:F3}"));
+
+        Assert.That(mhR5_2, Is.GreaterThanOrEqualTo(mhR5_1));
+        Assert.That(allR5_jev, Is.GreaterThanOrEqualTo(allR5_1));
+        Assert.That(mhR5_jev, Is.GreaterThanOrEqualTo(mhR5_1));
+    }
+
+    private sealed class HeuristicDecisionService : IDecisionService
+    {
+        public Task<DecisionResult> EvaluateAsync(string state, DecisionPlan plan, CancellationToken cancellationToken = default)
+        {
+            var answers = new Dictionary<string, DecisionAnswer>(StringComparer.Ordinal);
+            foreach (DecisionQuestion q in plan.Questions)
+            {
+                answers[q.Id] = q.Id == "sufficient"
+                    ? new DecisionAnswer { Probability = 0.25 }
+                    : new DecisionAnswer { Probability = 0.80 };
+            }
+            return Task.FromResult(new DecisionResult(answers));
+        }
+    }
+
+    private static async Task<(double AllR5, double AllMrr, double MhR5, double MhMrr)> EvaluateMultiHopModeAsync(
+        WikiSag2Retriever retriever,
+        int maxHops)
+    {
+        int allHits = 0;
+        double allRr = 0.0;
+        int mhCount = 0;
+        int mhHits = 0;
+        double mhRr = 0.0;
+
+        foreach (EvalCase tc in Benchmark40)
+        {
+            WikiMultiHopResult res = await retriever.RetrieveMultiHopAsync(tc.Query, topK: 5, maxHops: maxHops);
+            IReadOnlyList<WikiSearchHit> docs = WikiBm25Index.DeduplicateDocuments(res.EvidenceBlocks, topK: 8);
+            bool isMultiHop = tc.Category == "Multi-Hop";
+            if (isMultiHop) mhCount++;
+
+            bool hit;
+            double rr = 0.0;
+            if (isMultiHop)
+            {
+                hit = tc.ExpectedTitles.All(t => FindRank(docs, t) > 0);
+                if (hit) rr = 1.0 / tc.ExpectedTitles.Max(t => FindRank(docs, t));
+            }
+            else
+            {
+                int rank = FindRank(docs, tc.ExpectedTitles[0]);
+                hit = rank is > 0 and <= 5;
+                if (hit) rr = 1.0 / rank;
+            }
+
+            if (hit)
+            {
+                allHits++;
+                allRr += rr;
+                if (isMultiHop)
+                {
+                    mhHits++;
+                    mhRr += rr;
+                }
+            }
+        }
+
+        return (
+            (double)allHits / Benchmark40.Length,
+            allRr / Benchmark40.Length,
+            mhCount > 0 ? (double)mhHits / mhCount : 0.0,
+            mhCount > 0 ? mhRr / mhCount : 0.0);
+    }
+
+    private static async Task<EvalMetrics> EvaluateSchemeAsync(
         string label,
         WikiBm25Index index,
         WikiRetrievalMode mode,

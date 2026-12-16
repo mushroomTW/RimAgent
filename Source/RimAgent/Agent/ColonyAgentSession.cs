@@ -146,7 +146,14 @@ public sealed partial class ColonyAgentSession
 
         _registry = new AgentToolRegistry(world, Transcript, Undo, ConfirmGate, options.Mcp, classifier, _memory, options.UseLocalSearch, options.SearxngUrl, options.SkillsProvider, _interjections, Activity,
             layoutsEnabled: () => RimAgentMod.Settings?.layouts ?? true, loopGuard: _loopGuard, combatAutopilot: Autopilot, mainMenu: options.MainMenu, defSemantic: options.DefSemantic,
-            wikiTools: new WikiKnowledgeTools(options.WikiKnowledge, innerClient));
+            wikiTools: new WikiKnowledgeTools(
+                options.WikiKnowledge,
+                innerClient,
+                () =>
+                {
+                    IDecisionService? decision = options.DecisionService ?? DecisionServiceFactory.Create();
+                    return decision != null ? new DecisionWikiEvidenceJudge(decision) : null;
+                }));
         _mainMenu = options.MainMenu;
         // 子代理用原始 client：它的用量不該蓋掉標題列顯示的主模型輸入 token。
         _subagents = new SubagentTools(new ThinkingActivityClient(innerClient, Activity, Transcript), _registry, Transcript, options.SubagentsProvider, _permissions,

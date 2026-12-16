@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -30,13 +31,16 @@ public sealed class WikiDocument
     public IReadOnlyList<string> Categories { get; init; } = [];
 
     [JsonPropertyName("infobox")]
-    public IReadOnlyDictionary<string, string> Infobox { get; init; } = new Dictionary<string, string>(System.StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, string> Infobox { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     [JsonPropertyName("overview")]
     public string Overview { get; init; } = string.Empty;
 
     [JsonPropertyName("sections")]
     public IReadOnlyList<WikiSection> Sections { get; init; } = [];
+
+    [JsonIgnore]
+    public string SourcePath { get; init; } = string.Empty;
 }
 
 public sealed class WikiKnowledgeBundle
@@ -50,3 +54,13 @@ public sealed class WikiKnowledgeBundle
     [JsonPropertyName("docs")]
     public IReadOnlyList<WikiDocument> Docs { get; init; } = [];
 }
+
+public sealed record WikiBlock(
+    int BlockId,
+    string SourceKey,
+    WikiDocument Document,
+    string SectionHeading,
+    int SectionIndex,
+    string Text);
+
+public sealed record WikiBlockHit(WikiBlock Block, double Score, int Hop = 1);
