@@ -863,15 +863,17 @@ public partial class RimAgentGameComponent : GameComponent
             preamble = preamble + "\n\n" + pack.AutonomousPreamble;
         }
         ToolPermissions? permissions = RimAgentMod.Settings?.ToPermissions();
+        bool layoutsEnabled = AgentPromptComposer.LayoutsHintApplies(RimAgentMod.Settings?.layouts ?? true, permissions);
         return AgentPromptComposer.ComposeWithSkillIndex(
             preamble,
             PlayerNotes.Read(),
             !fullAccess && pack != null ? pack.Conduct : string.Empty,
             // 讀不了技能全文時，索引只會讓模型去叫不存在的工具。
             permissions == null || permissions.Allows(ToolCategory.Observe, SkillTools.ToolName) ? pack?.Skills.Index : null,
-            _expansions,
-            AgentPromptComposer.LayoutsHintApplies(RimAgentMod.Settings?.layouts ?? true, permissions),
-            ReplyStyleInstruction());
+            expansions: _expansions,
+            layouts: layoutsEnabled,
+            layoutIndex: layoutsEnabled ? AgentPromptComposer.FormatLayoutsIndex(_autoWorld.Layouts) : null,
+            replyStyle: ReplyStyleInstruction());
     }
 
     private static IReadOnlyCollection<string> ActiveExpansionNames()

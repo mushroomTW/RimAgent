@@ -23,8 +23,11 @@ public static class AgentPromptComposer
 
     /// <summary>模型常在規劃階段就決定一件一件放，看到工具說明時已來不及，所以房型建議放進系統提示詞；設定只在設定頁改，不破壞前綴快取。</summary>
     public const string LayoutsHint =
-        "Room layouts are enabled: build every room (bedroom, kitchen, workshop, storage, hospital, etc.) with place_blueprint shape=layout first. " +
-        "List the layouts with an empty building and pick the closest fit; place walls, doors and furniture one by one only when the player asks for a specific size or shape, or no layout fits.";
+        "## Room layouts (default for building rooms)\n" +
+        "Room layouts are enabled: when building a starter base, house, or any room (bedroom, barracks, kitchen, freezer, workshop, storage, prison, hospital, etc.), " +
+        "use place_blueprint with shape=layout by default instead of placing walls, doors, and furniture one by one. " +
+        "Do NOT call lookup_def on walls, doors, or beds first; pick a matching layout below, or call place_blueprint(building=\"\", shape=\"layout\", x=0, z=0) to inspect full contents and descriptions. " +
+        "Place walls, doors and furniture one by one only when the player asks for a specific size or shape, or no layout fits.";
 
     /// <summary>房型開關開著，且玩家沒關掉建造類工具（關掉時模型拿不到 place_blueprint）才附 <see cref="LayoutsHint"/>。</summary>
     public static bool LayoutsHintApplies(bool layoutsOn, RimAgent.Tools.ToolPermissions? permissions)
@@ -32,8 +35,29 @@ public static class AgentPromptComposer
         return layoutsOn && (permissions == null || permissions.Allows(RimAgent.Tools.ToolCategory.Build));
     }
 
+    public const int MaxLayoutsChars = 1500;
+
+    /// <summary>整場遊戲不變的精簡房型目錄，接在 <see cref="LayoutsHint"/> 後面，讓模型不必先猜就有現成名稱可選；超過上限截斷並附剩餘數量。</summary>
+    public static string FormatLayoutsIndex(IReadOnlyList<RimAgent.Game.LayoutInfo>? layouts)
+    {
+        if (layouts == null || layouts.Count == 0) return string.Empty;
+        var shown = new List<string>();
+        int length = 0;
+        foreach (RimAgent.Game.LayoutInfo l in layouts)
+        {
+            string size = string.Create(CultureInfo.InvariantCulture, $"{l.Width}x{l.Height}");
+            string entry = l.Label.Contains(size, StringComparison.OrdinalIgnoreCase) ? l.Label : $"{l.Label} ({size})";
+            if (length + entry.Length + 2 > MaxLayoutsChars) break;
+            shown.Add(entry);
+            length += entry.Length + 2;
+        }
+        string list = string.Join("; ", shown);
+        if (shown.Count < layouts.Count) list += string.Create(CultureInfo.InvariantCulture, $" (+{layouts.Count - shown.Count} more)");
+        return "Available layouts (names and sizes; call place_blueprint with empty building and shape=layout for full contents): " + list + ".";
+    }
+
     /// <summary>易變的記憶索引由呼叫端接在尾端，保住前綴快取；回覆風格放在本段最後，玩家換風格只讓尾端快取失效。</summary>
-    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, string? skillIndex, string? expansions = null, bool layouts = false, string? replyStyle = null)
+    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, string? skillIndex, string? expansions = null, bool layouts = false, string? layoutIndex = null, string? replyStyle = null)
     {
         var sb = new StringBuilder(preamble ?? string.Empty);
         if (!string.IsNullOrWhiteSpace(expansions))
@@ -43,6 +67,10 @@ public static class AgentPromptComposer
         if (layouts)
         {
             sb.Append("\n\n").Append(LayoutsHint);
+            if (!string.IsNullOrWhiteSpace(layoutIndex))
+            {
+                sb.Append('\n').Append(layoutIndex.Trim());
+            }
         }
         if (!string.IsNullOrWhiteSpace(playerNotes))
         {

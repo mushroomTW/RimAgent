@@ -435,8 +435,10 @@ public class BuildToolsTests
         string Description(bool enabled) => new AgentToolRegistry(_world, new AgentTranscript(), undo: null, gate: null, layoutsEnabled: () => enabled)
             .All.OfType<AIFunction>().Single(f => f.Name == "place_blueprint").Description;
 
-        Assert.That(Description(enabled: true), Does.Contain("layout"));
-        Assert.That(Description(enabled: true), Does.Contain("use a layout by default"), "開啟房型時蓋房間預設用房型");
+        string on = Description(enabled: true);
+        Assert.That(on, Does.Contain("layout"));
+        Assert.That(on, Does.Contain("use a layout by default"), "開啟房型時蓋房間預設用房型");
+        Assert.That(on.IndexOf("shape: layout", System.StringComparison.Ordinal), Is.LessThan(on.IndexOf("single (", System.StringComparison.Ordinal)), "layout 排在 shape 說明最前面");
         Assert.That(Description(enabled: false), Does.Not.Contain("layout").And.Contain("outline"));
     }
 

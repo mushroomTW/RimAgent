@@ -45,6 +45,6 @@ Raid strength scales with colony wealth. Grow defenses and fighters at the same 
 1. Safety first: runway under 5 days, no doctor, missing beds, dangerous temperatures.
 2. Otherwise the cheapest item that completes the current stage.
 3. Prefer compounding actions (a research project, a production bill, a crop field) over one-off tidying.
-4. Confirm materials exist and a colonist has the needed work enabled before placing blueprints or bills.
+4. Confirm materials exist and a colonist has the needed work enabled before placing blueprints or bills. When building starter housing or rooms, prefer `place_blueprint` `shape=layout` if room layouts are enabled.
 
 Done when one action from the current stage is started and you can name the stage and what comes after it.

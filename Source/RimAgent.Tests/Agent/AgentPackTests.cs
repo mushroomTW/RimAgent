@@ -247,16 +247,36 @@ public class AgentPackTests
         Assert.That(text.IndexOf("Biotech", StringComparison.Ordinal), Is.LessThan(text.IndexOf("Tall, not wide.", StringComparison.Ordinal)));
     }
 
-    /// <summary>回歸：模組化房型開著，模型仍一件一件放牆與床；開啟時系統提示詞要明講優先用房型。</summary>
+    /// <summary>回歸：模組化房型開著，模型仍一件一件放牆與床；開啟時系統提示詞要明講優先用房型並附精簡目錄。</summary>
     [Test]
     public void ComposeWithSkillIndexAddsLayoutsHintOnlyWhenEnabled()
     {
-        string on = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: true);
-        string off = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: false);
+        string index = AgentPromptComposer.FormatLayoutsIndex(
+        [
+            new RimAgent.Game.LayoutInfo { DefName = "RimAgent_StarterCabin13", Label = "starter cabin 13x13", Width = 13, Height = 13 },
+            new RimAgent.Game.LayoutInfo { DefName = "RimAgent_CP_5SingleRoomPrison", Label = "5-person prison", Width = 13, Height = 13 }
+        ]);
+        string on = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: true, layoutIndex: index);
+        string off = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: false, layoutIndex: index);
 
         Assert.That(on, Does.Contain(AgentPromptComposer.LayoutsHint));
         Assert.That(on, Does.Contain("shape=layout"));
+        Assert.That(on, Does.Contain("starter cabin 13x13"));
+        Assert.That(on, Does.Not.Contain("starter cabin 13x13 (13x13)"), "名稱已含尺寸時不重複列尺寸");
+        Assert.That(on, Does.Contain("5-person prison (13x13)"));
         Assert.That(off, Does.Not.Contain("shape=layout"));
+        Assert.That(off, Does.Not.Contain("starter cabin 13x13"));
+    }
+
+    [Test]
+    public void FormatLayoutsIndexCapsLengthAndCountsTheRest()
+    {
+        List<RimAgent.Game.LayoutInfo> many = [.. Enumerable.Range(0, 200).Select(i =>
+            new RimAgent.Game.LayoutInfo { DefName = "RimAgent_L" + i.ToString(CultureInfo.InvariantCulture), Label = "room layout number " + i.ToString(CultureInfo.InvariantCulture), Width = 13, Height = 13 })];
+        string line = AgentPromptComposer.FormatLayoutsIndex(many);
+        Assert.That(line.Length, Is.LessThan(AgentPromptComposer.MaxLayoutsChars + 200));
+        Assert.That(line, Does.Match(@"\(\+\d+ more\)"));
+        Assert.That(AgentPromptComposer.FormatLayoutsIndex([]), Is.Empty);
     }
 
     /// <summary>回歸：玩家關掉建造類工具時，提示詞不能要模型用拿不到的 place_blueprint。</summary>
