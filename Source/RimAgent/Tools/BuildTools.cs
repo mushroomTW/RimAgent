@@ -25,12 +25,15 @@ public sealed class BuildTools
         _layoutsEnabled = layoutsEnabled ?? (() => true);
     }
 
+    private const string PlaceBlueprintBasicShapes =
+        "single (one thing; x,z = its center cell, an even size puts the extra cell east/north and rotation can shift it), line (x,z to x2,z2), fill (every cell of the rectangle, e.g. floors)";
+
     private const string PlaceBlueprintCommonTail =
         " The reply lists the rectangle each blueprint covers. All or nothing: if any cell is refused nothing is placed, and the reasons and blocking things (ids, rectangles) are listed. Size, cost, rules for individual buildings: lookup_def. North is +z, east is +x. Max 400 cells per call.";
 
     /// <summary>房型開關關掉時 <c>place_blueprint</c> 改用的說明（拿掉 layout），免得模型每蓋一間房都先試一次被拒。</summary>
     private const string PlaceBlueprintWithoutLayoutsDescription =
-        "Places build blueprints. shape: single (one thing; x,z = its center cell, an even size puts the extra cell east/north and rotation can shift it), line (x,z to x2,z2), fill (every cell of the rectangle, e.g. floors) or outline (its border, e.g. room walls; add a door afterwards)."
+        "Places build blueprints. shape: " + PlaceBlueprintBasicShapes + " or outline (its border, e.g. room walls; add a door afterwards)."
         + PlaceBlueprintCommonTail;
 
     internal string? DescriptionOverride(string toolName)
@@ -237,7 +240,7 @@ public sealed class BuildTools
     }
 
     [AgentTool("place_blueprint", ToolCategory.Build, ToolRisk.Confirm)]
-    [Description("Places build blueprints. To build any room or starter base, use a layout by default (shape=layout) instead of outline walls; outline walls only for a size or shape the player asks for, or when no layout fits. shape: layout (a predesigned room: building = layout name, empty building lists all layouts with descriptions; x,z = center; rotation turns the room; stuff = one material, or per part \"walls=granite blocks; floor=fine granite tile; furniture=steel\", any material incl. modded; omitted parts keep the layout's own), single (one thing; x,z = its center cell, an even size puts the extra cell east/north and rotation can shift it), line (x,z to x2,z2), fill (every cell of the rectangle, e.g. floors) or outline (its border, e.g. custom walls; add a door afterwards)." + PlaceBlueprintCommonTail)]
+    [Description("Places build blueprints. To build any room or starter base, use a layout by default (shape=layout) instead of outline walls; outline walls only for a size or shape the player asks for, or when no layout fits. shape: layout (a predesigned room: building = layout name, empty building lists all layouts with descriptions; x,z = center; rotation turns the room; stuff = one material, or per part \"walls=granite blocks; floor=fine granite tile; furniture=steel\", any material incl. modded; omitted parts keep the layout's own), " + PlaceBlueprintBasicShapes + " or outline (its border, e.g. custom walls; add a door afterwards)." + PlaceBlueprintCommonTail)]
 #pragma warning disable S107 // Tool parameters are discovered via reflection and exposed as LLM function schema
     public string PlaceBlueprint(
         [Description("Name or defName, e.g. \"wall\", \"door\", \"solar generator\".")] string building,

@@ -26,7 +26,7 @@ public static class AgentPromptComposer
         "## Room layouts (default for building rooms)\n" +
         "Room layouts are enabled: when building a starter base, house, or any room (bedroom, barracks, kitchen, freezer, workshop, storage, prison, hospital, etc.), " +
         "use place_blueprint with shape=layout by default instead of placing walls, doors, and furniture one by one. " +
-        "Do NOT call lookup_def on walls, doors, or beds first; pick a matching layout below, or call place_blueprint(building=\"\", shape=\"layout\", x=0, z=0) to inspect full contents and descriptions. " +
+        "Do NOT call lookup_def on walls, doors, or beds first; pick a matching layout below, or call place_blueprint(building=\"\", shape=\"layout\", x=0, z=0) to inspect layout descriptions. " +
         "Place walls, doors and furniture one by one only when the player asks for a specific size or shape, or no layout fits.";
 
     /// <summary>房型開關開著，且玩家沒關掉建造類工具（關掉時模型拿不到 place_blueprint）才附 <see cref="LayoutsHint"/>。</summary>
@@ -37,7 +37,7 @@ public static class AgentPromptComposer
 
     public const int MaxLayoutsChars = 1500;
 
-    /// <summary>整場遊戲不變的精簡房型目錄，接在 <see cref="LayoutsHint"/> 後面，讓模型不必先猜就有現成名稱可選；超過上限截斷並附剩餘數量。</summary>
+    /// <summary>整場遊戲不變的精簡房型目錄，接在 <see cref="LayoutsHint"/> 後面，讓模型不必先猜就有現成名稱可選。</summary>
     public static string FormatLayoutsIndex(IReadOnlyList<RimAgent.Game.LayoutInfo>? layouts)
     {
         if (layouts == null || layouts.Count == 0) return string.Empty;
@@ -53,7 +53,7 @@ public static class AgentPromptComposer
         }
         string list = string.Join("; ", shown);
         if (shown.Count < layouts.Count) list += string.Create(CultureInfo.InvariantCulture, $" (+{layouts.Count - shown.Count} more)");
-        return "Available layouts (names and sizes; call place_blueprint with empty building and shape=layout for full contents): " + list + ".";
+        return "Available layouts (names and sizes; call place_blueprint with empty building and shape=layout for descriptions): " + list + ".";
     }
 
     /// <summary>易變的記憶索引由呼叫端接在尾端，保住前綴快取；回覆風格放在本段最後，玩家換風格只讓尾端快取失效。</summary>
