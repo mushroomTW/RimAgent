@@ -95,7 +95,17 @@ internal sealed partial class MapWorldTests
             CommandResult result = _world.SetTimeSpeed(target.ToString());
             if (!result.Success) failures.Add(CommandFailed + result.Error);
             if (Find.TickManager.CurTimeSpeed != target) failures.Add($"tick manager at {Find.TickManager.CurTimeSpeed}, expected {target}");
-            if (_world.SetTimeSpeed("Ultrafast").Success) failures.Add("Ultrafast was accepted");
+            bool allowUltrafast = _world.TimeSpeeds.Any(s => string.Equals(s.DefName, "Ultrafast", StringComparison.OrdinalIgnoreCase));
+            CommandResult ultra = _world.SetTimeSpeed("Ultrafast");
+            if (allowUltrafast)
+            {
+                if (!ultra.Success) failures.Add("Ultrafast was rejected while available: " + ultra.Error);
+                else if (Find.TickManager.CurTimeSpeed != TimeSpeed.Ultrafast) failures.Add($"tick manager at {Find.TickManager.CurTimeSpeed}, expected Ultrafast");
+            }
+            else if (ultra.Success)
+            {
+                failures.Add("Ultrafast was accepted while unavailable");
+            }
         }
         finally
         {

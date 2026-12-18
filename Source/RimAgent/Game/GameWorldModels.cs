@@ -165,13 +165,21 @@ public sealed class TimeSpeedInfo
     public IReadOnlyList<DefInfo> Available { get; set; } = [];
 }
 
-/// <summary>玩家可按鍵切到的四檔速度目錄；Ultrafast 只留給開發模式。正式與假世界共用同一份。</summary>
+/// <summary>玩家可按鍵切到的速度目錄；Ultrafast 僅在開啟開發者模式或裝有對應加速模組時開放。正式與假世界共用同一份。</summary>
 public static class TimeSpeedDirectory
 {
+    public const string UltrafastUnavailableMessage = "Ultrafast requires Dev Mode or a speed mod (such as Smart Speed); use Paused, Normal, Fast or Superfast";
+
     public static readonly IReadOnlyList<DefInfo> Default =
     [
         new DefInfo("Paused", "Paused"), new DefInfo("Normal", "Normal"),
         new DefInfo("Fast", "Fast"), new DefInfo("Superfast", "Superfast")
+    ];
+
+    public static readonly IReadOnlyList<DefInfo> WithUltrafast =
+    [
+        .. Default,
+        new DefInfo("Ultrafast", "Ultrafast")
     ];
 }
 

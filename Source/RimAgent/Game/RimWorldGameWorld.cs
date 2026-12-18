@@ -127,11 +127,11 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
         return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Switched to {label} [{mapId}]. Later tools now operate on this map."));
     }
 
-    public IReadOnlyList<DefInfo> TimeSpeeds => TimeSpeedDirectory.Default;
+    public IReadOnlyList<DefInfo> TimeSpeeds => IsUltrafastAvailable() ? TimeSpeedDirectory.WithUltrafast : TimeSpeedDirectory.Default;
 
     public TimeSpeedInfo GetTimeSpeed()
     {
-        return new TimeSpeedInfo { Current = Find.TickManager.CurTimeSpeed.ToString(), Available = TimeSpeedDirectory.Default };
+        return new TimeSpeedInfo { Current = Find.TickManager.CurTimeSpeed.ToString(), Available = TimeSpeeds };
     }
 
     public CommandResult SetTimeSpeed(string speedDefName)
@@ -147,11 +147,22 @@ internal sealed partial class RimWorldGameWorld : IGameWorld
         }
         var speed = (TimeSpeed)parsed;
         if (!Enum.IsDefined<TimeSpeed>(speed)) return CommandResult.Fail($"unknown time speed {speedDefName}");
-        if (speed == TimeSpeed.Ultrafast) return CommandResult.Fail("Ultrafast is only for development; use Paused, Normal, Fast or Superfast");
+        if (speed == TimeSpeed.Ultrafast && !IsUltrafastAvailable())
+        {
+            return CommandResult.Fail(TimeSpeedDirectory.UltrafastUnavailableMessage);
+        }
         TimeSpeed previous = Find.TickManager.CurTimeSpeed;
         if (previous == speed) return CommandResult.Ok($"Time speed is already {speed}.");
         Find.TickManager.CurTimeSpeed = speed;
         return CommandResult.Ok($"Time speed set to {speed}.");
+    }
+
+    private static bool IsUltrafastAvailable()
+    {
+        return Prefs.DevMode
+            || Find.TickManager?.CurTimeSpeed == TimeSpeed.Ultrafast
+            || LoadedModManager.RunningModsListForReading.Any(mod =>
+                string.Equals(mod.PackageIdPlayerFacing, "sarg.smartspeed", StringComparison.OrdinalIgnoreCase));
     }
 
     public string? GetNotReadyReason(bool requiresMap = true)

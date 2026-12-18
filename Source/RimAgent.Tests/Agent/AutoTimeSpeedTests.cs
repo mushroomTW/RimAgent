@@ -39,6 +39,7 @@ public class AutoTimeSpeedTests
     {
         var auto = new AutoTimeSpeed();
         Assert.That(auto.Step("Superfast", safe: false, T0, () => "state"), Is.EqualTo("Normal"));
+        Assert.That(auto.Step("Ultrafast", safe: false, T0.AddSeconds(1), () => "state"), Is.EqualTo("Normal"));
         Assert.That(auto.Step("Normal", safe: false, T0.AddSeconds(3), () => "state"), Is.Null);
     }
 

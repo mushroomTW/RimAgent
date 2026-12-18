@@ -259,6 +259,28 @@ public class TimeToolsTests
     }
 
     [Test]
+    public void UltrafastIsRejectedUnlessAvailableInWorld()
+    {
+        string rejected = _tools.SetTimeSpeed("Ultrafast");
+
+        Assert.That(rejected, Does.StartWith("Error:"));
+        Assert.That(_world.CurrentTimeSpeed, Is.EqualTo("Normal"));
+    }
+
+    [TestCase("Ultrafast")]
+    [TestCase("4x")]
+    [TestCase("極速")]
+    public void UltrafastSucceedsWhenAvailableInWorld(string input)
+    {
+        _world.TimeSpeeds = TimeSpeedDirectory.WithUltrafast;
+
+        string text = _tools.SetTimeSpeed(input);
+
+        Assert.That(text, Does.StartWith("Time speed").And.Contain("Ultrafast"));
+        Assert.That(_world.CurrentTimeSpeed, Is.EqualTo("Ultrafast"));
+    }
+
+    [Test]
     public async Task SetTimeSpeedIsLoggedAsAToolCall()
     {
         var client = new ScriptedChatClient();

@@ -12,6 +12,7 @@ public sealed class AutoTimeSpeed
     public const string Normal = "Normal";
     public const string Fast = "Fast";
     public const string Superfast = "Superfast";
+    public const string Ultrafast = "Ultrafast";
 
     public const double MinConfidence = 0.5;
 
@@ -77,7 +78,7 @@ public sealed class AutoTimeSpeed
             _appliedDecision = null;
             _answered = null;
             // 安全優先：降速不受退讓期影響。
-            if (Same(current, Fast) || Same(current, Superfast))
+            if (Same(current, Fast) || Same(current, Superfast) || Same(current, Ultrafast))
             {
                 _lastSet = Normal;
                 return Normal;
