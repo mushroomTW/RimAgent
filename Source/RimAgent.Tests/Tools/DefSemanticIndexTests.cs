@@ -105,6 +105,47 @@ public class DefSemanticIndexTests
         Assert.That(warnings, Has.Count.EqualTo(1).And.Some.Contain("timed out"));
     }
 
+    [Test]
+    public async Task ZeroVectorRanksAsUnrelatedRatherThanLast()
+    {
+        var generator = new MappedEmbeddings(t => t switch { "zero" => [0f, 0f], "opposite" => [-1f, 0f], _ => [1f, 0f] });
+        var index = new DefSemanticIndex(() => generator, () => _cache);
+        string[] texts = ["zero", "opposite", "same"];
+        await index.FindAsync("query", texts, 3, CancellationToken.None);
+        await index.Building;
+
+        IReadOnlyList<int> ranked = await index.FindAsync("query", texts, 3, CancellationToken.None);
+
+        Assert.That(ranked, Is.EqualTo(new[] { 2, 0, 1 }));
+    }
+
+    [Test]
+    public async Task EmptyVectorsGiveNoCandidatesWithoutWarning()
+    {
+        var warnings = new List<string>();
+        var index = new DefSemanticIndex(() => new MappedEmbeddings(_ => []), () => _cache, warnings.Add);
+        string[] texts = ["a", "b"];
+        await index.FindAsync("query", texts, 2, CancellationToken.None);
+        await index.Building;
+
+        IReadOnlyList<int> ranked = await index.FindAsync("query", texts, 2, CancellationToken.None);
+
+        Assert.That(ranked, Is.Empty);
+        Assert.That(warnings, Is.Empty);
+    }
+
+    private sealed class MappedEmbeddings(Func<string, float[]> map) : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(IEnumerable<string> values, EmbeddingGenerationOptions options = null, CancellationToken cancellationToken = default)
+            => Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(t => new Embedding<float>(map(t)) { ModelId = "fake" })));
+
+        public object GetService(Type serviceType, object serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
     /// <summary>含「peg、木腿」的文字指向第一維、含「wall、barrier、墙」的指向第二維，其他指向第三維。</summary>
     private sealed class KeywordEmbeddings : IEmbeddingGenerator<string, Embedding<float>>
     {

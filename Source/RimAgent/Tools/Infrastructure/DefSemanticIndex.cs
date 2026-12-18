@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics.Tensors;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -61,11 +62,19 @@ public sealed class DefSemanticIndex
             IEmbeddingGenerator<string, Embedding<float>> generator = _generator ??= _createGenerator();
             Embedding<float> wanted = (await generator.GenerateAsync([query.Trim()], cancellationToken: cancellationToken).ConfigureAwait(false))[0];
             float[] q = wanted.Vector.ToArray();
+            if (q.Length == 0) return [];
             Half[][]? vectors = CatalogVectors(generator, Key(wanted.ModelId ?? string.Empty, texts), texts);
             if (vectors == null) return [];
+            float[] buffer = new float[q.Length];
             return [.. Enumerable.Range(0, texts.Count)
                 .Where(i => vectors[i].Length == q.Length)
-                .OrderByDescending(i => Cosine(q, vectors[i]))
+                .OrderByDescending(i =>
+                {
+                    TensorPrimitives.ConvertToSingle(vectors[i], buffer);
+                    // 零向量時 TensorPrimitives 回 NaN（0/0），OrderByDescending 會把它排到最後；視為不相關的 0。
+                    float similarity = TensorPrimitives.CosineSimilarity(q, buffer);
+                    return float.IsNaN(similarity) ? 0f : similarity;
+                })
                 .Take(count)];
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -121,19 +130,6 @@ public sealed class DefSemanticIndex
             if (!_warned.Add(message)) return;
         }
         _warn("lookup_def semantic fallback unavailable: " + message);
-    }
-
-    private static float Cosine(float[] a, Half[] b)
-    {
-        double dot = 0, na = 0, nb = 0;
-        for (int i = 0; i < a.Length; i++)
-        {
-            float bi = (float)b[i];
-            dot += a[i] * bi;
-            na += a[i] * a[i];
-            nb += bi * bi;
-        }
-        return na == 0 || nb == 0 ? 0f : (float)(dot / Math.Sqrt(na * nb));
     }
 
     private static string Key(string model, IReadOnlyList<string> texts)
