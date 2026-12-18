@@ -720,7 +720,7 @@ public class ColonyAgentSessionTests
     }
 
     [Test]
-    public async Task GoalConfirmationProvidesExecutedResultsForNextTurn()
+    public async Task GoalConfirmationIsOwnedByGoalAndClearedOnConfirm()
     {
         _world.Threats.Add(new ThreatInfo { Id = 900, Label = "grizzly bear", Kind = "Manhunter", X = 20, Z = 20 });
         _permissions.Set(ToolCategory.Combat, value: true);
@@ -730,15 +730,11 @@ public class ColonyAgentSessionTests
 
         await session.SendAsync("pursue goal", goalRun: true, displayText: "defeat the bear");
         Assert.That(session.HasPendingGoalConfirmation, Is.True);
-        Assert.That(session.TakeGoalConfirmationReport("defeat the bear"), Is.Null);
 
         await session.ConfirmAsync();
 
-        Assert.That(session.PeekGoalConfirmationReport("defeat the bear"), Does.Contain("order_attack"));
-        Assert.That(session.PeekGoalConfirmationReport("another goal"), Is.Null);
-        string report = session.TakeGoalConfirmationReport("defeat the bear");
-        Assert.That(report, Does.Contain("order_attack").And.Contain("Bob"));
-        Assert.That(session.TakeGoalConfirmationReport("defeat the bear"), Is.Null);
+        Assert.That(session.HasPendingGoalConfirmation, Is.False);
+        Assert.That(session.HasPendingConfirmation, Is.False);
     }
 
     [Test]
@@ -754,7 +750,6 @@ public class ColonyAgentSessionTests
 
         Assert.That(session.HasPendingConfirmation, Is.True);
         Assert.That(session.HasPendingGoalConfirmation, Is.False);
-        Assert.That(session.TakeGoalConfirmationReport("defeat the bear"), Is.Null);
     }
 
     [Test]

@@ -19,11 +19,9 @@ public partial class RimAgentGameComponent
         RimAgentSettings? settings = RimAgentMod.Settings;
         if (settings == null || !settings.autoTimeSpeed || DateTime.UtcNow < _nextSpeedCheckAt) return;
         _nextSpeedCheckAt = DateTime.UtcNow.AddSeconds(SpeedCheckSeconds);
-        if (_runner.IsRunning || IsGoalRunning || !HasActivePlayContext()) return;
+        if (!CanRunBackgroundWithoutSession()) return;
         try
         {
-            ColonyAgentSession session = Session;
-            if (session.IsBusy || session.HasPendingConfirmation) return;
             AutonomousSignals signals = GatherSignals();
             bool safe = AutoTimeSpeed.IsSafe(signals.HostileCount, signals.FireCount, signals.DownedOrBleedingCount)
                 && signals.CriticalAlertCount == 0;
@@ -50,12 +48,10 @@ public partial class RimAgentGameComponent
         RimAgentSettings? settings = RimAgentMod.Settings;
         if (settings == null || !settings.autonomousCare || DateTime.UtcNow < _nextChoiceCheckAt) return;
         _nextChoiceCheckAt = DateTime.UtcNow.AddSeconds(ChoiceCheckSeconds);
-        if (_runner.IsRunning || IsGoalRunning || !HasActivePlayContext()) return;
         if (Find.TickManager.TicksGame < _runner.HoldUntilTick) return;
         try
         {
-            ColonyAgentSession session = Session;
-            if (session.IsBusy || session.HasPendingConfirmation) return;
+            if (!TryGetIdleSessionForBackground(out ColonyAgentSession session)) return;
             IReadOnlyList<PendingChoiceInfo> choices = _autoWorld.GetPendingChoices();
             bool fresh = false;
             foreach (PendingChoiceInfo choice in choices) fresh |= _seenChoices.Add(choice.Id);

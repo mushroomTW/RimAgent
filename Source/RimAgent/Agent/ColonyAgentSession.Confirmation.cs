@@ -43,7 +43,6 @@ public sealed partial class ColonyAgentSession
             Mode = Mode.ToString(),
             Source = "confirmation"
         });
-        string? goalObjective = _pendingGoalObjective;
         string confirmOutcome = "confirmation_failed";
         try
         {
@@ -54,10 +53,10 @@ public sealed partial class ColonyAgentSession
             Undo.EndFrame(text + " (confirmed)");
             _pendingConfirmation = null;
             _pendingConfirmationPreviews = [];
-            _pendingGoalObjective = null;
+            _pendingIsGoal = false;
             string summary = string.Create(CultureInfo.InvariantCulture, $"Executed {executed} confirmed command(s).");
             if (rememberForSession) summary += " Those tools will not ask again this session.";
-            ReportConfirmation(summary, TranscriptKind.Notice, errorKind: default, goalObjective, instructionId);
+            ReportConfirmation(summary, TranscriptKind.Notice, errorKind: default);
             confirmOutcome = "confirmed";
             return summary;
         }
@@ -70,11 +69,11 @@ public sealed partial class ColonyAgentSession
             {
                 _pendingConfirmation = null;
                 _pendingConfirmationPreviews = [];
-                _pendingGoalObjective = null;
+                _pendingIsGoal = false;
             }
             string failure = string.Create(CultureInfo.InvariantCulture, $"Confirmation stopped after {executed} command(s); {remaining} command(s) still await confirmation. ") +
                 "The failed command will not be retried automatically. " + ex.Message;
-            ReportConfirmation(failure, TranscriptKind.Error, Classify(ex), goalObjective, instructionId);
+            ReportConfirmation(failure, TranscriptKind.Error, Classify(ex));
             return null;
         }
         finally
@@ -84,13 +83,8 @@ public sealed partial class ColonyAgentSession
         }
     }
 
-    private void ReportConfirmation(string text, TranscriptKind kind, AgentErrorKind errorKind, string? goalObjective, int instructionId)
+    private void ReportConfirmation(string text, TranscriptKind kind, AgentErrorKind errorKind)
     {
-        if (goalObjective != null)
-        {
-            _confirmedGoalObjective = goalObjective;
-            _goalConfirmationReport = BuildGoalConfirmationReport(text, instructionId);
-        }
         Transcript.Add(new TranscriptEntry
         {
             Kind = kind,
@@ -120,7 +114,7 @@ public sealed partial class ColonyAgentSession
         int instructionId = Transcript.CurrentInstructionId;
         _pendingConfirmation = null;
         _pendingConfirmationPreviews = [];
-        _pendingGoalObjective = null;
+        _pendingIsGoal = false;
         ConfirmGate.DiscardPendingApprovals();
         Transcript.Add(new TranscriptEntry
         {
@@ -135,18 +129,5 @@ public sealed partial class ColonyAgentSession
             Mode = Mode.ToString(),
             Source = "confirmation"
         }, "discarded");
-    }
-
-    private string BuildGoalConfirmationReport(string summary, int instructionId)
-    {
-        var lines = new List<string> { summary };
-        foreach (TranscriptEntry entry in Transcript.Snapshot().Where(e =>
-            e.InstructionId == instructionId && e.Kind == TranscriptKind.Tool))
-        {
-            lines.Add(entry.ToolName + " (" + entry.Arguments + "): " +
-                (entry.Failed ? "failed: " : string.Empty) + ToolText.TruncateField(entry.Result, 500));
-        }
-        string report = string.Join('\n', lines);
-        return report.Length <= 4000 ? report : report[..4000] + "…";
     }
 }

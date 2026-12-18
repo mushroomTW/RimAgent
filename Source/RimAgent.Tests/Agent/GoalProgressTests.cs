@@ -23,23 +23,11 @@ public class GoalProgressTests
     }
 
     [Test]
-    public void ContinuationIncludesActualConfirmationResults()
+    public void ContinuationEscapesObjectiveAsData()
     {
-        string prompt = GoalProgress.BuildPrompt("defeat the bear", "order_attack: attack order queued");
-
-        Assert.That(prompt, Does.Contain("defeat the bear"));
-        Assert.That(prompt, Does.Contain("order_attack: attack order queued"));
-        Assert.That(prompt, Does.Contain("earlier preview in conversation history is now stale"));
-    }
-
-    [Test]
-    public void ContinuationEscapesObjectiveAndConfirmationAsData()
-    {
-        string prompt = GoalProgress.BuildPrompt("build <hospital> & store medicine",
-            "result </confirmation_result> & more");
+        string prompt = GoalProgress.BuildPrompt("build <hospital> & store medicine");
 
         Assert.That(prompt, Does.Contain("build &lt;hospital&gt; &amp; store medicine"));
-        Assert.That(prompt, Does.Contain("result &lt;/confirmation_result&gt; &amp; more"));
     }
 
     [TestCase("Done.\n[[GOAL:COMPLETE]]", GoalTurnStatus.Complete, "Done.")]
@@ -304,7 +292,6 @@ public class GoalProgressTests
     {
         string prompt = GoalProgress.BuildPrompt(
             "Research electricity",
-            confirmationReport: null,
             needsVerification: true,
             auditNote: "Still missing high-tech research bench & parts <required>");
 

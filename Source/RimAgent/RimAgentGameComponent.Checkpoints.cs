@@ -16,12 +16,10 @@ public partial class RimAgentGameComponent
     private void TryStartRecoveryRun()
     {
         if (_pendingReload == null && _pendingDeaths.Count == 0) return;
-        if (_runner.IsRunning || IsGoalRunning || !HasActivePlayContext()) return;
         RimAgentSettings? settings = RimAgentMod.Settings;
         try
         {
-            ColonyAgentSession session = Session;
-            if (session.IsBusy || session.HasPendingConfirmation) return;
+            if (!TryGetIdleSessionForBackground(out ColonyAgentSession session)) return;
             bool care = settings != null && settings.autonomousCare;
             if (_pendingReload != null)
             {

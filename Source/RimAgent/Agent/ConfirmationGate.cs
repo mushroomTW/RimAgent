@@ -28,6 +28,7 @@ public sealed class ConfirmationGate
     {
         public required string ToolName;
         public required string CallKey;
+        public required bool Rememberable;
         public required Func<CancellationToken, Task<object?>> ExecuteAsync;
     }
 
@@ -37,6 +38,7 @@ public sealed class ConfirmationGate
         public string? CallKey;
         public ToolRisk Risk;
         public bool ClassifyInAuto;
+        public bool IsGlobalMemoryWrite;
         // 自動模式兩段式：false＝強制預覽（不記入 blocked）、true＝強制執行、null＝照模式判斷。
         public bool? Forced;
     }
@@ -146,7 +148,7 @@ public sealed class ConfirmationGate
         try
         {
             var tcs = new TaskCompletionSource<ConfirmationDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var request = new InteractiveConfirmationRequest(toolName, cleanPreview, highRisk, CanRemember(toolName));
+            var request = new InteractiveConfirmationRequest(toolName, cleanPreview, highRisk, CanRemember(toolName, IsCurrentGlobalMemoryWrite));
             lock (_gate)
             {
                 _activeInteractive = request;
@@ -175,7 +177,7 @@ public sealed class ConfirmationGate
 
     internal void RememberApproved(string toolName, string? callKey)
     {
-        if (!CanRemember(toolName)) return;
+        if (!CanRemember(toolName, IsCurrentGlobalMemoryWrite)) return;
         lock (_gate)
         {
             if (IsMcpCall(toolName)) _sessionApprovedCalls.Add(ExactCall(toolName, callKey));
@@ -186,9 +188,10 @@ public sealed class ConfirmationGate
     internal void RegisterPendingApproval(string toolName, string callKey, Func<CancellationToken, Task<object?>>? executeAsync)
     {
         if (executeAsync == null) return;
+        bool rememberable = CanRemember(toolName, IsCurrentGlobalMemoryWrite);
         lock (_gate)
         {
-            _pending.Add(new PendingApproval { ToolName = toolName, CallKey = callKey ?? string.Empty, ExecuteAsync = executeAsync });
+            _pending.Add(new PendingApproval { ToolName = toolName, CallKey = callKey ?? string.Empty, Rememberable = rememberable, ExecuteAsync = executeAsync });
         }
     }
 
@@ -235,17 +238,12 @@ public sealed class ConfirmationGate
             lock (_gate)
             {
                 _lastApprovalExecutedCount++;
-                _consecutiveAutoBlocks = 0;
-                _autoPaused = false;
             }
+            RecordAutoAllowed();
             // 執行成功才記：中途失敗或取消時，沒真的跑過的工具不該被永久放行。
-            if (rememberForSession && CanRemember(approval.ToolName))
+            if (rememberForSession && approval.Rememberable)
             {
-                lock (_gate)
-                {
-                    if (IsMcpCall(approval.ToolName)) _sessionApprovedCalls.Add(ExactCall(approval.ToolName, approval.CallKey));
-                    else _sessionApproved.Add(approval.ToolName);
-                }
+                RememberApproved(approval.ToolName, approval.CallKey);
             }
         }
     }
@@ -254,26 +252,28 @@ public sealed class ConfirmationGate
     {
         get
         {
-            lock (_gate) return _pending.Exists(p => CanRemember(p.ToolName));
+            lock (_gate) return _pending.Exists(p => p.Rememberable);
         }
     }
 
     /// <summary>
     /// MCP 以使用者權限執行本機程式，每次的 server／tool／args 都可能不同，記住「工具名稱」等於對之後所有外部呼叫放行，所以只記完全相同的呼叫。
-    /// 通用按鈕通道用清單編號指按鈕，清單一變同樣引數就是別的動作，連相同呼叫也不記。
+    /// 通用按鈕通道用清單編號指按鈕，清單一變同樣引數就是別的動作，連相同呼叫也不記；跨存檔的全域記憶寫入亦不提供本局記住。
     /// </summary>
-    private static bool CanRemember(string? toolName)
+    private static bool CanRemember(string? toolName, bool globalMemoryWrite = false)
     {
-        return !string.IsNullOrEmpty(toolName) && !AgentToolRegistry.IsGenericActionTool(toolName);
+        return !globalMemoryWrite && !string.IsNullOrEmpty(toolName) && !AgentToolRegistry.IsGenericActionTool(toolName);
     }
 
     private static bool IsMcpCall(string toolName) => string.Equals(toolName, "mcp_call_tool", StringComparison.Ordinal);
 
     private static string ExactCall(string toolName, string? callKey) => toolName + "\n" + (callKey ?? string.Empty);
 
+    private bool IsCurrentGlobalMemoryWrite => _invocation.Value?.IsGlobalMemoryWrite == true;
+
     internal bool IsApprovedForSession(string? toolName, string? callKey = null)
     {
-        if (string.IsNullOrEmpty(toolName)) return false;
+        if (IsCurrentGlobalMemoryWrite || string.IsNullOrEmpty(toolName)) return false;
         lock (_gate)
         {
             return _sessionApproved.Contains(toolName)
@@ -449,12 +449,23 @@ public sealed class ConfirmationGate
         }
     }
 
+    internal void ResetAutoBlockState()
+    {
+        lock (_gate)
+        {
+            _consecutiveAutoBlocks = 0;
+            _totalAutoBlocks = 0;
+            _autoPaused = false;
+        }
+    }
+
     internal bool NeedsClassification(ToolRisk risk, string? toolName = null, string? callKey = null, IDictionary<string, object?>? arguments = null)
     {
+        bool globalMemoryWrite = _invocation.Value?.IsGlobalMemoryWrite ?? MemoryTools.IsGlobalMemoryWrite(toolName, arguments);
         return _mode() == AgentMode.Auto
             && !IsAutoPaused
             && AgentToolRegistry.RequiresAutoClassification(risk, toolName, arguments)
-            && !IsApprovedForSession(toolName, callKey);
+            && (!IsApprovedForSession(toolName, callKey) || globalMemoryWrite);
     }
 
     internal void BeginInvocation(string? toolName, ToolRisk risk, string? callKey = null, IDictionary<string, object?>? arguments = null)
@@ -464,7 +475,8 @@ public sealed class ConfirmationGate
             ToolName = toolName,
             Risk = risk,
             CallKey = callKey,
-            ClassifyInAuto = AgentToolRegistry.RequiresAutoClassification(risk, toolName, arguments)
+            ClassifyInAuto = AgentToolRegistry.RequiresAutoClassification(risk, toolName, arguments),
+            IsGlobalMemoryWrite = MemoryTools.IsGlobalMemoryWrite(toolName, arguments)
         };
     }
 

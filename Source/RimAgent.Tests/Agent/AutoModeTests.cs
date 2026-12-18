@@ -670,17 +670,22 @@ public partial class AutoModeTests
         Assert.That(session.HasPendingConfirmation, Is.True);
     }
 
-    [Test]
-    public async Task RepeatedAutoBlocksPauseAfterThreeConsecutiveNonInteractive()
+    private void QueueThreeHighRiskTrades()
     {
         _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
                     .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x2", sells = "", negotiator = "Ali" })
-                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x3", sells = "", negotiator = "Ali" })
-                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
-                    .Reply("Stopped.");
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x3", sells = "", negotiator = "Ali" });
         _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}")
                          .Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}")
                          .Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}");
+    }
+
+    [Test]
+    public async Task RepeatedAutoBlocksPauseAfterThreeConsecutiveNonInteractive()
+    {
+        QueueThreeHighRiskTrades();
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
+                    .Reply("Stopped.");
         ColonyAgentSession session = NewSession();
 
         await session.SendAsync("buy components");
@@ -744,6 +749,93 @@ public partial class AutoModeTests
         await session.SendAsync("call mcp");
 
         Assert.That(session.HasPendingConfirmation, Is.True, "切到 Execute 後 MCP 仍須走明確確認");
+    }
+
+    [Test]
+    public async Task ClearResetsAutoPauseState()
+    {
+        QueueThreeHighRiskTrades();
+        _agentClient.Reply("Paused.")
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
+                    .Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"approved after clear\"}");
+        ColonyAgentSession session = NewSession();
+
+        await session.SendAsync("buy components");
+        session.Clear();
+        await session.SendAsync("buy one more");
+
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(4), "/clear 後應重置 Auto 熔斷並重新走分類器");
+        Assert.That(_world.Calls, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ModeSwitchResetsAutoPauseState()
+    {
+        AgentMode currentMode = AgentMode.Auto;
+        QueueThreeHighRiskTrades();
+        _agentClient.Reply("Paused.")
+                    .Reply("Checked in confirm.")
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
+                    .Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"approved after mode switch\"}");
+        ColonyAgentSession session = NewSession(mode: () => currentMode);
+
+        await session.SendAsync("buy components");
+        currentMode = AgentMode.Confirm;
+        await session.SendAsync("just checking");
+        currentMode = AgentMode.Auto;
+        await session.SendAsync("buy one more");
+
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(4), "切換模式後應重置 Auto 熔斷並重新走分類器");
+        Assert.That(_world.Calls, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GlobalMemoryWriteDoesNotOfferOrUseSessionRememberInAutoMode()
+    {
+        _permissions.Set(ToolCategory.Memory, value: true);
+        _agentClient.CallTool("file_memory_write", new { fileName = "global_prefs.md", content = "rule 1", description = "rules" })
+                    .Reply("First saved.")
+                    .CallTool("file_memory_write", new { fileName = "global_prefs.md", content = "rule 2", description = "rules" })
+                    .Reply("Second saved.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"writes global memory\"}")
+                         .Reply("{\"risk\": \"high\", \"reason\": \"writes global memory\"}");
+        ColonyAgentSession session = NewSession();
+
+        Task<string> first = session.SendAsync("remember globally", interactiveConfirmation: true);
+        InteractiveConfirmationRequest req1 = await WaitForActiveConfirmationAsync(session);
+        Assert.That(req1, Is.Not.Null);
+        Assert.That(req1.CanRemember, Is.False, "global_* 寫入不可提供本局不再問");
+        session.RespondToConfirmation(ConfirmationDecision.ApproveAndRemember);
+        await first;
+
+        Task<string> second = session.SendAsync("remember globally again", interactiveConfirmation: true);
+        InteractiveConfirmationRequest req2 = await WaitForActiveConfirmationAsync(session);
+        Assert.That(req2, Is.Not.Null, "第二次 global_* 寫入仍須經分類與確認，不得沿用本局白名單");
+        Assert.That(req2.CanRemember, Is.False);
+        session.RespondToConfirmation(ConfirmationDecision.Approve);
+        await second;
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task DeferredApproveResumesAutoPauseAndRemembersApproval()
+    {
+        QueueThreeHighRiskTrades();
+        _agentClient.Reply("Paused.")
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
+                    .Reply("Done.");
+        ColonyAgentSession session = NewSession();
+
+        await session.SendAsync("buy components");
+        Assert.That(session.HasPendingConfirmation, Is.True);
+
+        await session.ConfirmAsync(rememberForSession: true);
+        await session.SendAsync("buy one more");
+
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(3), "延後確認核准並記住後，應解除熔斷且直接放行同名工具");
+        Assert.That(_world.Calls, Has.Count.EqualTo(3));
     }
 
     private static async Task<InteractiveConfirmationRequest> WaitForActiveConfirmationAsync(ColonyAgentSession session)

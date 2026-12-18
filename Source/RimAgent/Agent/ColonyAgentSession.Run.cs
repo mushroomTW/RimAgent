@@ -40,7 +40,7 @@ public sealed partial class ColonyAgentSession
     /// <param name="autonomousInfo">自主任務的起跑脈絡，只寫進執行紀錄；帶了就視為自主任務。</param>
     /// <param name="images">玩家貼上的圖片（JPEG）；只在這句指令期間附給模型，不寫進對話歷史。</param>
 #pragma warning disable S107 // 公共方法參數多，但皆為選用參數，呼叫端可省略，無需重構
-    public async Task<string?> SendAsync(
+    public Task<string?> SendAsync(
         string userText,
         bool autonomous = false,
         int? maxToolSteps = null,
@@ -54,11 +54,49 @@ public sealed partial class ColonyAgentSession
         bool interactiveConfirmation = false,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(userText);
-        bool hasImages = images is { Count: > 0 };
-        if (string.IsNullOrWhiteSpace(userText) && !hasImages) return null;
         // 紀錄關閉時呼叫端不建脈絡，所以只能單向推導：有脈絡必是自主任務，反之不一定。
         autonomous |= autonomousInfo != null;
+        var options = new InstructionOptions
+        {
+            Autonomous = autonomous,
+            MaxToolSteps = maxToolSteps,
+            GoalRun = goalRun,
+            DisplayText = displayText,
+            ReasoningOverride = reasoningOverride,
+            OnAccepted = onAccepted,
+            AutonomousInfo = autonomousInfo,
+            Images = images is { Count: > 0 } ? [.. images] : null,
+            InteractiveConfirmation = interactiveConfirmation && !autonomous
+        };
+        return SendCoreAsync(userText, options, echo, afterRunWhileLocked: null, cancellationToken);
+    }
+
+    internal Task<string?> SendAndRunWhileLockedAsync(
+        string userText,
+        Func<string?, int, Task> afterRunWhileLocked,
+        bool goalRun = false,
+        string? displayText = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(afterRunWhileLocked);
+        var options = new InstructionOptions
+        {
+            GoalRun = goalRun,
+            DisplayText = displayText
+        };
+        return SendCoreAsync(userText, options, echo: true, afterRunWhileLocked, cancellationToken);
+    }
+
+    private async Task<string?> SendCoreAsync(
+        string userText,
+        InstructionOptions options,
+        bool echo,
+        Func<string?, int, Task>? afterRunWhileLocked,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userText);
+        bool hasImages = options.Images is { Count: > 0 };
+        if (string.IsNullOrWhiteSpace(userText) && !hasImages) return null;
         if (!TryBeginExclusiveWork())
         {
             throw new AgentBusyException();
@@ -68,21 +106,13 @@ public sealed partial class ColonyAgentSession
         _interjections.Open();
         try
         {
-            var options = new InstructionOptions
-            {
-                Autonomous = autonomous,
-                MaxToolSteps = maxToolSteps,
-                GoalRun = goalRun,
-                DisplayText = displayText,
-                ReasoningOverride = reasoningOverride,
-                OnAccepted = onAccepted,
-                AutonomousInfo = autonomousInfo,
-                Images = images is { Count: > 0 } ? [.. images] : null,
-                InteractiveConfirmation = interactiveConfirmation && !autonomous
-            };
             // 不切離主線程：RunLateInterjectionsAsync 內的 _world.TakeNewGameErrors() 需在主線程執行。
-            reply = await RunInstructionWithImagesAsync(userText.Trim(), options, images, echo, cancellationToken);
+            (reply, int primaryInstructionId) = await RunInstructionWithImagesAsync(userText.Trim(), options, options.Images, echo, cancellationToken);
             await RunLateInterjectionsAsync(options.InteractiveConfirmation, cancellationToken);
+            if (afterRunWhileLocked != null)
+            {
+                await afterRunWhileLocked(reply, primaryInstructionId);
+            }
         }
         finally
         {
@@ -90,7 +120,7 @@ public sealed partial class ColonyAgentSession
             _interjections.CloseAndDiscard();
             EndExclusiveWork();
         }
-        StartPromptSuggestion(reply, autonomous, goalRun, cancellationToken);
+        StartPromptSuggestion(reply, options.Autonomous, options.GoalRun, cancellationToken);
         return reply;
     }
 
@@ -98,7 +128,7 @@ public sealed partial class ColonyAgentSession
 
     private const string ImageOnlyPrompt = "[Player sent an image]";
 
-    private async Task<string?> RunInstructionWithImagesAsync(string text, InstructionOptions options, IReadOnlyList<byte[]>? imgs, bool echo = true, CancellationToken ct = default)
+    private async Task<(string? Reply, int InstructionId)> RunInstructionWithImagesAsync(string text, InstructionOptions options, IReadOnlyList<byte[]>? imgs, bool echo = true, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(text);
         string trimmed = text.Trim();
@@ -177,7 +207,7 @@ public sealed partial class ColonyAgentSession
         public bool InteractiveConfirmation { get; init; }
     }
 
-    private async Task<string?> RunInstructionAsync(
+    private async Task<(string? Reply, int InstructionId)> RunInstructionAsync(
         string text,
         InstructionOptions options,
         bool echo,
@@ -232,13 +262,13 @@ public sealed partial class ColonyAgentSession
 
             string reply = RecordReply(response, instructionId, options.GoalRun, ref runOutcome);
             Undo.EndFrame(text);
-            HandleBlockedConfirmations(text, options.GoalRun, options.DisplayText, instructionId);
+            HandleBlockedConfirmations(text, options.GoalRun, instructionId);
             await CompactOrTrimStoredHistoryAsync(cancellationToken).ConfigureAwait(false);
-            return reply;
+            return (reply, instructionId);
         }
         catch (Exception ex)
         {
-            return HandleInstructionError(ex, text, instructionId, cancellationToken, ref runOutcome);
+            return (HandleInstructionError(ex, text, instructionId, cancellationToken, ref runOutcome), instructionId);
         }
         finally
         {
@@ -303,7 +333,6 @@ public sealed partial class ColonyAgentSession
     private void HandleBlockedConfirmations(
         string text,
         bool goalRun,
-        string? displayText,
         int instructionId)
     {
         IReadOnlyList<string> blocked = ConfirmGate.TakeBlocked();
@@ -311,7 +340,7 @@ public sealed partial class ColonyAgentSession
         {
             _pendingConfirmation = text;
             _pendingConfirmationPreviews = blocked;
-            _pendingGoalObjective = goalRun ? displayText : null;
+            _pendingIsGoal = goalRun;
             Transcript.Add(new TranscriptEntry
             {
                 Kind = TranscriptKind.Notice,
@@ -450,6 +479,10 @@ public sealed partial class ColonyAgentSession
         string? reports = DecisionReports.PeekAll(out int reportCount);
         string modelText = DecisionReports.Prepend(reports, text);
         AgentMode runMode = Mode;
+        if (_lastRunMode != null && _lastRunMode != runMode)
+        {
+            ConfirmGate.ResetAutoBlockState();
+        }
         if (ModeChangeNotice(runMode) is { } modeNotice) modelText = modeNotice + "\n\n" + modelText;
         if (snapshot != null) modelText = snapshot + "\n\n" + modelText;
         void CommitSuccess()
@@ -531,7 +564,7 @@ public sealed partial class ColonyAgentSession
     private static string ModeMeaning(AgentMode mode) => mode switch
     {
         AgentMode.Confirm => "commands are held until the player presses Confirm; queries still run.",
-        AgentMode.Auto => "a risk classifier approves low-risk commands and rejects the rest with a reason.",
+        AgentMode.Auto => "a risk classifier approves low-risk commands and asks the player to confirm high-risk ones.",
         AgentMode.Execute => "ordinary commands run directly; major ones wait for the player's confirmation, except in autonomous runs when the player allowed them there.",
         AgentMode.Autonomous => "every enabled tool runs without confirmation.",
         _ => "check how commands behave before relying on earlier results."
@@ -685,11 +718,10 @@ public sealed partial class ColonyAgentSession
             _tokenUsage.Reset(clearTelemetry: true);
             _pendingConfirmation = null;
             _promptSuggestion = null;
-            _pendingGoalObjective = null;
-            _confirmedGoalObjective = null;
-            _goalConfirmationReport = null;
+            _pendingIsGoal = false;
             ConfirmGate.DiscardPendingApprovals();
             ConfirmGate.ClearSessionApprovals();
+            ConfirmGate.ResetAutoBlockState();
             _lastRunMode = null;
             _lastSnapshotStamp = null;
             ResetInstructionCaches();

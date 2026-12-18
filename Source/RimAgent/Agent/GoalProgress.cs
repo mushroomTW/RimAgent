@@ -58,16 +58,12 @@ public static partial class GoalProgress
     public const int MaxProgressEntries = 5;
     public const int ProgressEntryChars = 400;
 
-    public static string BuildPrompt(string? objective, string? confirmationReport = null,
+    public static string BuildPrompt(string? objective,
         bool needsVerification = false, string? auditNote = null, IReadOnlyList<string>? progressLog = null)
     {
         string progress = progressLog is not { Count: > 0 } ? string.Empty
             : "\n\nProgress notes from earlier turns on this goal, oldest first (your own earlier summaries, kept so they survive history compaction):\n<progress_log>\n"
               + SecurityElement.Escape(string.Join('\n', progressLog)) + "\n</progress_log>";
-        string confirmed = string.IsNullOrWhiteSpace(confirmationReport) ? string.Empty
-            : "\n\nThe player responded to a confirmation from the previous turn. These are its actual execution results "
-              + "(the earlier preview in conversation history is now stale):\n<confirmation_result>\n"
-              + SecurityElement.Escape(confirmationReport) + "\n</confirmation_result>";
         string verification = needsVerification
             ? "\n\nThe previous completion claim lacked sufficient verification or an explanation. Check the current state and explain the evidence before claiming completion again."
             : string.Empty;
@@ -76,7 +72,7 @@ public static partial class GoalProgress
               + SecurityElement.Escape(auditNote) + "\n</audit_note>";
 
         return "Continue toward the player goal in `<goal>`:\n<goal>\n" + SecurityElement.Escape(objective)
-            + "\n</goal>" + progress + confirmed + verification + audit
+            + "\n</goal>" + progress + verification + audit
             + "\n\nLoop: work, then check, then continue or complete. "
             + "Treat `<goal>` as a contract (end state, verification criteria, constraints that must not regress), inspect current colony state, and take the next concrete step. "
             + "Before completing, check every requirement against current state with a read-only tool after the last state-changing action. "

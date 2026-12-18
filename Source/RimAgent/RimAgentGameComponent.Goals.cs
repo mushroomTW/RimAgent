@@ -32,7 +32,6 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalLastProgress = null;
             _goalProgressLog.Clear();
             _goalPauseReason = GoalPauseReason.None;
-            _goalNextRunAt = DateTime.MinValue;
             _goalNextRunTick = 0;
         }
         return true;
@@ -59,7 +58,6 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalLastProgress = null;
             _goalProgressLog.Clear();
             _goalPauseReason = GoalPauseReason.None;
-            _goalNextRunAt = DateTime.MinValue;
             _goalNextRunTick = 0;
         }
     }
@@ -84,7 +82,6 @@ public partial class RimAgentGameComponent : IGoalStore
             _goalAuditNote = null;
             _goalLastProgress = null;
             _goalProgressLog.Clear();
-            _goalNextRunAt = DateTime.MinValue;
             _goalNextRunTick = 0;
             if (_goalPauseReason != GoalPauseReason.User)
             {
@@ -110,7 +107,6 @@ public partial class RimAgentGameComponent : IGoalStore
         _goalLastProgress = null;
         _goalProgressLog.Clear();
         _lastCompletedGoal = null;
-        _goalNextRunAt = DateTime.MinValue;
         _goalNextRunTick = 0;
     }
 
@@ -133,14 +129,12 @@ public partial class RimAgentGameComponent : IGoalStore
         _goalNeedsVerification = false;
         _goalAuditNote = null;
         _goalTurns = 0;
-        _goalNextRunAt = DateTime.MinValue;
         _goalNextRunTick = 0;
     }
 
     private void TryStartGoal()
     {
-        if (_goals.Count == 0 || _goalPaused || IsGoalRunning || _runner.IsRunning || !HasActivePlayContext()
-            || DateTime.UtcNow < _goalNextRunAt || (CurrentTick() ?? 0) < _goalNextRunTick)
+        if (_goals.Count == 0 || _goalPaused || (CurrentTick() ?? 0) < _goalNextRunTick || !CanRunBackgroundWithoutSession())
         {
             return;
         }
@@ -151,14 +145,13 @@ public partial class RimAgentGameComponent : IGoalStore
         }
         try
         {
-            ColonyAgentSession session = Session;
-            if (session.IsBusy || session.HasPendingConfirmation) return;
+            if (!TryGetIdleSessionForBackground(out ColonyAgentSession session)) return;
             Interlocked.Increment(ref _activeGoalRuns);
             _ = RunGoalAsync(session, _goals[0], Volatile.Read(ref _goalGeneration));
         }
         catch (Exception ex)
         {
-            _goalNextRunAt = DateTime.UtcNow.AddSeconds(30);
+            _goalNextRunTick = (CurrentTick() ?? 0) + GoalCooldownTicks;
             WarnOnce("RimAgent goal run could not start: " + ex.Message);
         }
     }
@@ -169,47 +162,42 @@ public partial class RimAgentGameComponent : IGoalStore
     {
         var cts = new CancellationTokenSource();
         _goalCts = cts;
-        bool exclusive = false;
         try
         {
-            int instructionId = session.Transcript.CurrentInstructionId + 1;
-            string? confirmationReport = session.PeekGoalConfirmationReport(objective);
-            string? reply = await session.SendAsync(
-                GoalProgress.BuildPrompt(objective, confirmationReport, _goalNeedsVerification, _goalAuditNote, _goalProgressLog),
-                goalRun: true, displayText: objective, cancellationToken: cts.Token);
-            if (reply != null && confirmationReport != null) session.TakeGoalConfirmationReport(objective);
-            if (!GoalRunIsCurrent(objective, generation, cts)) return;
+            await session.SendAndRunWhileLockedAsync(
+                GoalProgress.BuildPrompt(objective, _goalNeedsVerification, _goalAuditNote, _goalProgressLog),
+                afterRunWhileLocked: async (reply, instructionId) =>
+                {
+                    if (!GoalRunIsCurrent(objective, generation, cts)) return;
+                    _goalAuditNote = null;
 
-            // SendAsync 返回前已放開忙碌旗標；設置與審計之間不能有 await，
-            // 先把 session 留在手上，避免玩家指令或自主任務插進審計。
-            if (session.IsBusy || !session.TryBeginExclusiveWork()) return;
-            exclusive = true;
+                    IReadOnlyList<TranscriptEntry> entries = session.Transcript.Snapshot();
+                    bool hasToolEvidence = GoalProgress.HasVerificationEvidence(entries, instructionId);
+                    bool usedTool = HasActiveGoalToolUsage(entries, instructionId);
+                    GoalTurnDecision decision = GoalProgress.AfterTurn(
+                        _goalTurns, _goalBlockedTurns, reply, session.HasPendingConfirmation, hasToolEvidence,
+                        _goalBlockerKey, _goalIdleTurns, usedTool);
 
-            _goalAuditNote = null;
+                    GoalAuditResult? audit = await EvaluateGoalAuditAsync(
+                        session, entries, instructionId, objective, reply, decision, cts);
 
-            IReadOnlyList<TranscriptEntry> entries = session.Transcript.Snapshot();
-            bool hasToolEvidence = GoalProgress.HasVerificationEvidence(entries, instructionId);
-            bool usedTool = HasActiveGoalToolUsage(entries, instructionId);
-            GoalTurnDecision decision = GoalProgress.AfterTurn(
-                _goalTurns, _goalBlockedTurns, reply, session.HasPendingConfirmation, hasToolEvidence,
-                _goalBlockerKey, _goalIdleTurns, usedTool);
+                    // 等待審計期間玩家可能編輯、刪除或暫停目標；即使是同一個字串也不能沿用舊結果。
+                    if (!GoalRunIsCurrent(objective, generation, cts)) return;
 
-            GoalAuditResult? audit = await EvaluateGoalAuditAsync(
-                session, entries, instructionId, objective, reply, decision, cts);
-
-            // 等待審計期間玩家可能編輯、刪除或暫停目標；即使是同一個字串也不能沿用舊結果。
-            if (!GoalRunIsCurrent(objective, generation, cts)) return;
-
-            if (audit != null)
-            {
-                GoalAuditVerdict verdict = GoalProgress.CombineAudit(
-                    audit.AllDoneProbability, audit.RemainingProbability, audit.NeedsUserProbability);
-                HandleAuditedGoalDecision(session, objective, reply, decision, audit, verdict);
-            }
-            else
-            {
-                HandleGoalDecision(session, objective, reply, decision);
-            }
+                    if (audit != null)
+                    {
+                        GoalAuditVerdict verdict = GoalProgress.CombineAudit(
+                            audit.AllDoneProbability, audit.RemainingProbability, audit.NeedsUserProbability);
+                        HandleAuditedGoalDecision(session, objective, reply, decision, audit, verdict);
+                    }
+                    else
+                    {
+                        HandleGoalDecision(session, objective, reply, decision);
+                    }
+                },
+                goalRun: true,
+                displayText: objective,
+                cancellationToken: cts.Token);
         }
         catch (AgentBusyException)
         {
@@ -221,7 +209,7 @@ public partial class RimAgentGameComponent : IGoalStore
         }
         finally
         {
-            FinalizeGoalRun(exclusive, session, cts, generation);
+            FinalizeGoalRun(cts, generation);
         }
     }
 
@@ -260,9 +248,8 @@ public partial class RimAgentGameComponent : IGoalStore
         WarnOnce("RimAgent goal run failed: " + ex.Message);
     }
 
-    private void FinalizeGoalRun(bool exclusive, ColonyAgentSession session, CancellationTokenSource cts, int generation)
+    private void FinalizeGoalRun(CancellationTokenSource cts, int generation)
     {
-        if (exclusive) session.EndExclusiveWork();
         Interlocked.CompareExchange(ref _goalCts, value: null, cts);
         Interlocked.Decrement(ref _activeGoalRuns);
         if (generation == Volatile.Read(ref _goalGeneration))

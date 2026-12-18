@@ -96,7 +96,6 @@ public partial class RimAgentGameComponent : GameComponent
         set => _goalAuditor = value;
     }
     private const int GoalCooldownTicks = 2500;
-    private DateTime _goalNextRunAt;
     private int _goalNextRunTick;
     private DecisionAutonomousTriage? _triage;
     private DecisionAutonomousTriage Triage => _triage ??= new DecisionAutonomousTriage(
@@ -556,7 +555,6 @@ public partial class RimAgentGameComponent : GameComponent
         _goalProgressLog.Clear();
         _lastCompletedGoal = null;
         _goalPauseReason = GoalPauseReason.None;
-        _goalNextRunAt = DateTime.MinValue;
         _goalNextRunTick = 0;
         ResetMcp();
         _scheduler.Reset();
@@ -573,7 +571,6 @@ public partial class RimAgentGameComponent : GameComponent
         _session = null;
         // LoadingVars 已重新載入全域記憶；保留未成功寫入的遷移資料。
         CancelGoalRun();
-        _goalNextRunAt = DateTime.MinValue;
         _goalNextRunTick = 0;
         // 讀檔後舊自主任務的 session 指向舊遊戲；取消並讓它的收尾失效，避免操作到新存檔。
         _runner.Invalidate();
@@ -684,13 +681,11 @@ public partial class RimAgentGameComponent : GameComponent
             }
         }
         if (!settings.autonomousCare) return;
-        if (!HasActivePlayContext()) return;
         if (tick < _runner.HoldUntilTick) return;
 
         try
         {
-            ColonyAgentSession session = Session;
-            if (_runner.IsRunning || IsGoalRunning || session.IsBusy || session.HasPendingConfirmation) return;
+            if (!TryGetIdleSessionForBackground(out ColonyAgentSession session)) return;
             AutonomousConfig config = ToConfig(settings);
             AutonomousSignals signals = GatherSignals();
             signals.AutopilotActive = session.Autopilot.IsActive;
@@ -712,6 +707,26 @@ public partial class RimAgentGameComponent : GameComponent
                 Log.Warning("RimAgent autonomous run skipped: " + ex.Message);
             }
         }
+    }
+
+    /// <summary>背景自動調速等不需建立會話的工作用：檢查是否空閒，不觸發 <see cref="Session"/> 延遲初始化。</summary>
+    private bool CanRunBackgroundWithoutSession()
+    {
+        return !_runner.IsRunning
+            && !IsGoalRunning
+            && HasActivePlayContext()
+            && _session is not ({ IsBusy: true } or { HasPendingConfirmation: true });
+    }
+
+    private bool TryGetIdleSessionForBackground(out ColonyAgentSession session)
+    {
+        if (_runner.IsRunning || IsGoalRunning || !HasActivePlayContext())
+        {
+            session = null!;
+            return false;
+        }
+        session = Session;
+        return !session.IsBusy && !session.HasPendingConfirmation;
     }
 
     private void RestoreTranscript(ColonyAgentSession session)

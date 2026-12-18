@@ -367,9 +367,7 @@ public sealed partial class ColonyAgentSession
 
     private volatile string? _pendingConfirmation;
     private volatile IReadOnlyList<string> _pendingConfirmationPreviews = [];
-    private volatile string? _pendingGoalObjective;
-    private volatile string? _confirmedGoalObjective;
-    private volatile string? _goalConfirmationReport;
+    private volatile bool _pendingIsGoal;
 
     public InteractiveConfirmationRequest? ActiveConfirmation => ConfirmGate.ActiveInteractiveRequest;
 
@@ -380,22 +378,7 @@ public sealed partial class ColonyAgentSession
     public bool RespondToConfirmation(ConfirmationDecision decision) => ConfirmGate.ResolveInteractiveDecision(decision);
 
     /// <summary>等待中的確認是否由目標執行器提出，供目標指令避免取消玩家自己的命令。</summary>
-    public bool HasPendingGoalConfirmation => _pendingConfirmation != null && _pendingGoalObjective != null;
-
-    /// <summary>查看確認結果但先保留，避免模型請求失敗時遺失。</summary>
-    public string? PeekGoalConfirmationReport(string? objective)
-    {
-        return _confirmedGoalObjective == objective ? _goalConfirmationReport : null;
-    }
-
-    public string? TakeGoalConfirmationReport(string? objective)
-    {
-        if (PeekGoalConfirmationReport(objective) == null) return null;
-        string? report = _goalConfirmationReport;
-        _confirmedGoalObjective = null;
-        _goalConfirmationReport = null;
-        return report;
-    }
+    public bool HasPendingGoalConfirmation => _pendingConfirmation != null && _pendingIsGoal;
 
     public bool IsBusy => Volatile.Read(ref _busy) == 1;
 

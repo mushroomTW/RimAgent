@@ -314,4 +314,77 @@ public class RunReliabilityTests
             Assert.That(session.History, Is.Not.Empty, "外部修改快照不可影響 session 歷史");
         }
     }
+
+    [Test]
+    public async Task SendAndRunWhileLockedKeepsExclusiveLockUntilPostActionCompletes()
+    {
+        _client.Reply("goal turn done");
+        ColonyAgentSession session = NewSession();
+        var postStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int observedInstructionId = 0;
+        string observedReply = null;
+        bool busyInsidePost = false;
+
+        Task<string> runTask = Task.Run(() => session.SendAndRunWhileLockedAsync(
+            "advance goal",
+            afterRunWhileLocked: async (reply, instructionId) =>
+            {
+                observedReply = reply;
+                observedInstructionId = instructionId;
+                busyInsidePost = session.IsBusy;
+                postStarted.TrySetResult();
+                await releasePost.Task.ConfigureAwait(false);
+            },
+            goalRun: true,
+            displayText: "Build beds"));
+
+        await postStarted.Task;
+        Assert.That(busyInsidePost, Is.True, "後置審計期間須持續持有獨佔鎖，不依賴主執行緒續行");
+        Assert.That(async () => await session.SendAsync("competing instruction"), Throws.TypeOf<AgentBusyException>());
+
+        releasePost.TrySetResult();
+        string finalReply = await runTask;
+
+        Assert.That(finalReply, Is.EqualTo("goal turn done"));
+        Assert.That(observedReply, Is.EqualTo("goal turn done"));
+        Assert.That(observedInstructionId, Is.EqualTo(session.Transcript.CurrentInstructionId));
+        Assert.That(session.IsBusy, Is.False, "後置回呼完成後應釋放獨佔鎖");
+    }
+
+    [Test]
+    public async Task LoadToolpackExposesNewToolsInNextStepOfSameInstruction()
+    {
+        _client.CallTool(ToolPackTools.ToolName, new { pack = "combat" })
+               .Reply("Combat pack loaded.");
+        var session = new ColonyAgentSession(_client, _world, () => ToolPermissions.All, 8, () => AgentMode.Autonomous);
+
+        await session.SendAsync("prepare for raid");
+
+        List<string> step0 = [.. _client.ReceivedOptions[0].Tools.OfType<AIFunction>().Select(t => t.Name)];
+        List<string> step1 = [.. _client.ReceivedOptions[1].Tools.OfType<AIFunction>().Select(t => t.Name)];
+        Assert.That(step0, Does.Not.Contain("draft"));
+        Assert.That(step1, Does.Contain("draft"), "RunOptionsCapture 須位於工具迴圈內側，讓動態載入的工具在同句下一步立即生效");
+    }
+
+    [Test]
+    public async Task ToolScreenshotAttachesOnNextStepWithoutMutatingStoredHistory()
+    {
+        byte[] image = [1, 2, 3];
+        _client.CallTool("list_colonists", new { })
+               .Reply("Looked at image.");
+        var session = new ColonyAgentSession(
+            _client, _world, () => ToolPermissions.All,
+            new ColonyAgentSessionOptions { MaxSteps = 8, Mode = () => AgentMode.Autonomous, VisionLookup = _ => true })
+        {
+            PreferredModel = "Test:vision"
+        };
+
+        await session.SendAsync("inspect this", images: [image]);
+
+        Assert.That(_client.ReceivedMessages[0].SelectMany(m => m.Contents).OfType<DataContent>().Count(), Is.EqualTo(1),
+            "ImageAttachingChatClient 須於請求送出前附圖");
+        Assert.That(session.History.SelectMany(m => m.Contents).OfType<DataContent>(), Is.Empty,
+            "附圖不得污染已儲存的對話歷史");
+    }
 }
