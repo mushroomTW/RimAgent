@@ -132,8 +132,7 @@ public sealed partial class ColonyAgentSession
         _memory = options.Memory ?? new AgentMemoryStore();
         _instructions = options.Instructions;
         _compactionPrompt = options.CompactionPrompt;
-        IRiskChecker classifier = CreateRiskChecker(
-            options.ClassifierClient ?? innerClient, options.ClassifierModel, options.ClassifierPrompt, options.Routing, options.DecisionRiskCriteria, options.DecisionService, () => History);
+        IRiskChecker classifier = CreateRiskChecker(innerClient, options, () => History);
         _classifier = classifier;
 
         _router = options.Router ?? new DecisionReasoningRouter(
@@ -256,28 +255,25 @@ public sealed partial class ColonyAgentSession
 
     /// <summary>風險分類器；有判準檔時外包一層決策模型，決策模型不可用時退回分類器。</summary>
     private static IRiskChecker CreateRiskChecker(
-        IChatClient classifierClient,
-        Func<string?>? classifierModel,
-        Func<string?>? classifierPrompt,
-        ModelRouting? routing,
-        Func<string?>? decisionRiskCriteria,
-        IDecisionService? decisionService,
+        IChatClient innerClient,
+        ColonyAgentSessionOptions options,
         Func<IReadOnlyList<ChatMessage>> history)
     {
         // 分類器自己設模型（classifierModel），思考強度由模型槽包裝補上。
         var fallbackClassifier = new RiskClassifier(
-            new ModelSlotChatClient(classifierClient, model: null, routing?.ClassifierReasoning),
-            classifierModel, classifierPrompt, routing?.ClassifierPinned);
+            new ModelSlotChatClient(options.ClassifierClient ?? innerClient, model: null, options.Routing?.ClassifierReasoning),
+            options.ClassifierModel, options.ClassifierPrompt, options.Routing?.ClassifierPinned, history, options.PlayerNotes);
 
         // 判準檔在才可能有決策模型路徑；決策模型本身在每次判定時才決定要不要用
         // （玩家可能進遊戲後才去框架設定好，那時下一個命令就該走決策模型）。
-        if (string.IsNullOrWhiteSpace(decisionRiskCriteria?.Invoke())) return fallbackClassifier;
+        if (string.IsNullOrWhiteSpace(options.DecisionRiskCriteria?.Invoke())) return fallbackClassifier;
         return new DecisionRiskChecker(
-            decisionService,
+            options.DecisionService,
             fallbackClassifier,
-            decisionRiskCriteria,
+            options.DecisionRiskCriteria,
             () => DecisionServiceFactory.Create(),
-            history);
+            history,
+            options.PlayerNotes);
     }
 
 #pragma warning disable MAAI001 // AF 1.21 將壓縮 API 標記為評估中；已鎖定相依版本並以回歸測試保護。

@@ -68,20 +68,21 @@ public class AgentActivityTests
     [Test]
     public async Task ClassifierCheckShowsCheckingWithTheToolName()
     {
+        _world.Zones.Add(new Game.ZoneInfo { Id = 1, Label = "Storage", Kind = "Stockpile", CellCount = 20 });
         ColonyAgentSession session = null;
         AgentActivity checking = null;
         var agent = new ScriptedChatClient()
-            .CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
+            .CallTool("delete_zone", new { zone = "1" })
             .Reply("Done.");
         var classifier = new ScriptedChatClient()
-            .Reply("{\"risk\": \"low\", \"authorized\": true, \"reason\": \"ok\"}").Do(() => checking = session.Activity.Current);
+            .Reply("{\"risk\": \"low\", \"reason\": \"ok\"}").Do(() => checking = session.Activity.Current);
         session = new ColonyAgentSession(agent, _world, () => ToolPermissions.All, 8, () => AgentMode.Auto, instructions: null, mcp: null, classifier,
             classifierPrompt: () => "test classifier prompt");
 
-        await session.SendAsync("make Ali a doctor");
+        await session.SendAsync("delete storage zone");
 
         Assert.That(checking?.Kind, Is.EqualTo(AgentActivityKind.Checking));
-        Assert.That(checking?.ToolName, Is.EqualTo("set_work_priorities"));
+        Assert.That(checking?.ToolName, Is.EqualTo("delete_zone"));
     }
 
     [Test]

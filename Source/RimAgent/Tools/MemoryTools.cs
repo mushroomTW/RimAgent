@@ -57,6 +57,15 @@ internal static class MemoryTools
         throw new InvalidOperationException("Unknown FileMemoryProvider tool: " + name);
     }
 
+    internal static bool IsGlobalMemoryWrite(string? toolName, IDictionary<string, object?>? arguments)
+    {
+        if (string.IsNullOrEmpty(toolName) || !Risks.TryGetValue(toolName, out ToolRisk risk) || risk == ToolRisk.Query)
+            return false;
+        if (arguments == null || !arguments.TryGetValue("fileName", out object? value) || value == null)
+            return false;
+        return MemoryScopes.IsGlobal(AgentMemoryStore.NormalizeName(value.ToString() ?? string.Empty));
+    }
+
     public static List<AIFunction> Create(AgentMemoryStore store, ConfirmationGate? gate)
     {
 #pragma warning disable MAAI001

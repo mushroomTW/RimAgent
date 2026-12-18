@@ -36,6 +36,7 @@ public sealed class ConfirmationGate
         public string? ToolName;
         public string? CallKey;
         public ToolRisk Risk;
+        public bool ClassifyInAuto;
         // 自動模式兩段式：false＝強制預覽（不記入 blocked）、true＝強制執行、null＝照模式判斷。
         public bool? Forced;
     }
@@ -56,6 +57,16 @@ public sealed class ConfirmationGate
     private bool _autonomousRun;
     private bool _confirmAutonomousMajor;
     private bool _interactiveConfirmation;
+    private int _consecutiveAutoBlocks;
+    private int _totalAutoBlocks;
+    private bool _autoPaused;
+    internal const int MaxConsecutiveAutoBlocks = 3;
+    internal const int MaxTotalAutoBlocks = 20;
+
+    internal bool IsAutoPaused
+    {
+        get { lock (_gate) return _autoPaused; }
+    }
     private readonly InstructionCache<FailedCall> _failedCalls = new();
     private readonly SemaphoreSlim _interactiveLock = new(1, 1);
     private InteractiveConfirmationRequest? _activeInteractive;
@@ -104,10 +115,8 @@ public sealed class ConfirmationGate
         return _mode() switch
         {
             AgentMode.Confirm => invocation?.Risk == ToolRisk.Query || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
-            // 命令由分類器核可（Forced = true）、豁免自動分類或玩家按下「本局不再詢問」後放行；其餘失敗即關閉。
-            AgentMode.Auto => invocation?.Risk == ToolRisk.Query
-                || AgentToolRegistry.IsAutoClassificationExempt(invocation?.ToolName)
-                || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
+            AgentMode.Auto => invocation != null && (!invocation.ClassifyInAuto
+                || IsApprovedForSession(invocation.ToolName, invocation.CallKey)),
             AgentMode.Execute => invocation != null && (invocation.Risk != ToolRisk.Confirm
                                 || (_autonomousRun && !_confirmAutonomousMajor)
                                 || IsApprovedForSession(invocation.ToolName, invocation.CallKey)),
@@ -223,7 +232,12 @@ public sealed class ConfirmationGate
                 lock (_gate) _blocked.RemoveRange(0, Math.Min(removedFromPending, _blocked.Count));
                 throw;
             }
-            lock (_gate) _lastApprovalExecutedCount++;
+            lock (_gate)
+            {
+                _lastApprovalExecutedCount++;
+                _consecutiveAutoBlocks = 0;
+                _autoPaused = false;
+            }
             // 執行成功才記：中途失敗或取消時，沒真的跑過的工具不該被永久放行。
             if (rememberForSession && CanRemember(approval.ToolName))
             {
@@ -407,17 +421,51 @@ public sealed class ConfirmationGate
 
     internal bool IsForceExecuting => _invocation.Value?.Forced == true;
 
-    internal bool NeedsClassification(ToolRisk risk, string? toolName = null, string? callKey = null)
+    internal bool TryTripAutoBlockLimit()
+    {
+        lock (_gate)
+        {
+            _consecutiveAutoBlocks++;
+            _totalAutoBlocks++;
+            bool consecutiveHit = _consecutiveAutoBlocks >= MaxConsecutiveAutoBlocks;
+            bool totalHit = _totalAutoBlocks >= MaxTotalAutoBlocks;
+            if (totalHit) _totalAutoBlocks = 0;
+            if (consecutiveHit || totalHit)
+            {
+                _consecutiveAutoBlocks = 0;
+                _autoPaused = true;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    internal void RecordAutoAllowed()
+    {
+        lock (_gate)
+        {
+            _consecutiveAutoBlocks = 0;
+            _autoPaused = false;
+        }
+    }
+
+    internal bool NeedsClassification(ToolRisk risk, string? toolName = null, string? callKey = null, IDictionary<string, object?>? arguments = null)
     {
         return _mode() == AgentMode.Auto
-            && risk != ToolRisk.Query
-            && !AgentToolRegistry.IsAutoClassificationExempt(toolName)
+            && !IsAutoPaused
+            && AgentToolRegistry.RequiresAutoClassification(risk, toolName, arguments)
             && !IsApprovedForSession(toolName, callKey);
     }
 
-    internal void BeginInvocation(string? toolName, ToolRisk risk, string? callKey = null)
+    internal void BeginInvocation(string? toolName, ToolRisk risk, string? callKey = null, IDictionary<string, object?>? arguments = null)
     {
-        _invocation.Value = new InvocationState { ToolName = toolName, Risk = risk, CallKey = callKey };
+        _invocation.Value = new InvocationState
+        {
+            ToolName = toolName,
+            Risk = risk,
+            CallKey = callKey,
+            ClassifyInAuto = AgentToolRegistry.RequiresAutoClassification(risk, toolName, arguments)
+        };
     }
 
     internal void EndInvocation()

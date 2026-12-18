@@ -13,6 +13,7 @@ public sealed class ColonyAgentSessionOptions
     public int MaxSteps { get; set; } = 40;
     public Func<AgentMode>? Mode { get; set; }
     public Func<string?>? Instructions { get; set; }
+    public Func<string?>? PlayerNotes { get; set; }
     public Func<string?>? CompactionPrompt { get; set; }
     public McpManager? Mcp { get; set; }
     public IChatClient? ClassifierClient { get; set; }

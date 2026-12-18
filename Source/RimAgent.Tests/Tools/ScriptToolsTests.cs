@@ -221,21 +221,21 @@ public class ScriptToolsTests
     [Test]
     public async Task AutoModeClassifiesMultiActionScriptInOneCall()
     {
+        _world.Zones.Add(new ZoneInfo { Id = 2, Label = "Dumping", Kind = "Stockpile", CellCount = 20 });
         var checker = new CountingRiskChecker(new RiskVerdict { Risky = false, Source = "decision" });
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
         var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
 
         string text = await tools.RunScript(
-            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
-            "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":5,\"z1\":5,\"x2\":6,\"z2\":6}]}]");
+            "[{\"tool\":\"delete_zone\",\"for_each\":[{\"zone\":\"1\"},{\"zone\":\"2\"}]}]");
 
         Assert.That(checker.Calls, Is.EqualTo(1), "兩筆變更合併成單次分類器審查");
         Assert.That(checker.LastQuestion.ToolName, Is.EqualTo(ScriptTools.ToolName));
         Assert.That(text, Does.EndWith("Ran 2 of 2 calls: 2 ok, 0 failed."));
         Assert.That(text, Does.Not.Contain("System.Object").And.Not.Contain("batch_approval"), "內部批次授權不得外洩至回傳給模型的參數文字");
         Assert.That(text.Contains('\0'), Is.False, "輸出不得包含控制字元");
-        Assert.That(_world.Calls, Is.EqualTo(_addZoneCalls));
+        Assert.That(_world.Calls, Is.EqualTo((string[])["DeleteZone(1)", "DeleteZone(2)"]));
         Assert.That(_transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool).All(e => e.RiskCheck == "low" && e.RiskCheckSource == "decision"), Is.True);
     }
 
@@ -265,16 +265,16 @@ public class ScriptToolsTests
     [Test]
     public async Task AutoModeBatchHighRiskUnauthorizedQueuesConfirmation()
     {
+        _world.Zones.Add(new ZoneInfo { Id = 2, Label = "Dumping", Kind = "Stockpile", CellCount = 20 });
         var checker = new CountingRiskChecker(new RiskVerdict { Risky = true, Reason = "too destructive" });
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
         var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
 
         string text = await tools.RunScript(
-            "[{\"tool\":\"add_zone\",\"args\":{\"kind\":\"stockpile\",\"plant\":\"\"}," +
-            "\"for_each\":[{\"x1\":1,\"z1\":1,\"x2\":2,\"z2\":2},{\"x1\":5,\"z1\":5,\"x2\":6,\"z2\":6}]}]");
+            "[{\"tool\":\"delete_zone\",\"for_each\":[{\"zone\":\"1\"},{\"zone\":\"2\"}]}]");
 
-        Assert.That(_world.Calls, Is.Empty, "高風險未授權步驟等待玩家確認，尚未執行");
+        Assert.That(_world.Calls, Is.Empty, "高風險步驟等待玩家確認，尚未執行");
         Assert.That(gate.HasPendingApprovals, Is.True);
         Assert.That(text, Does.Contain(ToolText.ConfirmationPrefix));
     }

@@ -37,18 +37,30 @@ public sealed class RiskClassifier : IRiskChecker
     /// <summary>答案只有一小段 JSON；預設就會思考的模型把思考算進上限，太小會沒有答案而被當成失敗、全部拒絕。</summary>
     public const int MaxOutputTokens = ModelSlots.ReasoningOutputFloor;
 
+    public const int MaxPlayerNotesChars = 2000;
+
     private readonly IChatClient _client;
     private readonly Func<string?>? _modelProvider;
     private readonly Func<string?>? _systemPrompt;
     private readonly Func<bool>? _pinned;
+    private readonly Func<IReadOnlyList<ChatMessage>?>? _historyProvider;
+    private readonly Func<string?>? _playerNotesProvider;
     private readonly InstructionCache<RiskVerdict> _verdictCache = new();
 
-    public RiskClassifier(IChatClient client, Func<string?>? modelProvider = null, Func<string?>? systemPrompt = null, Func<bool>? pinned = null)
+    public RiskClassifier(
+        IChatClient client,
+        Func<string?>? modelProvider = null,
+        Func<string?>? systemPrompt = null,
+        Func<bool>? pinned = null,
+        Func<IReadOnlyList<ChatMessage>?>? historyProvider = null,
+        Func<string?>? playerNotesProvider = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _modelProvider = modelProvider;
         _systemPrompt = systemPrompt;
         _pinned = pinned;
+        _historyProvider = historyProvider;
+        _playerNotesProvider = playerNotesProvider;
     }
 
     public async Task<RiskVerdict> ClassifyAsync(RiskQuestion question, CancellationToken cancellationToken)
@@ -68,7 +80,7 @@ public sealed class RiskClassifier : IRiskChecker
             var messages = new List<ChatMessage>
             {
                 new(ChatRole.System, prompt),
-                new(ChatRole.User, Describe(question))
+                new(ChatRole.User, DescribeContext(question, _historyProvider?.Invoke(), _playerNotesProvider?.Invoke()))
             };
             var options = new ChatOptions
             {
@@ -121,6 +133,18 @@ public sealed class RiskClassifier : IRiskChecker
     /// 每段用固定標籤包住並逐段轉義，工具參數或預覽裡的文字才不能冒充成玩家指令
     /// （模型看到的是 \&lt;player_instruction&gt;，不是另一段開頭）。
     /// </summary>
+    internal static string DescribeContext(RiskQuestion q, IEnumerable<ChatMessage>? history = null, string? playerNotes = null)
+    {
+        string prefix = string.Empty;
+        string trimmedNotes = playerNotes?.Trim() ?? string.Empty;
+        if (trimmedNotes.Length > 0)
+        {
+            if (trimmedNotes.Length > MaxPlayerNotesChars) trimmedNotes = trimmedNotes[..MaxPlayerNotesChars] + "…";
+            prefix = Section("player_rules", trimmedNotes);
+        }
+        return prefix + DecisionReasoningRouter.DescribeUserHistory(history) + Describe(q);
+    }
+
     internal static string Describe(RiskQuestion q)
     {
         return Section("player_instruction", q.Instruction) +

@@ -777,6 +777,7 @@ public partial class RimAgentGameComponent : GameComponent
                 MaxSteps = int.MaxValue,
                 Mode = () => settings.mode,
                 Instructions = ComposeInstructions,
+                PlayerNotes = () => PlayerNotes.Read(),
                 CompactionPrompt = () => _pack?.CompactionPrompt,
                 Mcp = _mcp,
                 ClassifierModel = () => settings.ResolveClassifierModel(_session?.CurrentAgentModel),

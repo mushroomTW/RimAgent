@@ -263,8 +263,18 @@ public sealed class AgentToolRegistry
     public static bool IsUnsafeForBatchClassification(string? name) =>
         IsGenericActionTool(name) || (!string.IsNullOrEmpty(name) && DynamicBatchUnsafeTools.Contains(name));
 
-    public static bool IsAutoClassificationExempt(string? name) =>
-        string.Equals(name, "wait_for_time", StringComparison.Ordinal);
+    private static readonly HashSet<string> AutoProtectedSafeTools = new(StringComparer.Ordinal)
+    {
+        "web_fetch"
+    };
+
+    public static bool RequiresAutoClassification(ToolRisk risk, string? toolName, IDictionary<string, object?>? arguments = null)
+    {
+        if (risk == ToolRisk.Query) return false;
+        if (risk == ToolRisk.Confirm) return true;
+        return (!string.IsNullOrEmpty(toolName) && AutoProtectedSafeTools.Contains(toolName))
+            || MemoryTools.IsGlobalMemoryWrite(toolName, arguments);
+    }
 
     internal void ClearClassifierCache()
     {

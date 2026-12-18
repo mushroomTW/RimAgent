@@ -16,6 +16,7 @@ public sealed class DecisionRiskChecker : IRiskChecker
     private readonly IRiskChecker? _fallback;
     private readonly Func<string?>? _criteriaProvider;
     private readonly Func<IReadOnlyList<ChatMessage>?>? _historyProvider;
+    private readonly Func<string?>? _playerNotesProvider;
     private readonly InstructionCache<RiskVerdict> _verdictCache = new();
     // 判準與解析結果放同一個不可變物件整個換掉，避免並行時讀到新判準配舊計畫。
     private sealed record ParsedPlan(string Criteria, DecisionPlan Plan);
@@ -28,9 +29,11 @@ public sealed class DecisionRiskChecker : IRiskChecker
         IRiskChecker? fallback = null,
         Func<string?>? decisionRiskCriteria = null,
         Func<IDecisionService?>? serviceFactory = null,
-        Func<IReadOnlyList<ChatMessage>?>? historyProvider = null)
+        Func<IReadOnlyList<ChatMessage>?>? historyProvider = null,
+        Func<string?>? playerNotesProvider = null)
     {
         _historyProvider = historyProvider;
+        _playerNotesProvider = playerNotesProvider;
         _decisionService = decisionService;
         _serviceFactory = serviceFactory;
         _fallback = fallback;
@@ -60,8 +63,8 @@ public sealed class DecisionRiskChecker : IRiskChecker
             return await FallbackAsync(question, cacheKey, decisionAttempted: false, cancellationToken).ConfigureAwait(false);
         }
 
-        // 只帶入玩家原話：助理回覆可能含有外部工具的間接注入，不能當成授權依據。
-        string state = DecisionReasoningRouter.DescribeUserHistory(_historyProvider?.Invoke()) + RiskClassifier.Describe(question);
+        // 只帶入玩家原話與 AGENTS.md：助理回覆可能含有外部工具的間接注入，不能當成授權依據。
+        string state = RiskClassifier.DescribeContext(question, _historyProvider?.Invoke(), _playerNotesProvider?.Invoke());
         DecisionResult result;
         try
         {

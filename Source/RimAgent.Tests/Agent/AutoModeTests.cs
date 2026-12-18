@@ -40,28 +40,50 @@ public partial class AutoModeTests
         _permissions = ToolPermissions.For(ToolCategory.Observe, ToolCategory.Work, ToolCategory.Trade);
     }
 
-    private ColonyAgentSession NewSession(IDecisionService decisionService = null, string decisionCriteria = null)
+    private ColonyAgentSession NewSession(IDecisionService decisionService = null, string decisionCriteria = null, Func<string> playerNotes = null, Func<AgentMode> mode = null)
     {
-        return new ColonyAgentSession(_agentClient, _world, () => _permissions, 8, () => AgentMode.Auto, instructions: null, mcp: null, _classifierClient, classifierPrompt: () => "test classifier prompt", decisionRiskCriteria: decisionCriteria != null ? () => decisionCriteria : null, decisionService: decisionService);
+        return new ColonyAgentSession(_agentClient, _world, () => _permissions, new ColonyAgentSessionOptions
+        {
+            MaxSteps = 8,
+            Mode = mode ?? (() => AgentMode.Auto),
+            ClassifierClient = _classifierClient,
+            ClassifierPrompt = () => "test classifier prompt",
+            DecisionRiskCriteria = decisionCriteria != null ? () => decisionCriteria : null,
+            DecisionService = decisionService,
+            PlayerNotes = playerNotes
+        });
     }
 
     [Test]
-    public async Task LowRiskCommandRunsOnceWithoutConfirmation()
+    public async Task SafeCommandRunsDirectlyWithoutClassifierInAutoMode()
     {
         _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
-        _classifierClient.Reply("{\"risk\": \"low\", \"authorized\": true, \"reason\": \"small reversible change\"}");
         ColonyAgentSession session = NewSession();
 
         string reply = await session.SendAsync("set Ali's doctor to 1");
 
         Assert.That(reply, Is.EqualTo("Done."));
-        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]), "預覽段不可碰世界，執行段只跑一次");
+        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
+        Assert.That(session.HasPendingConfirmation, Is.False);
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(0), "日常 Safe 工具不應呼叫分類器");
+    }
+
+    [Test]
+    public async Task LowRiskCommandRunsOnceWithoutConfirmation()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"small approved trade\"}");
+        ColonyAgentSession session = NewSession();
+
+        string reply = await session.SendAsync("buy 1 spacer component from Starweaver");
+
+        Assert.That(reply, Is.EqualTo("Done."));
+        Assert.That(_world.Calls, Has.Count.EqualTo(1), "預覽段不可碰世界，執行段只跑一次");
         Assert.That(session.HasPendingConfirmation, Is.False);
         Assert.That(_classifierClient.CallCount, Is.EqualTo(1));
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
         Assert.That(tool.RiskCheck, Is.EqualTo("low"));
         Assert.That(tool.RiskCheckSource, Is.EqualTo("llm"));
-        Assert.That(tool.Result, Does.StartWith("Set Ali's doctor priority 3 -> 1"));
     }
 
     [Test]
@@ -113,12 +135,12 @@ public partial class AutoModeTests
     [Test]
     public async Task HighRiskCommandWaitsForConfirmationEvenWhenRequested()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
                     .Reply("Waiting.");
         _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"high impact\"}");
         ColonyAgentSession session = NewSession();
 
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("buy 4 spacer components");
 
         Assert.That(_world.Calls, Is.Empty);
         Assert.That(session.HasPendingConfirmation, Is.True);
@@ -162,11 +184,11 @@ public partial class AutoModeTests
     [Test]
     public async Task ClassifierFailureRejectsWithoutConfirmation()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Waiting.");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Waiting.");
         _classifierClient.Throw(new TimeoutException("provider timed out"));
         ColonyAgentSession session = NewSession();
 
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("buy 1 spacer component");
 
         Assert.That(_world.Calls, Is.Empty);
         Assert.That(session.HasPendingConfirmation, Is.False);
@@ -178,11 +200,11 @@ public partial class AutoModeTests
     [Test]
     public async Task UnreadableVerdictRejectsWithoutConfirmation()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Waiting.");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Waiting.");
         _classifierClient.Reply("Sure, that looks fine to me!");
         ColonyAgentSession session = NewSession();
 
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("buy 1 spacer component");
 
         Assert.That(_world.Calls, Is.Empty);
         Assert.That(session.HasPendingConfirmation, Is.False);
@@ -207,16 +229,16 @@ public partial class AutoModeTests
     [Test]
     public async Task ClassifierSeesInstructionArgumentsAndPreview()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
-        _classifierClient.Reply("{\"risk\": \"low\", \"authorized\": true}");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"low\"}");
         ColonyAgentSession session = NewSession();
 
-        await session.SendAsync("make Ali the main doctor");
+        await session.SendAsync("buy one spacer component");
 
         IList<ChatMessage> sent = _classifierClient.ReceivedMessages.Single();
         Assert.That(sent[0].Role, Is.EqualTo(ChatRole.System));
         string question = sent[1].Text;
-        Assert.That(question, Does.Contain("make Ali the main doctor").And.Contain("set_work_priorities").And.Contain("Ali:doctor=1").And.Contain("would set Ali's doctor priority 3 -> 1"));
+        Assert.That(question, Does.Contain("buy one spacer component").And.Contain("execute_trade").And.Contain("PassingShip_1").And.Contain("would trade with Starweaver"));
         Assert.That(question, Does.Not.Contain(ToolText.ConfirmationPrefix));
         ChatOptions options = _classifierClient.ReceivedOptions.Single();
         Assert.That(options.Tools, Is.Null.Or.Empty, "分類器不帶工具");
@@ -256,14 +278,14 @@ public partial class AutoModeTests
     [Test]
     public async Task LowRiskCommandRunsDirectlyWithoutExtraNote()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
                     .Reply("Done.");
-        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"reversible\"}");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"small trade\"}");
         ColonyAgentSession session = NewSession();
 
-        await session.SendAsync("what is Bob doing?");
+        await session.SendAsync("buy 1 spacer component");
 
-        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
+        Assert.That(_world.Calls, Has.Count.EqualTo(1));
         Assert.That(session.HasPendingConfirmation, Is.False);
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
         Assert.That(tool.RiskCheck, Is.EqualTo("low"));
@@ -365,10 +387,10 @@ public partial class AutoModeTests
             classifierModel: () => customModel,
             classifierPrompt: () => "test classifier prompt");
 
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
-        _classifierClient.Reply("{\"risk\": \"low\", \"authorized\": true, \"reason\": \"safe\"}");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"safe\"}");
 
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("buy 1 spacer component");
 
         Assert.That(_classifierClient.ReceivedOptions, Has.Count.EqualTo(1));
         Assert.That(_classifierClient.ReceivedOptions[0].ModelId, Is.EqualTo("anthropic:claude-3-haiku"));
@@ -432,14 +454,14 @@ public partial class AutoModeTests
     [Test]
     public async Task DecisionPathLowRiskAuthorizedRunsDirectlyAndRecordsRiskCheckSourceDecision()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Done.");
         var fakeDecision = new FakeDecisionService().Reply(0.2, 0.9, "reversible_colony_change");
-        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## authorized\n## kind\n");
+        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## kind\n");
 
-        string reply = await session.SendAsync("set Ali's doctor to 1");
+        string reply = await session.SendAsync("buy 1 spacer component");
 
         Assert.That(reply, Is.EqualTo("Done."));
-        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
+        Assert.That(_world.Calls, Has.Count.EqualTo(1));
         Assert.That(_classifierClient.CallCount, Is.EqualTo(0), "決策模型正常執行時不呼叫 LLM 分類器");
         Assert.That(fakeDecision.EvaluateCount, Is.EqualTo(1));
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
@@ -450,9 +472,9 @@ public partial class AutoModeTests
     [Test]
     public async Task DecisionPathHighRiskUnauthorizedWaitsForConfirmationAndRecordsRiskCheckSourceDecision()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Waiting.");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" }).Reply("Waiting.");
         var fakeDecision = new FakeDecisionService().Reply(0.8, 0.2, "reversible_colony_change");
-        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## authorized\n## kind\n");
+        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## kind\n");
 
         await session.SendAsync("check the colony");
 
@@ -469,13 +491,13 @@ public partial class AutoModeTests
     [Test]
     public async Task DecisionPathLowRiskRunsDirectlyAndRecordsRiskCheckSourceDecision()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Done.");
         var fakeDecision = new FakeDecisionService().Reply(0.2, 0.3, "reversible_colony_change");
         ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## kind\n");
 
-        await session.SendAsync("what is Bob doing?");
+        await session.SendAsync("buy 1 spacer component");
 
-        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
+        Assert.That(_world.Calls, Has.Count.EqualTo(1));
         Assert.That(_classifierClient.CallCount, Is.EqualTo(0));
         Assert.That(fakeDecision.EvaluateCount, Is.EqualTo(1));
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
@@ -486,15 +508,15 @@ public partial class AutoModeTests
     [Test]
     public async Task DecisionPathFailureFallsBackToLLMClassifierAndRecordsRiskCheckSourceFallback()
     {
-        _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" }).Reply("Done.");
         var fakeDecision = new FakeDecisionService().Throw(new DecisionUnavailableException("decision offline"));
-        _classifierClient.Reply("{\"risk\": \"low\", \"authorized\": true, \"reason\": \"fallback safe\"}");
-        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## authorized\n## kind\n");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"fallback safe\"}");
+        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## kind\n");
 
-        string reply = await session.SendAsync("set Ali's doctor to 1");
+        string reply = await session.SendAsync("buy 1 spacer component");
 
         Assert.That(reply, Is.EqualTo("Done."));
-        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
+        Assert.That(_world.Calls, Has.Count.EqualTo(1));
         Assert.That(fakeDecision.EvaluateCount, Is.EqualTo(1));
         Assert.That(_classifierClient.CallCount, Is.EqualTo(1), "決策模型失敗時回退 LLM 分類器");
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
@@ -503,11 +525,16 @@ public partial class AutoModeTests
     }
 
     [Test]
-    public void WaitForTimeIsDeterministicallyExemptFromAutoClassification()
+    public void TieredAutoClassificationExemptsRoutineSafeToolsButProtectsExceptions()
     {
         var gate = new ConfirmationGate(() => AgentMode.Auto);
+        Assert.That(gate.NeedsClassification(ToolRisk.Query, "list_colonists"), Is.False);
         Assert.That(gate.NeedsClassification(ToolRisk.Safe, "wait_for_time"), Is.False);
-        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "set_work_priorities"), Is.True);
+        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "set_work_priorities"), Is.False);
+        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "file_memory_write", arguments: new Dictionary<string, object> { ["fileName"] = "preferences.md" }), Is.False);
+        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "file_memory_write", arguments: new Dictionary<string, object> { ["fileName"] = "global_preferences.md" }), Is.True);
+        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "web_fetch"), Is.True);
+        Assert.That(gate.NeedsClassification(ToolRisk.Confirm, "execute_trade"), Is.True);
     }
 
     [Test]
@@ -607,6 +634,116 @@ public partial class AutoModeTests
         Assert.That(second, Is.EqualTo("Second done."));
         Assert.That(_classifierClient.CallCount, Is.EqualTo(1));
         Assert.That(session.HasPendingConfirmation, Is.False);
+    }
+
+    [Test]
+    public async Task ClassifierReceivesPlayerNotesAndUserHistoryWithoutAssistantReplies()
+    {
+        _agentClient.Reply("Assistant reply that says trading is totally fine.")
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"violates player rule\"}");
+        ColonyAgentSession session = NewSession(playerNotes: () => "Never trade away silver.");
+
+        await session.SendAsync("Please do not trade with ships today.");
+        await session.SendAsync("Check the orbital trader.");
+
+        string prompt = _classifierClient.ReceivedMessages.Single()[1].Text;
+        Assert.That(prompt, Does.Contain("<player_rules>\nNever trade away silver.\n</player_rules>"));
+        Assert.That(prompt, Does.Contain("Please do not trade with ships today."));
+        Assert.That(prompt, Does.Not.Contain("Assistant reply that says trading is totally fine."));
+    }
+
+    [Test]
+    public async Task ModeSwitchDuringClassificationDiscardsAutoApproval()
+    {
+        AgentMode currentMode = AgentMode.Auto;
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("Waiting.");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"approved in auto\"}")
+                         .Do(() => currentMode = AgentMode.Confirm);
+        ColonyAgentSession session = NewSession(mode: () => currentMode);
+
+        await session.SendAsync("buy 1 spacer component");
+
+        Assert.That(_world.Calls, Is.Empty, "分類期間切到確認模式後不得沿用 Auto 放行判決");
+        Assert.That(session.HasPendingConfirmation, Is.True);
+    }
+
+    [Test]
+    public async Task RepeatedAutoBlocksPauseAfterThreeConsecutiveNonInteractive()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x2", sells = "", negotiator = "Ali" })
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x3", sells = "", negotiator = "Ali" })
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
+                    .Reply("Stopped.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}")
+                         .Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}")
+                         .Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}");
+        ColonyAgentSession session = NewSession();
+
+        await session.SendAsync("buy components");
+
+        List<TranscriptEntry> tools = [.. session.Transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool)];
+        Assert.That(tools, Has.Count.EqualTo(4));
+        Assert.That(tools[0].Result, Does.StartWith(ToolText.ConfirmationPrefix));
+        Assert.That(tools[1].Result, Does.StartWith(ToolText.ConfirmationPrefix));
+        Assert.That(tools[2].Failed, Is.True);
+        Assert.That(tools[2].Result, Does.Contain("Auto mode paused after repeated blocked actions"));
+        Assert.That(tools[3].Failed, Is.True, "暫停期間第 4 次呼叫應直接維持暫停，不重跑分類器");
+        Assert.That(tools[3].Result, Does.Contain("Auto mode paused after repeated blocked actions"));
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(3));
+    }
+
+    [Test]
+    public async Task RepeatedInteractiveRejectsPauseAutoAndApproveResumesIt()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x2", sells = "", negotiator = "Ali" })
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x3", sells = "", negotiator = "Ali" })
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
+                    .Reply("Done.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}")
+                         .Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}")
+                         .Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}")
+                         .Reply("{\"risk\": \"low\", \"reason\": \"resumed\"}");
+        ColonyAgentSession session = NewSession();
+
+        Task<string> sendTask = session.SendAsync("buy components", interactiveConfirmation: true);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.That(await WaitForActiveConfirmationAsync(session), Is.Not.Null);
+            Assert.That(session.RespondToConfirmation(ConfirmationDecision.Reject), Is.True);
+            await Task.Delay(10);
+        }
+        // 第 4 次在暫停狀態下不走分類器、直接提示玩家；玩家核准後恢復自動模式，第 5 次重新走分類器低風險放行。
+        Assert.That(await WaitForActiveConfirmationAsync(session), Is.Not.Null);
+        Assert.That(session.RespondToConfirmation(ConfirmationDecision.Approve), Is.True);
+        await sendTask;
+
+        List<TranscriptEntry> tools = [.. session.Transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool)];
+        Assert.That(tools, Has.Count.EqualTo(5));
+        Assert.That(tools[2].Result, Does.Contain("Auto mode paused after repeated blocked actions"));
+        Assert.That(_world.Calls, Has.Count.EqualTo(2), "第 4 次玩家核准、第 5 次恢復 Auto 後低風險放行");
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(4), "第 4 次略過分類器直接提示，第 5 次恢復後呼叫第 4 次分類器");
+    }
+
+    [Test]
+    public async Task ModeSwitchToExecuteDuringMcpClassificationStillRequiresExplicitConfirmation()
+    {
+        AgentMode currentMode = AgentMode.Auto;
+        _permissions.Set(ToolCategory.Mcp, value: true);
+        _agentClient.CallTool("mcp_call_tool", new { server = "fetch", tool = "fetch", args = "{}" })
+                    .Reply("Waiting.");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"approved in auto\"}")
+                         .Do(() => currentMode = AgentMode.Execute);
+        ColonyAgentSession session = NewSession(mode: () => currentMode);
+
+        await session.SendAsync("call mcp");
+
+        Assert.That(session.HasPendingConfirmation, Is.True, "切到 Execute 後 MCP 仍須走明確確認");
     }
 
     private static async Task<InteractiveConfirmationRequest> WaitForActiveConfirmationAsync(ColonyAgentSession session)

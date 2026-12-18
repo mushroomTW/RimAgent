@@ -58,7 +58,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         if (_gate == null) return null;
         if (_world.GetNotReadyReason(requiresMap: _requiresMap) != null) return null;
         var aiArgs = new AIFunctionArguments(arguments, StringComparer.Ordinal);
-        _gate.BeginInvocation(Name, _risk, CallKey(aiArgs));
+        _gate.BeginInvocation(Name, _risk, CallKey(aiArgs), aiArgs);
         try
         {
             object? preview = await InvokePreviewAsync(_gate, aiArgs, cancellationToken);
@@ -157,7 +157,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
             return earlyResult;
         }
 
-        _gate?.BeginInvocation(Name, _risk, callKey);
+        _gate?.BeginInvocation(Name, _risk, callKey, arguments);
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
@@ -266,11 +266,18 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         {
             result = await InvokeExplicitConfirmationAsync(_gate, arguments, cancellationToken);
         }
-        else if (_gate != null && _classifier != null && _gate.NeedsClassification(_risk, Name, callKey))
+        else if (_gate != null && _gate.Mode == AgentMode.Auto && _gate.IsAutoPaused
+            && AgentToolRegistry.RequiresAutoClassification(_risk, Name, arguments)
+            && !_gate.IsApprovedForSession(Name, callKey)
+            && !_gate.IsInteractiveNow)
+        {
+            result = ToolText.Error("Auto mode paused after repeated blocked actions; stop attempting further high-risk actions and report to the player.");
+        }
+        else if (_gate != null && _classifier != null && _gate.NeedsClassification(_risk, Name, callKey, arguments))
         {
             result = batchVerdict != null
-                ? await ExecuteBatchApprovedAsync(_gate, batchVerdict, arguments, entry, cancellationToken)
-                : await InvokeClassifiedAsync(_gate, _classifier, arguments, entry, cancellationToken);
+                ? await ExecuteBatchApprovedAsync(_gate, batchVerdict, arguments, entry, callKey, cancellationToken)
+                : await InvokeClassifiedAsync(_gate, _classifier, arguments, entry, callKey, cancellationToken);
         }
         else
         {
@@ -294,8 +301,15 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         ConfirmationDecision decision = await _gate.WaitForInteractiveDecisionAsync(Name, text, highRisk, cancellationToken);
         if (decision == ConfirmationDecision.Reject)
         {
-            return ToolText.Error("the player rejected this action: " + ToolText.StripConfirmationPrefix(text));
+            string rejected = ToolText.StripConfirmationPrefix(text);
+            if (_gate.Mode == AgentMode.Auto && (_gate.IsAutoPaused || _gate.TryTripAutoBlockLimit()))
+            {
+                return ToolText.Error("the player rejected this action (" + rejected + "). Auto mode paused after repeated blocked actions; stop attempting further high-risk actions and ask the player how to proceed.");
+            }
+            return ToolText.Error("the player rejected this action: " + rejected);
         }
+
+        _gate.RecordAutoAllowed();
 
         string? notReady = _world.GetNotReadyReason(requiresMap: _requiresMap);
         if (notReady != null)
@@ -436,23 +450,19 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         return preview;
     }
 
-    private async Task<object?> ExecuteBatchApprovedAsync(ConfirmationGate gate, RiskVerdict verdict, AIFunctionArguments arguments, TranscriptEntry entry, CancellationToken cancellationToken)
+    private async Task<object?> ExecuteBatchApprovedAsync(ConfirmationGate gate, RiskVerdict verdict, AIFunctionArguments arguments, TranscriptEntry entry, string callKey, CancellationToken cancellationToken)
     {
+        if (gate.Mode != AgentMode.Auto)
+        {
+            return await InvokeUnderCurrentModeAsync(gate, arguments, callKey, cancellationToken);
+        }
         entry.RiskCheck = RiskCheckLabel(verdict);
         entry.RiskCheckSource = string.IsNullOrEmpty(verdict.Source) ? "llm" : verdict.Source;
-        gate.ForceExecute();
-        try
-        {
-            return await base.InvokeCoreAsync(arguments, cancellationToken);
-        }
-        finally
-        {
-            gate.ClearForce();
-        }
+        return await ExecuteAutoApprovedAsync(gate, arguments, cancellationToken);
     }
 
     /// <summary>自動模式：預覽 → 分類 → 執行或擋下。工具的預覽分支不碰世界，靠 CommandGateTests 鎖住。</summary>
-    private async Task<object?> InvokeClassifiedAsync(ConfirmationGate gate, IRiskChecker classifier, AIFunctionArguments arguments, TranscriptEntry entry, CancellationToken cancellationToken)
+    private async Task<object?> InvokeClassifiedAsync(ConfirmationGate gate, IRiskChecker classifier, AIFunctionArguments arguments, TranscriptEntry entry, string callKey, CancellationToken cancellationToken)
     {
         object? previewResult = await InvokePreviewAsync(gate, arguments, cancellationToken);
         string preview = previewResult?.ToString() ?? string.Empty;
@@ -471,6 +481,11 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
                 Preview = ToolOutputLimit.Apply(preview.Substring(ToolText.ConfirmationPrefix.Length))
             }, cancellationToken);
         }
+        if (gate.Mode != AgentMode.Auto)
+        {
+            return await InvokeUnderCurrentModeAsync(gate, arguments, callKey, cancellationToken);
+        }
+
         string riskCheck = RiskCheckLabel(verdict);
         entry.RiskCheck = riskCheck;
         entry.RiskCheckSource = string.IsNullOrEmpty(verdict.Source) ? "llm" : verdict.Source;
@@ -482,10 +497,27 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         }
         if (verdict.NeedsConfirmation)
         {
+            if (!gate.IsInteractiveNow && gate.TryTripAutoBlockLimit())
+            {
+                return ToolText.Error("Auto mode paused after repeated blocked actions; stop attempting further high-risk actions and report to the player: " + ToolText.StripConfirmationPrefix(preview));
+            }
             gate.NoteBlocked(preview);
             return preview;
         }
 
+        return await ExecuteAutoApprovedAsync(gate, arguments, cancellationToken);
+    }
+
+    private Task<object?> InvokeUnderCurrentModeAsync(ConfirmationGate gate, AIFunctionArguments arguments, string callKey, CancellationToken cancellationToken)
+    {
+        return gate.RequiresExplicitConfirmation(Name, callKey)
+            ? InvokeExplicitConfirmationAsync(gate, arguments, cancellationToken)
+            : base.InvokeCoreAsync(arguments, cancellationToken).AsTask();
+    }
+
+    private async Task<object?> ExecuteAutoApprovedAsync(ConfirmationGate gate, AIFunctionArguments arguments, CancellationToken cancellationToken)
+    {
+        gate.RecordAutoAllowed();
         gate.ForceExecute();
         try
         {

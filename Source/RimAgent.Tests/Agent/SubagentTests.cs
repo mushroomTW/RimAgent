@@ -587,15 +587,16 @@ public partial class SubagentTests
     [Test]
     public async Task ClassifierUsesItsReasoningSlot()
     {
+        _world.Zones.Add(new ZoneInfo { Id = 1, Label = "Storage", Kind = "Stockpile", CellCount = 20 });
         var agentClient = new ScriptedChatClient()
-            .CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
+            .CallTool("delete_zone", new { zone = "1" })
             .Reply("Done.");
-        var classifierClient = new ScriptedChatClient().Reply("{\"risk\": \"low\", \"authorized\": true}");
-        var session = new ColonyAgentSession(agentClient, _world, () => ToolPermissions.For(ToolCategory.Work), 8,
+        var classifierClient = new ScriptedChatClient().Reply("{\"risk\": \"low\"}");
+        var session = new ColonyAgentSession(agentClient, _world, () => ToolPermissions.For(ToolCategory.Zone), 8,
             () => AgentMode.Auto, classifierClient: classifierClient, classifierModel: () => "p:judge",
             classifierPrompt: () => "prompt", routing: new ModelRouting { ClassifierReasoning = () => ReasoningLevel.Off });
 
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("delete zone 1");
 
         ChatOptions options = classifierClient.ReceivedOptions.Single();
         Assert.That(options.ModelId, Is.EqualTo("p:judge"));

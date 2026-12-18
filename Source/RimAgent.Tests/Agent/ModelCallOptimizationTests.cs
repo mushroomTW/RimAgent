@@ -73,16 +73,23 @@ public class ModelCallOptimizationTests
     [Test]
     public async Task RetriedCommandInOneInstructionClassifiesOnce()
     {
+        _world.Traders.Add(new TraderInfo
+        {
+            Kind = TraderInfo.OrbitalKind, Id = "PassingShip_1", Name = "Starweaver", Faction = "Outlanders", Silver = 1200,
+            Goods = [new TradeGoodsInfo { DefName = "ComponentSpacer", Label = "spacer component", Count = 8, MarketValue = 55 }]
+        });
+        _world.Resources = new ResourceSnapshot { Items = [new ResourceInfo { DefName = "Silver", Label = "silver", Count = 500 }] };
+        _permissions.Set(ToolCategory.Trade, value: true);
         var agentClient = new ScriptedChatClient();
         var classifierClient = new ScriptedChatClient();
-        agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
-                   .CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
+        agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                   .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
                    .Reply("Done.");
-        classifierClient.Reply("{\"risk\": \"low\", \"authorized\": true, \"reason\": \"safe\"}");
+        classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"safe\"}");
         var session = new ColonyAgentSession(agentClient, _world, () => _permissions, 8,
             () => AgentMode.Auto, instructions: null, mcp: null, classifierClient, classifierPrompt: () => "prompt");
 
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("buy spacer components");
 
         Assert.That(classifierClient.CallCount, Is.EqualTo(1), "同一句重試相同命令不重問分類器");
         Assert.That(_world.Calls.Count, Is.EqualTo(2), "命令本身照樣執行兩次");
@@ -91,17 +98,19 @@ public class ModelCallOptimizationTests
     [Test]
     public async Task ClassifierCacheDoesNotCrossInstructions()
     {
+        _world.Things.Add(FakeGameWorld.MakeThing(501, "Plant_Grass", "grass", ThingKind.Plant, 30, 10));
+        _permissions.Set(ToolCategory.Build, value: true);
         var agentClient = new ScriptedChatClient();
         var classifierClient = new ScriptedChatClient();
-        agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("one")
-                   .CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("two");
-        classifierClient.Reply("{\"risk\": \"low\", \"authorized\": true}")
-                        .Reply("{\"risk\": \"low\", \"authorized\": true}");
+        agentClient.CallTool("designate_area", new { kind = "cut_plants", useSelection = false, x1 = 30, z1 = 10, x2 = 35, z2 = 15, filter = "" }).Reply("one")
+                   .CallTool("designate_area", new { kind = "cut_plants", useSelection = false, x1 = 30, z1 = 10, x2 = 35, z2 = 15, filter = "" }).Reply("two");
+        classifierClient.Reply("{\"risk\": \"low\"}")
+                        .Reply("{\"risk\": \"low\"}");
         var session = new ColonyAgentSession(agentClient, _world, () => _permissions, 8,
             () => AgentMode.Auto, instructions: null, mcp: null, classifierClient, classifierPrompt: () => "prompt");
 
-        await session.SendAsync("set Ali's doctor to 1");
-        await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("cut plants");
+        await session.SendAsync("cut plants");
 
         Assert.That(classifierClient.CallCount, Is.EqualTo(2), "換一句指令就重問");
     }

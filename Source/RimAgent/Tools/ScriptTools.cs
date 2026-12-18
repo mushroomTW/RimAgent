@@ -162,7 +162,7 @@ internal sealed class ScriptTools
     private async Task<string?> TryBatchClassifyAsync(List<Call> calls, CancellationToken cancellationToken)
     {
         if (_gate == null || _classifier == null || _gate.Mode != AgentMode.Auto) return null;
-        List<Call> actionCalls = [.. calls.Where(c => c.Function is LoggingAIFunction fn && _gate.NeedsClassification(fn.Risk, fn.Name, LoggingAIFunction.CallKey(c.Arguments)))];
+        List<Call> actionCalls = [.. calls.Where(c => c.Function is LoggingAIFunction fn && _gate.NeedsClassification(fn.Risk, fn.Name, LoggingAIFunction.CallKey(c.Arguments), c.Arguments))];
         if (actionCalls.Count < 2) return null;
         // 含動態目標、刪單、切圖或外部 MCP 呼叫的腳本退回逐一審查，避免預覽與執行間 TOCTOU。
         if (actionCalls.Any(c => AgentToolRegistry.IsUnsafeForBatchClassification(c.Function.Name))) return null;
@@ -201,6 +201,8 @@ internal sealed class ScriptTools
                 Preview = rawPreview
             }, cancellationToken);
         }
+
+        if (_gate.Mode != AgentMode.Auto) return null;
 
         if (verdict.Failed)
         {

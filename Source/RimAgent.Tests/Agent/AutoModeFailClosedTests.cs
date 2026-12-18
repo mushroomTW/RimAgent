@@ -23,19 +23,25 @@ public class AutoModeFailClosedTests
     public void AutoBlocksUnclassifiedCommand()
     {
         var gate = new ConfirmationGate(() => AgentMode.Auto);
-        gate.BeginInvocation("place_blueprint", ToolRisk.Safe);
+        gate.BeginInvocation("place_blueprint", ToolRisk.Confirm);
 
         Assert.That(gate.AllowCommands(), Is.False);
+
+        gate.BeginInvocation("web_fetch", ToolRisk.Safe);
+        Assert.That(gate.AllowCommands(), Is.False, "外部網路抓取為保護例外，未經分類不得放行");
     }
 
     [Test]
-    public void AutoAllowsQueryAndClassifierApprovedCommand()
+    public void AutoAllowsQuerySafeAndClassifierApprovedCommand()
     {
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         gate.BeginInvocation("get_colonists", ToolRisk.Query);
         Assert.That(gate.AllowCommands(), Is.True, "查詢不需分類");
 
-        gate.BeginInvocation("place_blueprint", ToolRisk.Safe);
+        gate.BeginInvocation("set_work_priorities", ToolRisk.Safe);
+        Assert.That(gate.AllowCommands(), Is.True, "日常可逆操作直接放行");
+
+        gate.BeginInvocation("place_blueprint", ToolRisk.Confirm);
         gate.ForceExecute();
         Assert.That(gate.AllowCommands(), Is.True, "分類器核可後應放行");
     }
