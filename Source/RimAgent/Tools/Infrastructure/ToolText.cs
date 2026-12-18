@@ -25,6 +25,15 @@ internal static class ToolText
         return preview.StartsWith(ConfirmationPrefix, StringComparison.Ordinal) ? preview : ConfirmationPrefix + preview;
     }
 
+    public static string StripConfirmationPrefix(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        string trimmed = text.StartsWith(ConfirmationPrefix, StringComparison.Ordinal)
+            ? text[ConfirmationPrefix.Length..]
+            : text;
+        return trimmed.Trim();
+    }
+
     /// <summary>呼叫點應在所有參數解析之後、真正動世界之前。</summary>
     public static string? Blocked(ConfirmationGate? gate, string preview)
     {

@@ -345,6 +345,7 @@ public partial class RimAgentGameComponent : GameComponent
                 BuildMainMenuContinuationPrompt(instruction),
                 displayText: instruction,
                 echo: false,
+                interactiveConfirmation: true,
                 cancellationToken: cancellationToken);
         }
         catch (OperationCanceledException)

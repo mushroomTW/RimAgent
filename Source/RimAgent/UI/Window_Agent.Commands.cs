@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -103,36 +104,112 @@ public partial class Window_Agent
         });
     }
 
-    private void DrawConfirmBar(Rect rect, ColonyAgentSession session)
+    private static readonly Color ConfirmCardBgColor = new(0.137f, 0.125f, 0.094f);
+    private static readonly Color ConfirmCardBorderColor = new(1f, 0.80f, 0.28f, 0.55f);
+    private const float ConfirmCardPadX = 12f;
+    private const float ConfirmCardPadY = 8f;
+    private const float ConfirmHeaderHeight = 20f;
+    private const float ConfirmButtonsHeight = 28f;
+    private const float ConfirmBodyMaxHeight = 110f;
+
+    private static bool ShouldShowConfirmationCard(ColonyAgentSession session) =>
+        session.ActiveConfirmation != null || (session.HasPendingConfirmation && !session.IsBusy);
+
+    private static string ConfirmationBodyText(ColonyAgentSession session)
     {
-        const float WideButtonWidth = 100f;
-        // 「不再問」只在這批確實記得住時出現（通用按鈕永遠要問；MCP 只記完全相同的呼叫），免得按了沒作用。
-        bool canRemember = session.ConfirmGate.CanRememberPending;
-        var confirmRect = new Rect(rect.x, rect.y, WideButtonWidth, rect.height);
-        var alwaysRect = new Rect(confirmRect.xMax + 6f, rect.y, canRemember ? WideButtonWidth : 0f, rect.height);
-        var discardRect = new Rect((canRemember ? alwaysRect.xMax : confirmRect.xMax) + 6f, rect.y, WideButtonWidth, rect.height);
-        var noteRect = new Rect(discardRect.xMax + 8f, rect.y, Mathf.Max(0f, rect.xMax - discardRect.xMax - 8f), rect.height);
+        InteractiveConfirmationRequest? active = session.ActiveConfirmation;
+        if (active != null) return active.Preview;
 
-        if (DrawUnifiedButton(confirmRect, "RimAgent.Confirm".Translate(), PauseColor, PauseColor, enabled: true))
+        IReadOnlyList<string> previews = session.PendingConfirmationPreviews;
+        if (previews.Count == 0) return "RimAgent.ConfirmNote".Translate();
+        int shown = Math.Min(previews.Count, 3);
+        var lines = new List<string>(shown + 1);
+        for (int i = 0; i < shown; i++)
         {
-            Confirm(session, rememberForSession: false);
+            string item = Tools.ToolText.StripConfirmationPrefix(previews[i]);
+            if (item.Length > 0) lines.Add("• " + item);
         }
-        if (canRemember && DrawUnifiedButton(alwaysRect, "RimAgent.ConfirmAlways".Translate(), PauseColor, PauseColor, enabled: true))
-        {
-            Confirm(session, rememberForSession: true);
-        }
-        if (DrawUnifiedButton(discardRect, "RimAgent.ConfirmDiscard".Translate(), EmergencyColor, EmergencyColor, enabled: true))
-        {
-            session.DiscardPendingConfirmation();
-        }
+        if (previews.Count > shown) lines.Add($"• … (+{previews.Count - shown})");
+        return lines.Count > 0 ? string.Join('\n', lines) : (string)"RimAgent.ConfirmNote".Translate();
+    }
 
+    private static float ConfirmationCardHeight(ColonyAgentSession session, float width)
+    {
+        if (!ShouldShowConfirmationCard(session)) return 0f;
+        string body = ConfirmationBodyText(session);
+        GameFont old = Text.Font;
+        Text.Font = GameFont.Small;
+        float bodyHeight = Mathf.Clamp(Text.CalcHeight(body, Mathf.Max(60f, width - ConfirmCardPadX * 2f)), 20f, ConfirmBodyMaxHeight);
+        Text.Font = old;
+        return ConfirmCardPadY * 2f + ConfirmHeaderHeight + 4f + bodyHeight + 6f + ConfirmButtonsHeight;
+    }
+
+    private void DrawConfirmationCard(Rect rect, ColonyAgentSession session)
+    {
+        DrawRoundedBox(rect, ConfirmCardBgColor, ConfirmCardBorderColor, 12f);
+        InteractiveConfirmationRequest? active = session.ActiveConfirmation;
+        float innerX = rect.x + ConfirmCardPadX;
+        float innerWidth = rect.width - ConfirmCardPadX * 2f;
+        float y = rect.y + ConfirmCardPadY;
+
+        var headerRect = new Rect(innerX, y, innerWidth, ConfirmHeaderHeight);
+        string title = "RimAgent.Confirm.Title".Translate();
+        string headerLeft = ColorTagPrefix + NoticeHex + ">● " + title + ColorTagClose;
+        if (active != null)
+        {
+            headerLeft += "  " + ColorTagPrefix + TextHex + ">" + EscapeRichText(active.ToolName) + ColorTagClose;
+            if (active.HighRisk)
+            {
+                headerLeft += "  " + ColorTagPrefix + PauseHex + ">[" + "RimAgent.Risk.High".Translate() + "]" + ColorTagClose;
+            }
+        }
         Text.Font = GameFont.Tiny;
-        GUI.color = NoticeColor;
         Text.Anchor = TextAnchor.MiddleLeft;
-        Widgets.Label(noteRect, "RimAgent.ConfirmNote".Translate());
+        Widgets.Label(headerRect, headerLeft);
+        GUI.color = ToolTextColor;
+        Text.Anchor = TextAnchor.MiddleRight;
+        Widgets.Label(headerRect, "RimAgent.Confirm.NotExecuted".Translate());
         Text.Anchor = TextAnchor.UpperLeft;
         GUI.color = Color.white;
+        y += ConfirmHeaderHeight + 4f;
+
+        float bodyHeight = rect.yMax - ConfirmCardPadY - ConfirmButtonsHeight - 6f - y;
         Text.Font = GameFont.Small;
+        GUI.color = TitleColor;
+        Widgets.Label(new Rect(innerX, y, innerWidth, Mathf.Max(20f, bodyHeight)), ConfirmationBodyText(session));
+        GUI.color = Color.white;
+
+        float btnY = rect.yMax - ConfirmCardPadY - ConfirmButtonsHeight;
+        DrawConfirmationButtons(innerX, btnY, session, active);
+    }
+
+    private void DrawConfirmationButtons(float innerX, float btnY, ColonyAgentSession session, InteractiveConfirmationRequest? active)
+    {
+        const float WideButtonWidth = 100f;
+        bool isInteractive = active != null;
+        bool canRemember = isInteractive ? active!.CanRemember : session.ConfirmGate.CanRememberPending;
+        string cancelLabel = isInteractive ? "RimAgent.ConfirmReject".Translate() : "RimAgent.ConfirmDiscard".Translate();
+
+        var confirmRect = new Rect(innerX, btnY, WideButtonWidth, ConfirmButtonsHeight);
+        var alwaysRect = new Rect(confirmRect.xMax + 6f, btnY, canRemember ? WideButtonWidth : 0f, ConfirmButtonsHeight);
+        var rejectRect = new Rect((canRemember ? alwaysRect.xMax : confirmRect.xMax) + 6f, btnY, WideButtonWidth, ConfirmButtonsHeight);
+
+        ConfirmationDecision? clicked = null;
+        if (DrawUnifiedButton(confirmRect, "RimAgent.Confirm".Translate(), PauseColor, PauseColor, enabled: true))
+            clicked = ConfirmationDecision.Approve;
+        else if (canRemember && DrawUnifiedButton(alwaysRect, "RimAgent.ConfirmAlways".Translate(), PauseColor, PauseColor, enabled: true))
+            clicked = ConfirmationDecision.ApproveAndRemember;
+        else if (DrawUnifiedButton(rejectRect, cancelLabel, EmergencyColor, EmergencyColor, enabled: true))
+            clicked = ConfirmationDecision.Reject;
+
+        if (!clicked.HasValue) return;
+        if (isInteractive)
+        {
+            session.RespondToConfirmation(clicked.Value);
+            return;
+        }
+        if (clicked.Value == ConfirmationDecision.Reject) session.DiscardPendingConfirmation();
+        else Confirm(session, rememberForSession: clicked.Value == ConfirmationDecision.ApproveAndRemember);
     }
 
     private void Confirm(ColonyAgentSession session, bool rememberForSession)

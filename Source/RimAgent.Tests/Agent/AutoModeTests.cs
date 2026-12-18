@@ -111,18 +111,17 @@ public partial class AutoModeTests
     }
 
     [Test]
-    public async Task HighRiskAuthorizedCommandRunsDirectly()
+    public async Task HighRiskCommandWaitsForConfirmationEvenWhenRequested()
     {
         _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
-                    .Reply("Done.");
-        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": true, \"reason\": \"explicitly requested\"}");
+                    .Reply("Waiting.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"high impact\"}");
         ColonyAgentSession session = NewSession();
 
-        string reply = await session.SendAsync("set Ali's doctor to 1");
+        await session.SendAsync("set Ali's doctor to 1");
 
-        Assert.That(reply, Is.EqualTo("Done."));
-        Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
-        Assert.That(session.HasPendingConfirmation, Is.False);
+        Assert.That(_world.Calls, Is.Empty);
+        Assert.That(session.HasPendingConfirmation, Is.True);
     }
 
     [Test]
@@ -224,48 +223,42 @@ public partial class AutoModeTests
         Assert.That(options.Temperature, Is.EqualTo(0f));
     }
 
-    [TestCase("{\"risk\":\"high\",\"authorized\":true,\"reason\":\"x\"}", true, true, "x")]
-    [TestCase("Verdict: {\"risk\": \"LOW\", \"authorized\": false, \"reason\": \"fine\"} — done", false, false, "fine")]
-    [TestCase("{\"risk\":\"low\",\"authorized\":\"yes\"}", false, true, "")]
-    [TestCase("{\"risk\":\"low\",\"authorized\":\"NO\"}", false, false, "")]
-    public void ParseAcceptsJsonAnywhereInTheReply(string text, bool risky, bool authorized, string reason)
+    [TestCase("{\"risk\":\"high\",\"reason\":\"x\"}", true, "x")]
+    [TestCase("Verdict: {\"risk\": \"LOW\", \"reason\": \"fine\"} — done", false, "fine")]
+    [TestCase("{\"risk\":\"low\"}", false, "")]
+    public void ParseAcceptsJsonAnywhereInTheReply(string text, bool risky, string reason)
     {
         RiskVerdict verdict = RiskClassifier.Parse(text);
         Assert.That(verdict, Is.Not.Null);
         Assert.That(verdict.Risky, Is.EqualTo(risky));
-        Assert.That(verdict.Authorized, Is.EqualTo(authorized));
         Assert.That(verdict.Reason, Is.EqualTo(reason));
     }
 
     [TestCase("")]
     [TestCase("looks fine")]
-    [TestCase("{\"risk\":\"medium\",\"authorized\":true}")]
+    [TestCase("{\"risk\":\"medium\"}")]
     [TestCase("{\"reason\":\"no risk field\"}")]
-    [TestCase("{\"risk\":\"low\"}")]
-    [TestCase("{\"risk\":\"low\",\"authorized\":\"probably\"}")]
     [TestCase("{not json")]
     public void ParseRejectsAnythingElse(string text)
     {
         Assert.That(RiskClassifier.Parse(text), Is.Null);
     }
 
-    [TestCase(false, true, false, TestName = "低風險且玩家要求直接做")]
-    [TestCase(true, true, false, TestName = "高風險但玩家明確要求直接做")]
-    [TestCase(false, false, false, TestName = "低風險即使未明確要求也直接做")]
-    [TestCase(true, false, true, TestName = "高風險且未授權需玩家確認")]
-    public void OnlyUnrequestedHighRiskActionsNeedConfirmation(bool risky, bool authorized, bool shouldAsk)
+    [TestCase(false, false, TestName = "低風險直接做")]
+    [TestCase(true, true, TestName = "高風險需玩家確認")]
+    public void OnlyHighRiskActionsNeedConfirmation(bool risky, bool shouldAsk)
     {
-        var verdict = new RiskVerdict { Risky = risky, Authorized = authorized };
+        var verdict = new RiskVerdict { Risky = risky };
 
         Assert.That(verdict.NeedsConfirmation, Is.EqualTo(shouldAsk));
     }
 
     [Test]
-    public async Task LowRiskCommandRunsEvenWithoutExplicitAuthorization()
+    public async Task LowRiskCommandRunsDirectlyWithoutExtraNote()
     {
         _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" })
                     .Reply("Done.");
-        _classifierClient.Reply("{\"risk\": \"low\", \"authorized\": false, \"reason\": \"the player only asked about Bob\"}");
+        _classifierClient.Reply("{\"risk\": \"low\", \"reason\": \"reversible\"}");
         ColonyAgentSession session = NewSession();
 
         await session.SendAsync("what is Bob doing?");
@@ -273,8 +266,8 @@ public partial class AutoModeTests
         Assert.That(_world.Calls, Is.EqualTo(["SetWorkPriority(101,Doctor,1)"]));
         Assert.That(session.HasPendingConfirmation, Is.False);
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
-        Assert.That(tool.RiskCheck, Is.EqualTo("unrequested"));
-        Assert.That(tool.Result, Does.Contain("[Auto-mode note:").And.Contain("the player only asked about Bob"));
+        Assert.That(tool.RiskCheck, Is.EqualTo("low"));
+        Assert.That(tool.Result, Does.Not.Contain("[Auto-mode note:"));
     }
 
     [Test]
@@ -474,11 +467,11 @@ public partial class AutoModeTests
     }
 
     [Test]
-    public async Task DecisionPathLowRiskUnrequestedRunsDirectlyAndRecordsRiskCheckSourceDecision()
+    public async Task DecisionPathLowRiskRunsDirectlyAndRecordsRiskCheckSourceDecision()
     {
         _agentClient.CallTool("set_work_priorities", new { assignments = "Ali:doctor=1" }).Reply("Done.");
         var fakeDecision = new FakeDecisionService().Reply(0.2, 0.3, "reversible_colony_change");
-        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## authorized\n## kind\n");
+        ColonyAgentSession session = NewSession(fakeDecision, "## risk\n## kind\n");
 
         await session.SendAsync("what is Bob doing?");
 
@@ -486,7 +479,7 @@ public partial class AutoModeTests
         Assert.That(_classifierClient.CallCount, Is.EqualTo(0));
         Assert.That(fakeDecision.EvaluateCount, Is.EqualTo(1));
         TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
-        Assert.That(tool.RiskCheck, Is.EqualTo("unrequested"));
+        Assert.That(tool.RiskCheck, Is.EqualTo("low"));
         Assert.That(tool.RiskCheckSource, Is.EqualTo("decision"));
     }
 
@@ -515,5 +508,114 @@ public partial class AutoModeTests
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         Assert.That(gate.NeedsClassification(ToolRisk.Safe, "wait_for_time"), Is.False);
         Assert.That(gate.NeedsClassification(ToolRisk.Safe, "set_work_priorities"), Is.True);
+    }
+
+    [Test]
+    public async Task WaitForTimeInAutoModeRunsDirectlyWithoutClassifierOrConfirmation()
+    {
+        _permissions.Set(ToolCategory.Time, value: true);
+        _agentClient.CallTool("wait_for_time", new { hours = 2 }).Reply("Done.");
+        ColonyAgentSession session = NewSession();
+
+        string reply = await session.SendAsync("wait two hours");
+
+        Assert.That(reply, Is.EqualTo("Done."));
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(0));
+        Assert.That(session.HasPendingConfirmation, Is.False);
+        TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
+        Assert.That(tool.Result, Does.StartWith("Waited 2 in-game hour(s)."));
+    }
+
+    [Test]
+    public async Task PendingConfirmationNoticeListsBlockedPreviews()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x4", sells = "", negotiator = "Ali" })
+                    .Reply("Waiting for confirmation.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"authorized\": false, \"reason\": \"spends silver\"}");
+        ColonyAgentSession session = NewSession();
+
+        await session.SendAsync("check the trader");
+
+        TranscriptEntry notice = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Notice);
+        Assert.That(notice.Text, Does.Contain("1 command(s) waiting for confirmation").And.Contain("would trade with Starweaver"));
+    }
+
+    [Test]
+    public async Task InteractiveConfirmationPausesMidTurnAndRunsOnApprove()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("Trade completed.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}");
+        ColonyAgentSession session = NewSession();
+
+        Task<string> sendTask = session.SendAsync("buy a component", interactiveConfirmation: true);
+        InteractiveConfirmationRequest req = await WaitForActiveConfirmationAsync(session);
+
+        Assert.That(req, Is.Not.Null);
+        Assert.That(req.ToolName, Is.EqualTo("execute_trade"));
+        Assert.That(req.HighRisk, Is.True);
+        Assert.That(req.Preview, Does.Contain("would trade with Starweaver"));
+        Assert.That(session.HasPendingConfirmation, Is.True);
+        Assert.That(_world.Calls, Is.Empty, "確認前不得執行");
+
+        Assert.That(session.RespondToConfirmation(ConfirmationDecision.Approve), Is.True);
+        string reply = await sendTask;
+
+        Assert.That(reply, Is.EqualTo("Trade completed."));
+        Assert.That(_world.Calls, Has.Count.EqualTo(1));
+        Assert.That(session.HasPendingConfirmation, Is.False);
+    }
+
+    [Test]
+    public async Task InteractiveConfirmationRejectsMidTurnAndTellsModel()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("Understood, skipping trade.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}");
+        ColonyAgentSession session = NewSession();
+
+        Task<string> sendTask = session.SendAsync("buy a component", interactiveConfirmation: true);
+        InteractiveConfirmationRequest req = await WaitForActiveConfirmationAsync(session);
+
+        Assert.That(req, Is.Not.Null);
+        Assert.That(session.RespondToConfirmation(ConfirmationDecision.Reject), Is.True);
+        string reply = await sendTask;
+
+        Assert.That(reply, Is.EqualTo("Understood, skipping trade."));
+        Assert.That(_world.Calls, Is.Empty);
+        TranscriptEntry tool = session.Transcript.Snapshot().Single(e => e.Kind == TranscriptKind.Tool);
+        Assert.That(tool.Failed, Is.True);
+        Assert.That(tool.Result, Does.Contain("rejected"));
+    }
+
+    [Test]
+    public async Task InteractiveConfirmationApproveAndRememberSkipsFuturePrompts()
+    {
+        _agentClient.CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("First done.")
+                    .CallTool("execute_trade", new { trader = "PassingShip_1", buys = "spacer component x1", sells = "", negotiator = "Ali" })
+                    .Reply("Second done.");
+        _classifierClient.Reply("{\"risk\": \"high\", \"reason\": \"spends silver\"}");
+        ColonyAgentSession session = NewSession();
+
+        Task<string> firstTask = session.SendAsync("buy first", interactiveConfirmation: true);
+        Assert.That(await WaitForActiveConfirmationAsync(session), Is.Not.Null);
+        session.RespondToConfirmation(ConfirmationDecision.ApproveAndRemember);
+        Assert.That(await firstTask, Is.EqualTo("First done."));
+
+        string second = await session.SendAsync("buy second", interactiveConfirmation: true);
+        Assert.That(second, Is.EqualTo("Second done."));
+        Assert.That(_classifierClient.CallCount, Is.EqualTo(1));
+        Assert.That(session.HasPendingConfirmation, Is.False);
+    }
+
+    private static async Task<InteractiveConfirmationRequest> WaitForActiveConfirmationAsync(ColonyAgentSession session)
+    {
+        for (int i = 0; i < 200; i++)
+        {
+            if (session.ActiveConfirmation is { } req) return req;
+            await Task.Delay(5);
+        }
+        return null;
     }
 }

@@ -127,7 +127,7 @@ What is the most significant effect of this action?
         DecisionPlan plan = DecisionRiskChecker.ParsePlan(SampleCriteria);
 
         Assert.That(plan, Is.Not.Null);
-        Assert.That(plan.Questions, Has.Count.EqualTo(3));
+        Assert.That(plan.Questions, Has.Count.EqualTo(2));
 
         DecisionQuestion qRisk = plan.Questions[0];
         Assert.That(qRisk.Id, Is.EqualTo("risk"));
@@ -136,14 +136,7 @@ What is the most significant effect of this action?
         Assert.That(qRisk.WhenTrue, Does.Contain("impossible to undo"));
         Assert.That(qRisk.WhenFalse, Does.Contain("reversible"));
 
-        DecisionQuestion qAuth = plan.Questions[1];
-        Assert.That(qAuth.Id, Is.EqualTo("authorized"));
-        Assert.That(qAuth.Type, Is.EqualTo(DecisionQuestionType.Noul));
-        Assert.That(qAuth.Instructions, Does.Contain("authorize"));
-        Assert.That(qAuth.WhenTrue, Does.Contain("plainly covers"));
-        Assert.That(qAuth.WhenFalse, Does.Contain("Beyond the instruction"));
-
-        DecisionQuestion qKind = plan.Questions[2];
+        DecisionQuestion qKind = plan.Questions[1];
         Assert.That(qKind.Id, Is.EqualTo("kind"));
         Assert.That(qKind.Type, Is.EqualTo(DecisionQuestionType.Choice));
         Assert.That(qKind.Options, Does.ContainKey("read_only").And.ContainKey("reversible_colony_change").And.ContainKey("irreversible_colony_change"));
@@ -154,25 +147,23 @@ What is the most significant effect of this action?
     {
         DecisionPlan plan = DecisionRiskChecker.ParsePlan("## risk\nsomething custom");
 
-        Assert.That(plan.Questions, Has.Count.EqualTo(3));
+        Assert.That(plan.Questions, Has.Count.EqualTo(2));
         DecisionQuestion qRisk = plan.Questions[0];
         Assert.That(qRisk.Instructions, Does.Contain("something custom"));
         // 沒給 true/false 兩段時用內建英文判準，不是空字串。
         Assert.That(qRisk.WhenTrue, Is.Not.Empty);
-        DecisionQuestion qKind = plan.Questions[2];
+        DecisionQuestion qKind = plan.Questions[1];
         Assert.That(qKind.Options, Does.ContainKey("data_exfiltration"));
     }
 
-    [TestCase(0.7, 0.8, true, true, false, TestName = "高風險且已授權（放行）")]
-    [TestCase(0.3, 0.8, false, true, false, TestName = "低風險且已授權（放行）")]
-    [TestCase(0.3, 0.2, false, false, false, TestName = "低風險未授權（放行）")]
-    [TestCase(0.7, 0.2, true, false, true, TestName = "高風險且未授權（待確認）")]
-    [TestCase(0.6, 0.69, true, false, true, TestName = "門檻臨界值：0.6高風險且0.69未授權（待確認）")]
-    [TestCase(0.59, 0.7, false, true, false, TestName = "門檻臨界值以下：0.59為低風險且0.7已授權（放行）")]
+    [TestCase(0.7, true, true, TestName = "高風險（待確認）")]
+    [TestCase(0.3, false, false, TestName = "低風險（放行）")]
+    [TestCase(0.6, true, true, TestName = "門檻臨界值：0.6為高風險（待確認）")]
+    [TestCase(0.59, false, false, TestName = "門檻臨界值以下：0.59為低風險（放行）")]
     public async Task DecisionRiskCheckerThresholdsAndRejection(
-        double riskProb, double authProb, bool expectedRisky, bool expectedAuth, bool expectedReject)
+        double riskProb, bool expectedRisky, bool expectedReject)
     {
-        var fakeService = new FakeDecisionService().Reply(riskProb, authProb, "reversible_colony_change");
+        var fakeService = new FakeDecisionService().Reply(riskProb, 0.8, "reversible_colony_change");
         var fallbackClient = new ScriptedChatClient();
         var fallbackClassifier = new RiskClassifier(fallbackClient, systemPrompt: () => "fallback prompt");
 
@@ -187,7 +178,6 @@ What is the most significant effect of this action?
         }, CancellationToken.None);
 
         Assert.That(verdict.Risky, Is.EqualTo(expectedRisky));
-        Assert.That(verdict.Authorized, Is.EqualTo(expectedAuth));
         Assert.That(verdict.NeedsConfirmation, Is.EqualTo(expectedReject));
         Assert.That(verdict.Source, Is.EqualTo("decision"));
         Assert.That(verdict.Failed, Is.False);
@@ -216,7 +206,6 @@ What is the most significant effect of this action?
         Assert.That(fallbackClient.CallCount, Is.EqualTo(1), "決策模型失敗時必須呼叫 fallback");
         Assert.That(verdict.Source, Is.EqualTo("fallback"));
         Assert.That(verdict.Risky, Is.False);
-        Assert.That(verdict.Authorized, Is.True);
         Assert.That(checker.HasFailed, Is.True);
 
         // 第二次呼叫：直接走 fallback，決策服務不重試
@@ -335,7 +324,6 @@ What is the most significant effect of this action?
 
         Assert.That(fakeService.EvaluateCount, Is.EqualTo(1), "相同指令與參數命中快取");
         Assert.That(v1.Risky, Is.EqualTo(v2.Risky));
-        Assert.That(v1.Authorized, Is.EqualTo(v2.Authorized));
     }
 
     [Test]

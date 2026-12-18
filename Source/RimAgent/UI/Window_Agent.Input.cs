@@ -16,12 +16,6 @@ public partial class Window_Agent
 {
     private void DrawBottomBar(Rect inputRect, Rect buttonRect, ColonyAgentSession session)
     {
-        if (session.HasPendingConfirmation && !session.IsBusy)
-        {
-            DrawConfirmBar(inputRect, session);
-            return;
-        }
-
         bool canSend = !session.IsBusy && _capabilityWarning == null;
         string? suggestion = session.IsBusy || RimAgentMod.Settings?.promptSuggestions != true ? null : session.PromptSuggestion;
 

@@ -78,6 +78,11 @@ public partial class Window_Agent
             bool collapsed = false;
             if (entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning)
             {
+                if (_lines.Count > 0 && _lines[^1].IsGroupFooter && ContinuesProcess(entries, i))
+                {
+                    _linesTotal -= _lines[^1].Height + EntryGap;
+                    _lines.RemoveAt(_lines.Count - 1);
+                }
                 collapsed = !TrackToolGroup(entries, i, width);
             }
             else
@@ -85,6 +90,15 @@ public partial class Window_Agent
                 _groupFirst = null;
             }
             _linesTotal += BuildEntryLines(entry, width, turnStart, _lines, collapsed);
+            if (entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning
+                && !collapsed
+                && _groupFirst != null
+                && _groupHeaderIndex >= 0
+                && _lines.Count > _groupHeaderIndex + 1
+                && (i == entries.Count - 1 || !ContinuesProcess(entries, i + 1)))
+            {
+                AppendGroupFooter(_groupFirst, width);
+            }
         }
         _linesEntryCount = entries.Count;
     }
@@ -197,6 +211,27 @@ public partial class Window_Agent
             summary += " " + ColorTagPrefix + EmergencyHex + ">" + "RimAgent.ToolGroup.Failed".Translate(failed) + ColorTagClose;
         }
         return arrow + summary;
+    }
+
+    private string? _collapseFooterText;
+
+    private string CollapseFooterText() =>
+        _collapseFooterText ??= ColorTagPrefix + SubTextHex + ">▴ " + "RimAgent.ToolGroup.Collapse".Translate() + ColorTagClose;
+
+    private void AppendGroupFooter(TranscriptEntry groupFirst, float width)
+    {
+        string text = CollapseFooterText();
+        var footer = new TranscriptLine
+        {
+            Kind = LineKind.ToolGroupHeader,
+            Text = text,
+            PlainText = text.StripTags(),
+            GroupFirst = groupFirst,
+            IsGroupFooter = true,
+            Height = MeasureRichHeight(text, width)
+        };
+        _lines.Add(footer);
+        _linesTotal += footer.Height + EntryGap;
     }
 
     private static readonly GUIContent MeasureContent = new();
@@ -567,7 +602,6 @@ public partial class Window_Agent
         {
             "low" => (string)"RimAgent.Risk.Low".Translate(),
             "high" => (string)"RimAgent.Risk.High".Translate(),
-            "unrequested" => (string)"RimAgent.Risk.Unrequested".Translate(),
             "unavailable" => (string)"RimAgent.Risk.Unavailable".Translate(),
             _ => EscapeRichText(risk),
         };

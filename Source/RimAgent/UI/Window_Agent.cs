@@ -110,6 +110,8 @@ public partial class Window_Agent : Window
         public TranscriptEntry? Entry;
         /// <summary>ToolGroupHeader 專用：這組的第一筆工具紀錄，同時是展開狀態的鍵。</summary>
         public TranscriptEntry? GroupFirst;
+        /// <summary>ToolGroupHeader 專用：是否為展開群組尾端的「▴ 收合」列。</summary>
+        public bool IsGroupFooter;
         /// <summary>工具摘要列或群組摘要列後面畫盾牌：決策模型審過這次（或這組裡的）工具呼叫。</summary>
         public bool Reviewed;
         public bool TurnStart;
@@ -433,11 +435,15 @@ public partial class Window_Agent : Window
         float composerTop = goalHeight > 0f ? goalRect.y : composer.y;
         float tabsHeight = component.IsMainMenu ? 0f : MapTabsHeight;
         var tabsRect = new Rect(composerX, composerTop - tabsHeight, composerWidth, tabsHeight);
-        var transcriptRect = new Rect(contentRect.x, top, contentRect.width, tabsRect.y - top - EntryGap);
+        float confirmHeight = ConfirmationCardHeight(session, composerWidth);
+        float confirmTop = confirmHeight > 0f ? tabsRect.y - EntryGap - confirmHeight : tabsRect.y;
+        var confirmRect = new Rect(composerX, confirmTop, composerWidth, confirmHeight);
+        var transcriptRect = new Rect(contentRect.x, top, contentRect.width, Mathf.Max(0f, confirmTop - top - EntryGap));
         var popupAnchor = new Rect(composerX, composerTop, composerWidth, contentRect.yMax - composerTop);
 
         if (session.Transcript.Count == 0) DrawEmptyHero(transcriptRect, component.IsMainMenu);
         else DrawTranscript(transcriptRect, session);
+        if (confirmHeight > 0f) DrawConfirmationCard(confirmRect, session);
         if (!component.IsMainMenu) DrawMapTabs(tabsRect, composerTop);
         if (goalHeight > 0f) DrawGoalBar(goalRect, component, session);
         DrawComposer(composer, component, session);

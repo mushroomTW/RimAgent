@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,6 +51,7 @@ public sealed partial class ColonyAgentSession
         AutonomousRunInfo? autonomousInfo = null,
         IReadOnlyList<byte[]>? images = null,
         bool echo = true,
+        bool interactiveConfirmation = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(userText);
@@ -75,11 +77,12 @@ public sealed partial class ColonyAgentSession
                 ReasoningOverride = reasoningOverride,
                 OnAccepted = onAccepted,
                 AutonomousInfo = autonomousInfo,
-                Images = images is { Count: > 0 } ? [.. images] : null
+                Images = images is { Count: > 0 } ? [.. images] : null,
+                InteractiveConfirmation = interactiveConfirmation && !autonomous
             };
             // 不切離主線程：RunLateInterjectionsAsync 內的 _world.TakeNewGameErrors() 需在主線程執行。
             reply = await RunInstructionWithImagesAsync(userText.Trim(), options, images, echo, cancellationToken);
-            await RunLateInterjectionsAsync(cancellationToken);
+            await RunLateInterjectionsAsync(options.InteractiveConfirmation, cancellationToken);
         }
         finally
         {
@@ -128,7 +131,7 @@ public sealed partial class ColonyAgentSession
     }
 
     /// <summary>佇列裡的插話在同一段忙碌期間接著當新指令跑，不與排程器或目標搶執行權；原指令的回覆不變，目標判讀不受影響。按了停止或有命令等玩家確認時不送（新指令會作廢那些確認），丟棄並留一則說明。</summary>
-    private async Task RunLateInterjectionsAsync(CancellationToken cancellationToken)
+    private async Task RunLateInterjectionsAsync(bool interactiveConfirmation, CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -144,7 +147,8 @@ public sealed partial class ColonyAgentSession
             }
             string? next = _interjections.TakeAllOrClose();
             if (next == null) return;
-            await RunInstructionAsync(next, default, echo: false, cancellationToken: cancellationToken);
+            var options = new InstructionOptions { InteractiveConfirmation = interactiveConfirmation };
+            await RunInstructionAsync(next, options, echo: false, cancellationToken: cancellationToken);
         }
     }
 
@@ -170,6 +174,7 @@ public sealed partial class ColonyAgentSession
         public Action? OnAccepted { get; init; }
         public AutonomousRunInfo? AutonomousInfo { get; init; }
         public IReadOnlyList<byte[]>? Images { get; init; }
+        public bool InteractiveConfirmation { get; init; }
     }
 
     private async Task<string?> RunInstructionAsync(
@@ -196,7 +201,7 @@ public sealed partial class ColonyAgentSession
         AddUserTranscriptEntryIfEcho(echo, options, transcriptText ?? text, instructionId);
         options.OnAccepted?.Invoke();
         Undo.BeginFrame();
-        ConfirmGate.BeginToolBudget(options.MaxToolSteps, options.Autonomous, ConfirmAutonomousMajor?.Invoke() == true);
+        ConfirmGate.BeginToolBudget(options.MaxToolSteps, options.Autonomous, ConfirmAutonomousMajor?.Invoke() == true, options.InteractiveConfirmation);
         ApplyRunStepLimit(options.MaxToolSteps);
         // 緊接 try 才開檔：中間若有例外就沒人關檔。
         BeginRunLog(new RunLogHeader
@@ -305,16 +310,35 @@ public sealed partial class ColonyAgentSession
         if (blocked.Count > 0)
         {
             _pendingConfirmation = text;
+            _pendingConfirmationPreviews = blocked;
             _pendingGoalObjective = goalRun ? displayText : null;
             Transcript.Add(new TranscriptEntry
             {
                 Kind = TranscriptKind.Notice,
-                Text = $"{blocked.Count} command(s) waiting for confirmation. " +
-                       "Review the previews above, then press Confirm to execute " +
-                       "(or send a new instruction to discard).",
+                Text = FormatPendingConfirmationNotice(blocked),
                 InstructionId = instructionId
             });
         }
+    }
+
+    private const int MaxListedConfirmations = 5;
+
+    internal static string FormatPendingConfirmationNotice(IReadOnlyList<string> blocked)
+    {
+        var sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture, $"{blocked.Count} command(s) waiting for confirmation. ")
+          .Append("Press Confirm to execute (or send a new instruction to discard):");
+        int shown = Math.Min(blocked.Count, MaxListedConfirmations);
+        for (int i = 0; i < shown; i++)
+        {
+            string item = ToolText.StripConfirmationPrefix(blocked[i]);
+            if (item.Length > 0) sb.AppendLine().Append("- ").Append(item);
+        }
+        if (blocked.Count > shown)
+        {
+            sb.AppendLine().Append(CultureInfo.InvariantCulture, $"- ... and {blocked.Count - shown} more.");
+        }
+        return sb.ToString();
     }
 
     private string? HandleInstructionError(

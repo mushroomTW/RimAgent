@@ -8,7 +8,20 @@ using RimAgent.Tools;
 
 namespace RimAgent.Agent;
 
-/// <summary>命令閘門，擁有者是 <see cref="ColonyAgentSession"/>：確認模式擋 Confirm 級工具（回傳預覽並捕捉原呼叫，玩家按確認後直接執行原呼叫）；自動模式由 <see cref="LoggingAIFunction"/> 先強制預覽、問過分類器再決定執行或拒絕。同一輪的多個查詢可並行，每條非同步流程各有一份呼叫狀態（AsyncLocal），共用狀態各自上鎖。</summary>
+public enum ConfirmationDecision
+{
+    Approve,
+    ApproveAndRemember,
+    Reject
+}
+
+public sealed record InteractiveConfirmationRequest(
+    string ToolName,
+    string Preview,
+    bool HighRisk,
+    bool CanRemember);
+
+/// <summary>命令閘門，擁有者是 <see cref="ColonyAgentSession"/>：確認模式擋 Confirm 級工具；自動模式由 <see cref="LoggingAIFunction"/> 先強制預覽、問過分類器再決定執行或要求確認。互動模式下於工具呼叫當下暫停等待玩家決定；非互動路徑則退回延後確認。同一輪的多個查詢可並行，每條非同步流程各有一份呼叫狀態（AsyncLocal），共用狀態各自上鎖。</summary>
 public sealed class ConfirmationGate
 {
     private sealed class PendingApproval
@@ -42,7 +55,21 @@ public sealed class ConfirmationGate
     private int _remainingToolCalls = -1;
     private bool _autonomousRun;
     private bool _confirmAutonomousMajor;
+    private bool _interactiveConfirmation;
     private readonly InstructionCache<FailedCall> _failedCalls = new();
+    private readonly SemaphoreSlim _interactiveLock = new(1, 1);
+    private InteractiveConfirmationRequest? _activeInteractive;
+    private TaskCompletionSource<ConfirmationDecision>? _activeInteractiveTcs;
+
+    internal bool IsInteractiveNow => _interactiveConfirmation && !_autonomousRun;
+
+    public InteractiveConfirmationRequest? ActiveInteractiveRequest
+    {
+        get
+        {
+            lock (_gate) return _activeInteractive;
+        }
+    }
 
     /// <param name="mode">未提供時採最保守的確認模式。</param>
     public ConfirmationGate(Func<AgentMode>? mode)
@@ -77,8 +104,9 @@ public sealed class ConfirmationGate
         return _mode() switch
         {
             AgentMode.Confirm => invocation?.Risk == ToolRisk.Query || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
-            // 命令由分類器核可（Forced = true）或玩家按下「本局不再詢問」後放行；其餘失敗即關閉。
+            // 命令由分類器核可（Forced = true）、豁免自動分類或玩家按下「本局不再詢問」後放行；其餘失敗即關閉。
             AgentMode.Auto => invocation?.Risk == ToolRisk.Query
+                || AgentToolRegistry.IsAutoClassificationExempt(invocation?.ToolName)
                 || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
             AgentMode.Execute => invocation != null && (invocation.Risk != ToolRisk.Confirm
                                 || (_autonomousRun && !_confirmAutonomousMajor)
@@ -90,11 +118,59 @@ public sealed class ConfirmationGate
 
     public void NoteBlocked(string? preview)
     {
-        // 強制預覽那一段只是為了拿預覽文字給分類器看，還沒決定要不要擋，先不記。
-        if (_invocation.Value?.Forced == false) return;
+        // 強制預覽那一段只是為了拿預覽文字給分類器看；互動確認會在當下直接處理，兩者都不記入延後清單。
+        if (_invocation.Value?.Forced == false || IsInteractiveNow) return;
         lock (_gate)
         {
             _blocked.Add(preview ?? string.Empty);
+        }
+    }
+
+    internal async Task<ConfirmationDecision> WaitForInteractiveDecisionAsync(
+        string toolName,
+        string preview,
+        bool highRisk,
+        CancellationToken cancellationToken)
+    {
+        string cleanPreview = ToolText.StripConfirmationPrefix(preview);
+        await _interactiveLock.WaitAsync(cancellationToken);
+        try
+        {
+            var tcs = new TaskCompletionSource<ConfirmationDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var request = new InteractiveConfirmationRequest(toolName, cleanPreview, highRisk, CanRemember(toolName));
+            lock (_gate)
+            {
+                _activeInteractive = request;
+                _activeInteractiveTcs = tcs;
+            }
+            using CancellationTokenRegistration reg = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+            return await tcs.Task;
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _activeInteractive = null;
+                _activeInteractiveTcs = null;
+            }
+            _interactiveLock.Release();
+        }
+    }
+
+    public bool ResolveInteractiveDecision(ConfirmationDecision decision)
+    {
+        TaskCompletionSource<ConfirmationDecision>? tcs;
+        lock (_gate) tcs = _activeInteractiveTcs;
+        return tcs != null && tcs.TrySetResult(decision);
+    }
+
+    internal void RememberApproved(string toolName, string? callKey)
+    {
+        if (!CanRemember(toolName)) return;
+        lock (_gate)
+        {
+            if (IsMcpCall(toolName)) _sessionApprovedCalls.Add(ExactCall(toolName, callKey));
+            else _sessionApproved.Add(toolName);
         }
     }
 
@@ -209,13 +285,14 @@ public sealed class ConfirmationGate
         }
     }
 
-    internal void BeginToolBudget(int? maximumCalls, bool autonomousRun = false, bool confirmAutonomousMajor = false)
+    internal void BeginToolBudget(int? maximumCalls, bool autonomousRun = false, bool confirmAutonomousMajor = false, bool interactiveConfirmation = false)
     {
         lock (_gate)
         {
             _remainingToolCalls = maximumCalls.HasValue ? Math.Max(0, maximumCalls.Value) : -1;
             _autonomousRun = autonomousRun;
             _confirmAutonomousMajor = confirmAutonomousMajor;
+            _interactiveConfirmation = interactiveConfirmation && !autonomousRun;
             // 新的一句指令：失敗紀錄與分類器快取（由呼叫端另行清空）都不跨指令。
             _failedCalls.Clear();
         }
@@ -228,6 +305,7 @@ public sealed class ConfirmationGate
             _remainingToolCalls = -1;
             _autonomousRun = false;
             _confirmAutonomousMajor = false;
+            _interactiveConfirmation = false;
         }
     }
 

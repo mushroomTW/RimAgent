@@ -370,11 +370,18 @@ public sealed partial class ColonyAgentSession
     public AgentMode Mode => ConfirmGate.Mode;
 
     private volatile string? _pendingConfirmation;
+    private volatile IReadOnlyList<string> _pendingConfirmationPreviews = [];
     private volatile string? _pendingGoalObjective;
     private volatile string? _confirmedGoalObjective;
     private volatile string? _goalConfirmationReport;
 
-    public bool HasPendingConfirmation => _pendingConfirmation != null;
+    public InteractiveConfirmationRequest? ActiveConfirmation => ConfirmGate.ActiveInteractiveRequest;
+
+    public IReadOnlyList<string> PendingConfirmationPreviews => _pendingConfirmationPreviews;
+
+    public bool HasPendingConfirmation => ConfirmGate.ActiveInteractiveRequest != null || _pendingConfirmation != null;
+
+    public bool RespondToConfirmation(ConfirmationDecision decision) => ConfirmGate.ResolveInteractiveDecision(decision);
 
     /// <summary>等待中的確認是否由目標執行器提出，供目標指令避免取消玩家自己的命令。</summary>
     public bool HasPendingGoalConfirmation => _pendingConfirmation != null && _pendingGoalObjective != null;

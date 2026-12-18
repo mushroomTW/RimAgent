@@ -15,13 +15,13 @@
   <RimAgent.ToolGroup.Summary>已执行 {0} 个工具</RimAgent.ToolGroup.Summary>
   <RimAgent.ToolGroup.Failed>{0} 个失败</RimAgent.ToolGroup.Failed>
   <RimAgent.ToolGroup.ToggleTip>点一下展开或收合这一串工具调用。</RimAgent.ToolGroup.ToggleTip>
+  <RimAgent.ToolGroup.Collapse>收合</RimAgent.ToolGroup.Collapse>
   <RimAgent.Tool.ReviewedTip>决策模型已审查这次工具调用的风险。</RimAgent.Tool.ReviewedTip>
   <RimAgent.Tool.ToggleTip>点一下显示或隐藏参数与结果；对话文字可直接拖选复制，工具行可按右键复制。</RimAgent.Tool.ToggleTip>
   <RimAgent.Scroll.Latest>↓ 回到最新</RimAgent.Scroll.Latest>
   <RimAgent.Scroll.NewMessages>↓ 有新消息</RimAgent.Scroll.NewMessages>
   <RimAgent.Risk.Low>低风险</RimAgent.Risk.Low>
   <RimAgent.Risk.High>高风险</RimAgent.Risk.High>
-  <RimAgent.Risk.Unrequested>未明确要求</RimAgent.Risk.Unrequested>
   <RimAgent.Risk.Unavailable>审核失败</RimAgent.Risk.Unavailable>
   <RimAgent.Screenshot.Pending>截图尚未写入磁盘，或文件已移动。</RimAgent.Screenshot.Pending>
   <RimAgent.Window.ResizeTip>拖动右下角调整窗口大小</RimAgent.Window.ResizeTip>
@@ -39,7 +39,10 @@
   <RimAgent.Stop>停止</RimAgent.Stop>
   <RimAgent.Confirm>确认执行</RimAgent.Confirm>
   <RimAgent.ConfirmDiscard>舍弃</RimAgent.ConfirmDiscard>
+  <RimAgent.ConfirmReject>拒绝</RimAgent.ConfirmReject>
   <RimAgent.ConfirmAlways>本局不再问</RimAgent.ConfirmAlways>
+  <RimAgent.Confirm.Title>等待你确认</RimAgent.Confirm.Title>
+  <RimAgent.Confirm.NotExecuted>尚未执行</RimAgent.Confirm.NotExecuted>
   <RimAgent.ConfirmNote>上面是预览，还没有改动任何东西。</RimAgent.ConfirmNote>
   <RimAgent.Working>Agent 执行中…</RimAgent.Working>
   <RimAgent.Activity.Thinking>Agent 思考中…</RimAgent.Activity.Thinking>

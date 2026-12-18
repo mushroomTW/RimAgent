@@ -15,13 +15,13 @@
   <RimAgent.ToolGroup.Summary>Ran {0} tool(s)</RimAgent.ToolGroup.Summary>
   <RimAgent.ToolGroup.Failed>{0} failed</RimAgent.ToolGroup.Failed>
   <RimAgent.ToolGroup.ToggleTip>Click to expand or collapse this run of tool calls.</RimAgent.ToolGroup.ToggleTip>
+  <RimAgent.ToolGroup.Collapse>Collapse</RimAgent.ToolGroup.Collapse>
   <RimAgent.Tool.ReviewedTip>The decision model reviewed the risk of this tool call.</RimAgent.Tool.ReviewedTip>
   <RimAgent.Tool.ToggleTip>Click to show or hide the arguments and result. Drag the conversation text to select it, right-click a tool row to copy it.</RimAgent.Tool.ToggleTip>
   <RimAgent.Scroll.Latest>↓ Jump to latest</RimAgent.Scroll.Latest>
   <RimAgent.Scroll.NewMessages>↓ New messages</RimAgent.Scroll.NewMessages>
   <RimAgent.Risk.Low>Low risk</RimAgent.Risk.Low>
   <RimAgent.Risk.High>High risk</RimAgent.Risk.High>
-  <RimAgent.Risk.Unrequested>Unrequested</RimAgent.Risk.Unrequested>
   <RimAgent.Risk.Unavailable>Review unavailable</RimAgent.Risk.Unavailable>
   <RimAgent.Screenshot.Pending>The screenshot has not been written yet, or the file was moved.</RimAgent.Screenshot.Pending>
   <RimAgent.Window.ResizeTip>Drag the bottom-right corner to resize the window</RimAgent.Window.ResizeTip>
@@ -39,7 +39,10 @@
   <RimAgent.Stop>Stop</RimAgent.Stop>
   <RimAgent.Confirm>Confirm</RimAgent.Confirm>
   <RimAgent.ConfirmDiscard>Discard</RimAgent.ConfirmDiscard>
+  <RimAgent.ConfirmReject>Reject</RimAgent.ConfirmReject>
   <RimAgent.ConfirmAlways>Always allow</RimAgent.ConfirmAlways>
+  <RimAgent.Confirm.Title>Waiting for confirmation</RimAgent.Confirm.Title>
+  <RimAgent.Confirm.NotExecuted>Not executed yet</RimAgent.Confirm.NotExecuted>
   <RimAgent.ConfirmNote>The plan above is a preview — nothing has changed yet.</RimAgent.ConfirmNote>
   <RimAgent.Working>Agent is working…</RimAgent.Working>
   <RimAgent.Activity.Thinking>Agent is thinking…</RimAgent.Activity.Thinking>

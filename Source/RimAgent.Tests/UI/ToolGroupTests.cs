@@ -74,4 +74,12 @@ public class ToolGroupTests
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         Assert.That(field, Is.Not.Null, "靜態快取會讓換語言後的提示停在舊語言，直到重開遊戲");
     }
+
+    [Test]
+    public void StickyGroupHeaderPinsOnlyWhileScrolledInsideExpandedGroup()
+    {
+        Assert.That(Window_Agent.ShouldPinGroupHeader(headerTop: 40f, headerHeight: 22f, groupBottom: 400f, visibleTop: 0f), Is.False, "頂部還在畫面內時不吸頂");
+        Assert.That(Window_Agent.ShouldPinGroupHeader(headerTop: 40f, headerHeight: 22f, groupBottom: 400f, visibleTop: 120f), Is.True, "捲到展開群組中間時應吸頂");
+        Assert.That(Window_Agent.ShouldPinGroupHeader(headerTop: 40f, headerHeight: 22f, groupBottom: 400f, visibleTop: 390f), Is.False, "已捲過群組尾端時不再吸頂");
+    }
 }

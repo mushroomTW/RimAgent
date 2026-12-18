@@ -28,10 +28,16 @@ public partial class Window_Agent
         float visibleTop = Mathf.Clamp(_scroll.y, 0f, scrollLayout.MaxScroll);
         float visibleBottom = visibleTop + outRect.height;
 
+        int stickyIndex = FindStickyGroupHeader(visibleTop);
+        Rect stickyRect = stickyIndex >= 0
+            ? new Rect(outRect.x, outRect.y, lineWidth, _lines[stickyIndex].Height + 6f)
+            : Rect.zero;
+        bool mouseOnOverlay = scrollLayout.MouseOnJump || (stickyIndex >= 0 && Mouse.IsOver(stickyRect));
+
         Widgets.BeginScrollView(outRect, ref _scroll, scrollLayout.ViewRect);
         float y = 0f;
         var clicks = new TranscriptClicks();
-        var drawContext = new TranscriptDrawContext(visibleTop, visibleBottom, lineWidth, width, scrollLayout.MouseOnJump);
+        var drawContext = new TranscriptDrawContext(visibleTop, visibleBottom, lineWidth, width, mouseOnOverlay);
         DrawTranscriptLines(_lines, y, in drawContext, ref clicks, out y);
         if (working != null)
         {
@@ -39,6 +45,11 @@ public partial class Window_Agent
         }
         GUI.color = Color.white;
         Widgets.EndScrollView();
+
+        if (stickyIndex >= 0)
+        {
+            DrawStickyGroupHeader(stickyRect, _lines[stickyIndex], ref clicks.Group);
+        }
 
         if (clicks.Tool != null)
         {
@@ -257,6 +268,84 @@ public partial class Window_Agent
             if (Widgets.ButtonInvisible(lineRect)) clickedGroup = line.GroupFirst;
         }
         DrawLabelWithShield(lineRect, line);
+    }
+
+    internal static bool ShouldPinGroupHeader(float headerTop, float headerHeight, float groupBottom, float visibleTop) =>
+        headerTop < visibleTop && groupBottom > visibleTop + headerHeight + 4f;
+
+    private int FindStickyGroupHeader(float visibleTop)
+    {
+        if (visibleTop <= 0f) return -1;
+        float y = 0f;
+        int activeHeader = -1;
+        float activeTop = 0f;
+        float activeHeight = 0f;
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            TranscriptLine line = _lines[i];
+            if (line.TurnStart) y += TurnGap;
+            float lineBottom = y + line.Height;
+
+            if (line.Kind == LineKind.ToolGroupHeader && !line.IsGroupFooter)
+            {
+                if (activeHeader >= 0 && ShouldPinGroupHeader(activeTop, activeHeight, y, visibleTop))
+                {
+                    return activeHeader;
+                }
+                if (line.GroupFirst != null && IsGroupExpanded(line.GroupFirst))
+                {
+                    activeHeader = i;
+                    activeTop = y;
+                    activeHeight = line.Height;
+                }
+                else
+                {
+                    activeHeader = -1;
+                }
+            }
+            else if (activeHeader >= 0)
+            {
+                bool belongsToGroup = line.IsGroupFooter
+                    || (line.Entry != null && line.Entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning);
+                if (!belongsToGroup)
+                {
+                    if (ShouldPinGroupHeader(activeTop, activeHeight, y, visibleTop)) return activeHeader;
+                    activeHeader = -1;
+                }
+                else if (line.IsGroupFooter)
+                {
+                    if (ShouldPinGroupHeader(activeTop, activeHeight, lineBottom, visibleTop)) return activeHeader;
+                    activeHeader = -1;
+                }
+            }
+
+            y = lineBottom + EntryGap;
+        }
+        return activeHeader >= 0 && ShouldPinGroupHeader(activeTop, activeHeight, y, visibleTop) ? activeHeader : -1;
+    }
+
+    private void DrawStickyGroupHeader(Rect rect, TranscriptLine line, ref TranscriptEntry? clickedGroup)
+    {
+        Widgets.DrawBoxSolid(rect, BgColor);
+        Widgets.DrawBoxSolid(new Rect(rect.x, rect.yMax - 1f, rect.width, 1f), DividerColor);
+        if (Mouse.IsOver(rect))
+        {
+            Widgets.DrawHighlight(rect);
+            if (_toolGroupToggleTip == null) _toolGroupToggleTip = "RimAgent.ToolGroup.ToggleTip".Translate();
+            TooltipHandler.TipRegion(rect, _toolGroupToggleTip);
+        }
+        if (Widgets.ButtonInvisible(rect)) clickedGroup = line.GroupFirst;
+
+        const float CollapseWidth = 72f;
+        var textRect = new Rect(rect.x, rect.y + 3f, Mathf.Max(0f, rect.width - CollapseWidth - 4f), line.Height);
+        Widgets.Label(textRect, line.Text ?? string.Empty);
+
+        var collapseRect = new Rect(rect.xMax - CollapseWidth, rect.y, CollapseWidth, rect.height - 1f);
+        Text.Font = GameFont.Tiny;
+        Text.Anchor = TextAnchor.MiddleRight;
+        Widgets.Label(collapseRect, CollapseFooterText());
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
     }
 
     private static void DrawTableLine(Rect lineRect, TranscriptLine line, float y, float visibleWidth, bool mouseOnJump)

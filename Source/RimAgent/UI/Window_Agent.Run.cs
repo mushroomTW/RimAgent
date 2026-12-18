@@ -95,7 +95,7 @@ public partial class Window_Agent
             else Notice(session, "RimAgent.Slash.Unknown".Translate(text));
             return;
         }
-        Observe(session, session.SendAsync(text, images: images, cancellationToken: BeginRunCts().Token));
+        Observe(session, session.SendAsync(text, images: images, interactiveConfirmation: true, cancellationToken: BeginRunCts().Token));
     }
 
     private void SendQuickPrompt(ColonyAgentSession session, string rawText)
@@ -111,7 +111,7 @@ public partial class Window_Agent
         RememberInput(text);
         _scrollToBottom = true;
         if (interjected) return;
-        Observe(session, session.SendAsync(text, images: null, cancellationToken: BeginRunCts().Token));
+        Observe(session, session.SendAsync(text, images: null, interactiveConfirmation: true, cancellationToken: BeginRunCts().Token));
     }
 
     private static bool TryInterject(ColonyAgentSession session, string text)

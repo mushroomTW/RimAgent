@@ -74,7 +74,48 @@ public sealed class WorkTools
             }
         }
         string suffix = notes.Count == 0 ? string.Empty : " " + string.Join(' ', notes);
-        return "Set " + string.Join("; ", applied.Select(c => c.Describe())) + "." + suffix;
+        string warning = FormatUncoveredCoreWorkWarning(applied);
+        return "Set " + string.Join("; ", applied.Select(c => c.Describe())) + "." + suffix + warning;
+    }
+
+    private static readonly HashSet<string> CoreWorkTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Firefighter",
+        "Doctor",
+        "Construction",
+        "Cooking",
+        "Hauling"
+    };
+
+    private string FormatUncoveredCoreWorkWarning(List<WorkPriorityChange> applied)
+    {
+        List<DefInfo> disabledCore = [.. applied
+            .Where(c => c.Priority == 0 && CoreWorkTypes.Contains(c.Work.DefName))
+            .Select(c => c.Work)
+            .DistinctBy(w => w.DefName, StringComparer.OrdinalIgnoreCase)];
+        if (disabledCore.Count == 0) return string.Empty;
+
+        IReadOnlyList<ColonistInfo> colonists = _world.GetColonists();
+        var uncovered = new List<string>();
+        foreach (DefInfo work in disabledCore)
+        {
+            bool anyCapable = false;
+            bool anyAssigned = false;
+            foreach (ColonistInfo c in colonists)
+            {
+                WorkPriorityInfo? info = c.WorkPriorities.FirstOrDefault(w =>
+                    string.Equals(w.WorkTypeDefName, work.DefName, StringComparison.OrdinalIgnoreCase));
+                if (info == null || info.Disabled) continue;
+                anyCapable = true;
+                if (info.Priority > 0)
+                {
+                    anyAssigned = true;
+                    break;
+                }
+            }
+            if (anyCapable && !anyAssigned) uncovered.Add(work.Label);
+        }
+        return uncovered.Count == 0 ? string.Empty : " Warning: no colonist is now assigned to " + string.Join(", ", uncovered) + ".";
     }
 
     private bool TryParseAllAssignments(string[] parts, out List<WorkPriorityChange> changes, [NotNullWhen(false)] out string? error)
@@ -121,7 +162,8 @@ public sealed class WorkTools
         ["Medicine"] = "Doctor",
         ["Medical"] = "Doctor",
         ["Animals"] = "Handling",
-        ["Artistic"] = "Art"
+        ["Artistic"] = "Art",
+        ["Social"] = "Warden"
     };
 
     private bool TryParseAssignment(string raw, [NotNullWhen(true)] out WorkPriorityChange? change, [NotNullWhen(false)] out string? error)

@@ -20,19 +20,17 @@ public sealed class RiskVerdict
 {
     /// <summary>動作本身是否高風險（難以復原、影響面大、花費多）；分類器失敗時為 true（fail-closed）。</summary>
     public bool Risky { get; set; }
-    /// <summary>玩家這句指令是否明確涵蓋這個動作；不確定時為 false（fail-closed）。</summary>
-    public bool Authorized { get; set; }
     public string Reason { get; set; } = string.Empty;
     /// <summary>分類器本身出錯（網路、逾時、回覆解析不了），不是模型判定。</summary>
     public bool Failed { get; set; }
     /// <summary>判定來源：llm／decision／fallback。</summary>
     public string Source { get; set; } = "llm";
 
-    /// <summary>高風險且非玩家明確要求時，交給玩家底部確認列決定（絕不絕對禁止）。</summary>
-    public bool NeedsConfirmation => !Failed && Risky && !Authorized;
+    /// <summary>高風險動作交由玩家確認決定。</summary>
+    public bool NeedsConfirmation => !Failed && Risky;
 }
 
-/// <summary>兩軸分開問：動作本身危不危險（low／high），以及玩家這句話有沒有要它做這件事（authorized）；只問風險會放掉「順手多做一件小事」。任何失敗都當高風險並拒絕該命令；缺系統提示詞（Prompts/RiskClassifier.md）時直接回 fail-closed。</summary>
+/// <summary>評估動作本身是否高風險（low／high）。任何失敗都當高風險並拒絕該命令；缺系統提示詞（Prompts/RiskClassifier.md）時直接回 fail-closed。</summary>
 public sealed class RiskClassifier : IRiskChecker
 {
     public const float Temperature = 0f;
@@ -131,7 +129,7 @@ public sealed class RiskClassifier : IRiskChecker
                Section("action_preview", q.Preview);
     }
 
-    /// <summary>找出回覆裡第一個 JSON 物件；兩個欄位缺一或值不合法就回 null（由呼叫端當失敗處理）。</summary>
+    /// <summary>找出回覆裡第一個 JSON 物件；risk 欄位缺漏或值不合法就回 null（由呼叫端當失敗處理）。</summary>
     internal static RiskVerdict? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -149,29 +147,14 @@ public sealed class RiskClassifier : IRiskChecker
             if (level == "high") risky = true;
             else if (level == "low") risky = false;
             else return null;
-            if (!root.TryGetProperty("authorized", out JsonElement authorized)) return null;
-            bool? covered = ReadBoolean(authorized);
-            if (!covered.HasValue) return null;
             string reason = root.TryGetProperty("reason", out JsonElement r) && r.ValueKind == JsonValueKind.String
                 ? (r.GetString() ?? string.Empty).Trim()
                 : string.Empty;
-            return new RiskVerdict { Risky = risky, Authorized = covered.Value, Reason = reason };
+            return new RiskVerdict { Risky = risky, Reason = reason };
         }
         catch (JsonException)
         {
             return null;
         }
-    }
-
-    /// <summary>模型常把布林寫成字串；只接受 true／false／yes／no，其餘一律回 null（即 fail-closed）。</summary>
-    private static bool? ReadBoolean(JsonElement element)
-    {
-        if (element.ValueKind == JsonValueKind.True) return true;
-        if (element.ValueKind == JsonValueKind.False) return false;
-        if (element.ValueKind != JsonValueKind.String) return null;
-        string value = (element.GetString() ?? string.Empty).Trim().ToLowerInvariant();
-        if (value == "true" || value == "yes") return true;
-        if (value == "false" || value == "no") return false;
-        return null;
     }
 }

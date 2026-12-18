@@ -41,6 +41,33 @@ public class WorkToolsTests
     }
 
     [Test]
+    public void SocialSkillNameFallsBackToWardenWorkType()
+    {
+        _world.WorkTypes = [.. _world.WorkTypes, new Game.DefInfo("Warden", "warden")];
+        _world.Colonists[0].WorkPriorities = [.. _world.Colonists[0].WorkPriorities, new Game.WorkPriorityInfo { WorkTypeDefName = "Warden", Label = "warden", Priority = 3 }];
+        string text = _tools.SetWorkPriorities("Ali:Social=2");
+
+        Assert.That(text, Does.StartWith("Set "));
+        Assert.That(_world.Calls, Does.Contain("SetWorkPriority(101,Warden,2)"));
+    }
+
+    [Test]
+    public void ZeroingOutCoreWorkTypeForEveryoneAppendsWarning()
+    {
+        string text = _tools.SetWorkPriorities("Ali:construct=0; Bob:construct=0");
+
+        Assert.That(text, Does.StartWith("Set ").And.Contain("Warning: no colonist is now assigned to construct."));
+    }
+
+    [Test]
+    public void ZeroingOutCoreWorkTypeForOneColonistDoesNotWarnWhenAnotherCoversIt()
+    {
+        string text = _tools.SetWorkPriorities("Ali:construct=0");
+
+        Assert.That(text, Is.EqualTo("Set Ali's construct priority 3 -> 0."));
+    }
+
+    [Test]
     public void UnknownWorkTypeWithoutSkillAliasStillFails()
     {
         Assert.That(_tools.SetWorkPriorities("Ali:Shooting=1"), Does.StartWith("Error:").And.Contain("work type"));

@@ -221,7 +221,7 @@ public class ScriptToolsTests
     [Test]
     public async Task AutoModeClassifiesMultiActionScriptInOneCall()
     {
-        var checker = new CountingRiskChecker(new RiskVerdict { Risky = false, Authorized = true, Source = "decision" });
+        var checker = new CountingRiskChecker(new RiskVerdict { Risky = false, Source = "decision" });
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
         var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
@@ -265,7 +265,7 @@ public class ScriptToolsTests
     [Test]
     public async Task AutoModeBatchHighRiskUnauthorizedQueuesConfirmation()
     {
-        var checker = new CountingRiskChecker(new RiskVerdict { Risky = true, Authorized = false, Reason = "too destructive" });
+        var checker = new CountingRiskChecker(new RiskVerdict { Risky = true, Reason = "too destructive" });
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
         var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);
@@ -282,7 +282,7 @@ public class ScriptToolsTests
     [Test]
     public async Task AutoModeBatchFallsBackToPerStepForDynamicStateTools()
     {
-        var checker = new CountingRiskChecker(new RiskVerdict { Risky = false, Authorized = true, Reason = "safe" });
+        var checker = new CountingRiskChecker(new RiskVerdict { Risky = false, Reason = "safe" });
         var gate = new ConfirmationGate(() => AgentMode.Auto);
         var registry = new AgentToolRegistry(_world, _transcript, undo: null, gate, classifier: checker);
         var tools = new ScriptTools(() => registry.Select(ToolPermissions.All), registry.Outputs, gate: gate, classifier: checker, transcript: _transcript);

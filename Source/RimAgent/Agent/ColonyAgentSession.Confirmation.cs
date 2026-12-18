@@ -53,6 +53,7 @@ public sealed partial class ColonyAgentSession
             int executed = await ConfirmGate.ApprovePendingAsync(cancellationToken, rememberForSession);
             Undo.EndFrame(text + " (confirmed)");
             _pendingConfirmation = null;
+            _pendingConfirmationPreviews = [];
             _pendingGoalObjective = null;
             string summary = string.Create(CultureInfo.InvariantCulture, $"Executed {executed} confirmed command(s).");
             if (rememberForSession) summary += " Those tools will not ask again this session.";
@@ -68,6 +69,7 @@ public sealed partial class ColonyAgentSession
             if (remaining == 0)
             {
                 _pendingConfirmation = null;
+                _pendingConfirmationPreviews = [];
                 _pendingGoalObjective = null;
             }
             string failure = string.Create(CultureInfo.InvariantCulture, $"Confirmation stopped after {executed} command(s); {remaining} command(s) still await confirmation. ") +
@@ -117,6 +119,7 @@ public sealed partial class ColonyAgentSession
         string instruction = _pendingConfirmation;
         int instructionId = Transcript.CurrentInstructionId;
         _pendingConfirmation = null;
+        _pendingConfirmationPreviews = [];
         _pendingGoalObjective = null;
         ConfirmGate.DiscardPendingApprovals();
         Transcript.Add(new TranscriptEntry

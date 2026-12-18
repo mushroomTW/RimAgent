@@ -257,23 +257,68 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         _ => null
     };
 
-    private ValueTask<object?> InvokeThroughGateAsync(AIFunctionArguments arguments, TranscriptEntry entry, string callKey, RiskVerdict? batchVerdict, CancellationToken cancellationToken)
+    private async ValueTask<object?> InvokeThroughGateAsync(AIFunctionArguments arguments, TranscriptEntry entry, string callKey, RiskVerdict? batchVerdict, CancellationToken cancellationToken)
     {
-        if (MissingArguments(arguments) is { } missing) return new ValueTask<object?>(missing);
-        if (TextForNumberArgument(arguments) is { } mistyped) return new ValueTask<object?>(mistyped);
+        if (MissingArguments(arguments) is { } missing) return missing;
+        if (TextForNumberArgument(arguments) is { } mistyped) return mistyped;
+        object? result;
         if (_gate != null && _gate.RequiresExplicitConfirmation(Name, callKey))
         {
-            return new ValueTask<object?>(InvokeExplicitConfirmationAsync(_gate, arguments, cancellationToken));
+            result = await InvokeExplicitConfirmationAsync(_gate, arguments, cancellationToken);
         }
-        if (_gate != null && _classifier != null && _gate.NeedsClassification(_risk, Name, callKey))
+        else if (_gate != null && _classifier != null && _gate.NeedsClassification(_risk, Name, callKey))
         {
-            if (batchVerdict != null)
-            {
-                return new ValueTask<object?>(ExecuteBatchApprovedAsync(_gate, batchVerdict, arguments, entry, cancellationToken));
-            }
-            return new ValueTask<object?>(InvokeClassifiedAsync(_gate, _classifier, arguments, entry, cancellationToken));
+            result = batchVerdict != null
+                ? await ExecuteBatchApprovedAsync(_gate, batchVerdict, arguments, entry, cancellationToken)
+                : await InvokeClassifiedAsync(_gate, _classifier, arguments, entry, cancellationToken);
         }
-        return base.InvokeCoreAsync(arguments, cancellationToken);
+        else
+        {
+            result = await base.InvokeCoreAsync(arguments, cancellationToken);
+        }
+        return await ResolveInteractiveIfNeededAsync(arguments, entry, callKey, result, cancellationToken);
+    }
+
+    private async Task<object?> ResolveInteractiveIfNeededAsync(
+        AIFunctionArguments arguments,
+        TranscriptEntry entry,
+        string callKey,
+        object? result,
+        CancellationToken cancellationToken)
+    {
+        if (_gate == null || !_gate.IsInteractiveNow) return result;
+        string text = result?.ToString() ?? string.Empty;
+        if (!text.StartsWith(ToolText.ConfirmationPrefix, StringComparison.Ordinal)) return result;
+
+        bool highRisk = string.Equals(entry.RiskCheck, "high", StringComparison.Ordinal);
+        ConfirmationDecision decision = await _gate.WaitForInteractiveDecisionAsync(Name, text, highRisk, cancellationToken);
+        if (decision == ConfirmationDecision.Reject)
+        {
+            return ToolText.Error("the player rejected this action: " + ToolText.StripConfirmationPrefix(text));
+        }
+
+        string? notReady = _world.GetNotReadyReason(requiresMap: _requiresMap);
+        if (notReady != null)
+        {
+            return ToolText.Error($"the game cannot run tools right now ({notReady}). Tell the player and stop.");
+        }
+
+        _gate.ForceExecute();
+        try
+        {
+            object? executed = await base.InvokeCoreAsync(arguments, cancellationToken);
+            string executedText = executed?.ToString() ?? string.Empty;
+            if (decision == ConfirmationDecision.ApproveAndRemember
+                && !executedText.StartsWith(ToolText.ErrorPrefix, StringComparison.Ordinal))
+            {
+                _gate.RememberApproved(Name, callKey);
+            }
+            return executed;
+        }
+        finally
+        {
+            _gate.ClearForce();
+        }
     }
 
     private string RecordResult(object? result, AIFunctionArguments arguments, TranscriptEntry entry, string callKey)
@@ -398,7 +443,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         gate.ForceExecute();
         try
         {
-            return AppendUnrequestedNote(await base.InvokeCoreAsync(arguments, cancellationToken), verdict);
+            return await base.InvokeCoreAsync(arguments, cancellationToken);
         }
         finally
         {
@@ -444,22 +489,12 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         gate.ForceExecute();
         try
         {
-            return AppendUnrequestedNote(await base.InvokeCoreAsync(arguments, cancellationToken), verdict);
+            return await base.InvokeCoreAsync(arguments, cancellationToken);
         }
         finally
         {
             gate.ClearForce();
         }
-    }
-
-    private static object? AppendUnrequestedNote(object? result, RiskVerdict verdict)
-    {
-        if (verdict.Authorized || verdict.Failed || verdict.Risky) return result;
-        string note = string.IsNullOrEmpty(verdict.Reason)
-            ? "action went beyond the literal instruction"
-            : verdict.Reason;
-        return (result?.ToString() ?? string.Empty)
-            + "\n[Auto-mode note: executed as low-risk, though classifier noted: " + note + ". Stay aligned with the player's intent.]";
     }
 
     private async Task<object?> InvokePreviewAsync(ConfirmationGate gate, AIFunctionArguments arguments, CancellationToken cancellationToken)
@@ -475,12 +510,10 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         }
     }
 
-    /// <summary>紀錄用的風險標籤；低風險但玩家沒要求的擋下理由跟「危險」不同，要分得出來。</summary>
     internal static string RiskCheckLabel(RiskVerdict verdict)
     {
         if (verdict.Failed) return "unavailable";
-        if (verdict.Risky) return "high";
-        return verdict.Authorized ? "low" : "unrequested";
+        return verdict.Risky ? "high" : "low";
     }
 
     /// <summary>把這次呼叫期間遊戲記錄的錯誤附在結果後面；工具回成功只代表命令送進遊戲，隨後噴的錯（例如藍圖放下後的例外）模型否則看不到。預覽同樣會附，它也在主線程跑過遊戲程式碼。</summary>
