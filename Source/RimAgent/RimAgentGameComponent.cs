@@ -819,7 +819,6 @@ public partial class RimAgentGameComponent : GameComponent
             });
         session.Reasoning = settings.reasoning;
         session.ReasoningRouting = settings.reasoningRouting;
-        session.ConfirmAutonomousMajor = () => settings.confirmAutonomousMajor;
         if (settings.ClearMissingModels(ModelSlots.ConfiguredModels()))
         {
             try { settings.Write(); }

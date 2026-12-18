@@ -181,8 +181,6 @@
   <RimAgent.Settings.AutonomousCareTip>Respond to events and periodically review the colony. The current execution mode and tool category switches still apply.</RimAgent.Settings.AutonomousCareTip>
   <RimAgent.Settings.AutoTimeSpeed>Speed up when nothing is happening</RimAgent.Settings.AutoTimeSpeed>
   <RimAgent.Settings.AutoTimeSpeedTip>When on, speeds the game up while there are no hostiles, fires or medical emergencies (the decision model picks how fast; without one it uses Fast) and drops back to Normal the moment something happens. It never touches the game while you have it paused, and backs off for 5 minutes after you change the speed yourself. Not applied while the Agent is running. Off by default.</RimAgent.Settings.AutoTimeSpeedTip>
-  <RimAgent.Settings.ConfirmAutonomousMajor>Ask me before big actions</RimAgent.Settings.ConfirmAutonomousMajor>
-  <RimAgent.Settings.ConfirmAutonomousMajorTip>In Execute mode, proactive actions marked as major by their tool wait for confirmation. Full access ignores this setting; Confirm mode still confirms every action.</RimAgent.Settings.ConfirmAutonomousMajorTip>
   <RimAgent.Settings.AutoCooldownTip>Minimum wait time between two autonomous runs. Set to 0 to completely disable cooldown and react immediately to events and cycles.</RimAgent.Settings.AutoCooldownTip>
   <RimAgent.Settings.FrameworkNote>AI keys and which AI to use are in the RimLLM settings.</RimAgent.Settings.FrameworkNote>
 
@@ -341,7 +339,6 @@
   <RimAgent.Settings.Section2Title>Autonomous care</RimAgent.Settings.Section2Title>
   <RimAgent.Settings.Section2Hint>Handles raids, fires and injuries without being asked.</RimAgent.Settings.Section2Hint>
   <RimAgent.Settings.AutonomousCareDesc>Still limited by the permissions above.</RimAgent.Settings.AutonomousCareDesc>
-  <RimAgent.Settings.ConfirmAutonomousMajorDesc>Like trading, releasing prisoners, surgery, deconstructing, attacking. Recommended for new players.</RimAgent.Settings.ConfirmAutonomousMajorDesc>
   <RimAgent.Settings.AutoTimeSpeedDesc>Goes back to normal speed right away on enemies, fires or someone needing first aid.</RimAgent.Settings.AutoTimeSpeedDesc>
   <RimAgent.Settings.CooldownQuestion>How often may it act on its own?</RimAgent.Settings.CooldownQuestion>
   <RimAgent.Settings.CooldownNow>Any time</RimAgent.Settings.CooldownNow>

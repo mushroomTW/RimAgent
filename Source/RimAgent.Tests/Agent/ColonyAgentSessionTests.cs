@@ -38,12 +38,11 @@ public class ColonyAgentSessionTests
         return new ColonyAgentSession(_client, _world, () => _permissions, maxSteps, () => AgentMode.Autonomous);
     }
 
-    [TestCase(AgentMode.Execute, false, false, true)]
-    [TestCase(AgentMode.Execute, true, false, false)]
-    [TestCase(AgentMode.Execute, true, true, true)]
-    [TestCase(AgentMode.Confirm, true, false, true)]
-    [TestCase(AgentMode.Autonomous, true, true, false)]
-    public async Task MajorChoiceFollowsModeAndProactiveConfirmation(AgentMode mode, bool proactive, bool confirmMajor, bool blocked)
+    [TestCase(AgentMode.Execute, false, true)]
+    [TestCase(AgentMode.Execute, true, true)]
+    [TestCase(AgentMode.Confirm, true, true)]
+    [TestCase(AgentMode.Autonomous, true, false)]
+    public async Task MajorChoiceFollowsMode(AgentMode mode, bool proactive, bool blocked)
     {
         _world.PendingChoices.Add(new PendingChoiceInfo
         {
@@ -51,10 +50,7 @@ public class ColonyAgentSessionTests
             Options = [new ChoiceOptionInfo { Number = 1, Text = "Accept" }]
         });
         _client.CallTool("choose_option", new { choiceId = "letter-12", option = 1 }).Reply("done");
-        var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => mode)
-        {
-            ConfirmAutonomousMajor = () => confirmMajor
-        };
+        var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => mode);
 
         await session.SendAsync("Handle the choice", autonomous: proactive);
 

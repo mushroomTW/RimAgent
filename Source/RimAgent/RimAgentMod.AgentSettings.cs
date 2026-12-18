@@ -248,8 +248,6 @@ public partial class RimAgentMod
         if (careWasEnabled && !settings.autonomousCare) RimAgentGameComponent.Instance?.DisableAutonomousCare();
         if (!settings.autonomousCare) return;
 
-        DrawAgentToggleRow(listing, ref settings.confirmAutonomousMajor, "RimAgent.Settings.ConfirmAutonomousMajor".Translate(),
-            "RimAgent.Settings.ConfirmAutonomousMajorDesc".Translate(), "RimAgent.Settings.ConfirmAutonomousMajorTip".Translate(), SubIndent);
         DrawAgentToggleRow(listing, ref settings.autoTimeSpeed, "RimAgent.Settings.AutoTimeSpeed".Translate(),
             "RimAgent.Settings.AutoTimeSpeedDesc".Translate(), "RimAgent.Settings.AutoTimeSpeedTip".Translate(), SubIndent);
 

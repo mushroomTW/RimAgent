@@ -76,7 +76,7 @@ A single execution mode configuration governs the autonomy and safety boundaries
 | Mode | Behavior |
 | --- | --- |
 | **Confirm** | Read-only queries run immediately. Any command altering game state generates a preview and awaits explicit player approval. |
-| **Execute** | Routine commands execute immediately; high-impact commands (such as surgery, trade, or caravans) require confirmation. Proactive care major actions follow a dedicated setting. |
+| **Execute** | Routine commands execute immediately; high-impact commands (such as surgery, trade, or caravans) require confirmation, including during proactive care. |
 | **Auto** | Each command is evaluated beforehand by a secondary classifier model or decision model for risk and player intent. Low-risk, explicitly requested actions proceed automatically; high-risk, unrequested, or ambiguous actions are rejected with a clear explanation, **without generating confirmation prompts**. Classifier model and reasoning are customizable under Model Roles. |
 | **Full access** | All enabled tools (including MCP) execute directly without execution-mode gates. Category permission toggles remain in effect. |
 
@@ -85,7 +85,7 @@ A single execution mode configuration governs the autonomy and safety boundaries
 - **Confirm / Discard:** Approving a preview executes the exact captured tool call and arguments without querying the model again, preventing unintended repeated executions. Discarding or submitting a new prompt clears pending calls.
 - **Failure Gating:** If a confirmed command in a multi-step sequence fails, subsequent pending commands remain paused awaiting re-confirmation. The failed command is removed from the queue (as partial game-state mutations may have occurred), and the log indicates completed versus remaining operations.
 - **Always Allow (Session Whitelist):** In Confirm mode, eligible tools can be whitelisted by name for the remainder of the game session. This whitelist resets upon `/clear` or restarting RimWorld and is never written to saves. It never applies to `mcp_call_tool` or generic UI interactors (`use_gizmo`, `use_right_click_option`, `choose_option`).
-- **MCP Invocations:** In Confirm and Execute modes, MCP calls require explicit player approval. In Auto mode, they are evaluated by the safety classifier. In Full access mode, enabled MCP tools execute directly. Proactive care in Execute mode obeys the major-action confirmation setting.
+- **MCP Invocations:** In Confirm and Execute modes, MCP calls require explicit player approval. In Auto mode, they are evaluated by the safety classifier. In Full access mode, enabled MCP tools execute directly.
 
 > [!WARNING]
 > Combat commands experience several seconds of latency due to LLM round-trip inference. They are designed for macro-level positioning, rally points, and tactical retreats rather than split-second micro-control.
@@ -110,7 +110,7 @@ Configure a dedicated decision model in **RimLLM's Decision tab** to delegate hi
 
 ## Autonomy (Autonomous Mode)
 
-Enable **proactive care** in mod settings to allow the agent to monitor events and maintain the colony in the background, strictly adhering to the selected execution mode. In Execute mode, major proactive actions execute without confirmation by default; enable the dedicated confirmation setting to review them. Full access always executes enabled tools directly. Confirm mode always requires approval for every action.
+Enable **proactive care** in mod settings to allow the agent to monitor events and maintain the colony in the background, strictly adhering to the selected execution mode. In Execute mode, routine proactive actions execute immediately while major ones wait for confirmation. Full access always executes enabled tools directly. Confirm mode always requires approval for every action.
 
 Major actions are determined by static risk metadata on each tool (including trade, surgery, generic gizmos, and MCP calls) rather than dynamic LLM estimation.
 

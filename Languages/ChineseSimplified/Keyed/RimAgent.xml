@@ -181,8 +181,6 @@
   <RimAgent.Settings.AutonomousCareTip>按事件与定期巡查主动处理殖民地，仍遵守当前执行模式和工具类别开关。</RimAgent.Settings.AutonomousCareTip>
   <RimAgent.Settings.AutoTimeSpeed>没事的时候自动快进</RimAgent.Settings.AutoTimeSpeed>
   <RimAgent.Settings.AutoTimeSpeedTip>开启后，没有敌人、火灾与急诊时自动加速（要开几倍由决策模型判断，没设置决策模型就用加速）；一出事立刻降回正常。你自己改速度或暂停时不会介入，改速度后 5 分钟内也不会调整。Agent 运行中不会调整。默认关闭。</RimAgent.Settings.AutoTimeSpeedTip>
-  <RimAgent.Settings.ConfirmAutonomousMajor>做大事之前先问我</RimAgent.Settings.ConfirmAutonomousMajor>
-  <RimAgent.Settings.ConfirmAutonomousMajorTip>在执行模式中，依据工具的固定风险标记判断重大操作并等待确认。完整权限模式不受此设置限制；确认模式仍确认所有操作。</RimAgent.Settings.ConfirmAutonomousMajorTip>
   <RimAgent.Settings.AutoCooldownTip>两次自主任务之间的最短等待时间。设为 0 代表完全关闭冷却，事件或周期到达立即反应。</RimAgent.Settings.AutoCooldownTip>
   <RimAgent.Settings.FrameworkNote>AI 密钥、要用哪家 AI，都在 RimLLM 的设置里。</RimAgent.Settings.FrameworkNote>
 
@@ -341,7 +339,6 @@
   <RimAgent.Settings.Section2Title>自动看家</RimAgent.Settings.Section2Title>
   <RimAgent.Settings.Section2Hint>袭击、火灾、有人受伤时，不用你开口就自己处理。</RimAgent.Settings.Section2Hint>
   <RimAgent.Settings.AutonomousCareDesc>仍遵守权限设置。</RimAgent.Settings.AutonomousCareDesc>
-  <RimAgent.Settings.ConfirmAutonomousMajorDesc>例如买卖、释放囚犯、手术、拆除、攻击。新手建议勾选。</RimAgent.Settings.ConfirmAutonomousMajorDesc>
   <RimAgent.Settings.AutoTimeSpeedDesc>一有敌人、火灾或有人要急救，就会马上变回正常速度。</RimAgent.Settings.AutoTimeSpeedDesc>
   <RimAgent.Settings.CooldownQuestion>它多久可以自己动一次手？</RimAgent.Settings.CooldownQuestion>
   <RimAgent.Settings.CooldownNow>随时</RimAgent.Settings.CooldownNow>

@@ -231,7 +231,7 @@ public sealed partial class ColonyAgentSession
         AddUserTranscriptEntryIfEcho(echo, options, transcriptText ?? text, instructionId);
         options.OnAccepted?.Invoke();
         Undo.BeginFrame();
-        ConfirmGate.BeginToolBudget(options.MaxToolSteps, options.Autonomous, ConfirmAutonomousMajor?.Invoke() == true, options.InteractiveConfirmation);
+        ConfirmGate.BeginToolBudget(options.MaxToolSteps, options.Autonomous, options.InteractiveConfirmation);
         ApplyRunStepLimit(options.MaxToolSteps);
         // 緊接 try 才開檔：中間若有例外就沒人關檔。
         BeginRunLog(new RunLogHeader

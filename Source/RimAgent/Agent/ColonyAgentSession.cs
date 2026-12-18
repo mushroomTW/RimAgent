@@ -355,8 +355,6 @@ public sealed partial class ColonyAgentSession
 
     public AgentActivityTracker Activity { get; } = new AgentActivityTracker();
 
-    public Func<bool>? ConfirmAutonomousMajor { get; set; }
-
     public WorkUndoStack Undo { get; }
 
     public CombatAutopilot Autopilot { get; }

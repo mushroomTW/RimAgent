@@ -128,12 +128,6 @@ internal static class MemoryTools
             {
                 return new ValueTask<object?>(ToolText.Error("Cannot directly modify reserved memory index or description files."));
             }
-            if (MemoryScopes.IsGlobal(file) && _gate != null && _gate.RequiresGlobalMemoryConfirmation())
-            {
-                string preview = Preview(arguments);
-                _gate.NoteBlocked(preview);
-                return new ValueTask<object?>(ToolText.ConfirmationPrefix + preview);
-            }
             string? blocked = ToolText.Blocked(_gate, Preview(arguments));
             return blocked != null
                 ? new ValueTask<object?>(blocked)

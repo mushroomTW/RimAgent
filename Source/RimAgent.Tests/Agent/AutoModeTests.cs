@@ -528,13 +528,13 @@ public partial class AutoModeTests
     public void TieredAutoClassificationExemptsRoutineSafeToolsButProtectsExceptions()
     {
         var gate = new ConfirmationGate(() => AgentMode.Auto);
-        Assert.That(gate.NeedsClassification(ToolRisk.Query, "list_colonists"), Is.False);
-        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "wait_for_time"), Is.False);
-        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "set_work_priorities"), Is.False);
-        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "file_memory_write", arguments: new Dictionary<string, object> { ["fileName"] = "preferences.md" }), Is.False);
-        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "file_memory_write", arguments: new Dictionary<string, object> { ["fileName"] = "global_preferences.md" }), Is.True);
-        Assert.That(gate.NeedsClassification(ToolRisk.Safe, "web_fetch"), Is.True);
-        Assert.That(gate.NeedsClassification(ToolRisk.Confirm, "execute_trade"), Is.True);
+        Assert.That(gate.Decide(ToolRisk.Query, "list_colonists", hasClassifier: true), Is.Not.EqualTo(GateAction.Classify));
+        Assert.That(gate.Decide(ToolRisk.Safe, "wait_for_time", hasClassifier: true), Is.Not.EqualTo(GateAction.Classify));
+        Assert.That(gate.Decide(ToolRisk.Safe, "set_work_priorities", hasClassifier: true), Is.Not.EqualTo(GateAction.Classify));
+        Assert.That(gate.Decide(ToolRisk.Safe, "file_memory_write", arguments: new Dictionary<string, object> { ["fileName"] = "preferences.md" }, hasClassifier: true), Is.Not.EqualTo(GateAction.Classify));
+        Assert.That(gate.Decide(ToolRisk.Safe, "file_memory_write", arguments: new Dictionary<string, object> { ["fileName"] = "global_preferences.md" }, hasClassifier: true), Is.EqualTo(GateAction.Classify));
+        Assert.That(gate.Decide(ToolRisk.Safe, "web_fetch", hasClassifier: true), Is.EqualTo(GateAction.Classify));
+        Assert.That(gate.Decide(ToolRisk.Confirm, "execute_trade", hasClassifier: true), Is.EqualTo(GateAction.Classify));
     }
 
     [Test]

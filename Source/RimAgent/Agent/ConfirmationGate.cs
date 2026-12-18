@@ -57,7 +57,6 @@ public sealed class ConfirmationGate
     // -1 代表本輪不限制；自主排程器會在送出前設成當日剩餘工具額度。
     private int _remainingToolCalls = -1;
     private bool _autonomousRun;
-    private bool _confirmAutonomousMajor;
     private bool _interactiveConfirmation;
     private int _consecutiveAutoBlocks;
     private int _totalAutoBlocks;
@@ -113,18 +112,55 @@ public sealed class ConfirmationGate
     public bool AllowCommands()
     {
         InvocationState? invocation = _invocation.Value;
-        if (invocation?.Forced.HasValue == true) return invocation.Forced.Value;
-        return _mode() switch
-        {
-            AgentMode.Confirm => invocation?.Risk == ToolRisk.Query || IsApprovedForSession(invocation?.ToolName, invocation?.CallKey),
-            AgentMode.Auto => invocation != null && (!invocation.ClassifyInAuto
-                || IsApprovedForSession(invocation.ToolName, invocation.CallKey)),
-            AgentMode.Execute => invocation != null && (invocation.Risk != ToolRisk.Confirm
-                                || (_autonomousRun && !_confirmAutonomousMajor)
-                                || IsApprovedForSession(invocation.ToolName, invocation.CallKey)),
-            AgentMode.Autonomous => true,
-            _ => false,
-        };
+        if (invocation?.Forced is bool forced) return forced;
+        if (invocation == null) return _mode() == AgentMode.Autonomous;
+        return Decide(invocation, hasClassifier: false) == GateAction.Run;
+    }
+
+    internal GateAction Decide(
+        ToolRisk risk,
+        string? toolName,
+        string? callKey = null,
+        IDictionary<string, object?>? arguments = null,
+        bool hasClassifier = false)
+    {
+        return DecideCore(
+            risk,
+            toolName,
+            callKey,
+            AgentToolRegistry.RequiresAutoClassification(risk, toolName, arguments),
+            MemoryTools.IsGlobalMemoryWrite(toolName, arguments),
+            hasClassifier);
+    }
+
+    private GateAction Decide(InvocationState invocation, bool hasClassifier)
+    {
+        return DecideCore(
+            invocation.Risk,
+            invocation.ToolName,
+            invocation.CallKey,
+            invocation.ClassifyInAuto,
+            invocation.IsGlobalMemoryWrite,
+            hasClassifier);
+    }
+
+    private GateAction DecideCore(
+        ToolRisk risk,
+        string? toolName,
+        string? callKey,
+        bool classifyInAuto,
+        bool globalMemoryWrite,
+        bool hasClassifier)
+    {
+        return GatePolicy.Decide(new GateInput(
+            Mode: _mode(),
+            Risk: risk,
+            ClassifyInAuto: classifyInAuto,
+            GlobalMemoryWrite: globalMemoryWrite,
+            Approved: IsApproved(toolName, callKey, globalMemoryWrite),
+            AutoPaused: IsAutoPaused,
+            Interactive: IsInteractiveNow,
+            HasClassifier: hasClassifier));
     }
 
     public void NoteBlocked(string? preview)
@@ -273,7 +309,12 @@ public sealed class ConfirmationGate
 
     internal bool IsApprovedForSession(string? toolName, string? callKey = null)
     {
-        if (IsCurrentGlobalMemoryWrite || string.IsNullOrEmpty(toolName)) return false;
+        return IsApproved(toolName, callKey, IsCurrentGlobalMemoryWrite);
+    }
+
+    private bool IsApproved(string? toolName, string? callKey, bool globalMemoryWrite)
+    {
+        if (globalMemoryWrite || string.IsNullOrEmpty(toolName)) return false;
         lock (_gate)
         {
             return _sessionApproved.Contains(toolName)
@@ -299,13 +340,12 @@ public sealed class ConfirmationGate
         }
     }
 
-    internal void BeginToolBudget(int? maximumCalls, bool autonomousRun = false, bool confirmAutonomousMajor = false, bool interactiveConfirmation = false)
+    internal void BeginToolBudget(int? maximumCalls, bool autonomousRun = false, bool interactiveConfirmation = false)
     {
         lock (_gate)
         {
             _remainingToolCalls = maximumCalls.HasValue ? Math.Max(0, maximumCalls.Value) : -1;
             _autonomousRun = autonomousRun;
-            _confirmAutonomousMajor = confirmAutonomousMajor;
             _interactiveConfirmation = interactiveConfirmation && !autonomousRun;
             // 新的一句指令：失敗紀錄與分類器快取（由呼叫端另行清空）都不跨指令。
             _failedCalls.Clear();
@@ -318,7 +358,6 @@ public sealed class ConfirmationGate
         {
             _remainingToolCalls = -1;
             _autonomousRun = false;
-            _confirmAutonomousMajor = false;
             _interactiveConfirmation = false;
         }
     }
@@ -407,19 +446,6 @@ public sealed class ConfirmationGate
         return (toolName ?? string.Empty) + "\n" + (arguments ?? string.Empty);
     }
 
-    internal bool RequiresExplicitConfirmation(string? toolName, string? callKey = null)
-    {
-        return string.Equals(toolName, "mcp_call_tool", StringComparison.Ordinal)
-            && _mode() is AgentMode.Confirm or AgentMode.Execute
-            && !IsApprovedForSession(toolName, callKey);
-    }
-
-    internal bool RequiresGlobalMemoryConfirmation()
-    {
-        return !IsForceExecuting && _mode() is AgentMode.Confirm or AgentMode.Execute;
-    }
-
-    internal bool IsForceExecuting => _invocation.Value?.Forced == true;
 
     internal bool TryTripAutoBlockLimit()
     {
@@ -459,14 +485,6 @@ public sealed class ConfirmationGate
         }
     }
 
-    internal bool NeedsClassification(ToolRisk risk, string? toolName = null, string? callKey = null, IDictionary<string, object?>? arguments = null)
-    {
-        bool globalMemoryWrite = _invocation.Value?.IsGlobalMemoryWrite ?? MemoryTools.IsGlobalMemoryWrite(toolName, arguments);
-        return _mode() == AgentMode.Auto
-            && !IsAutoPaused
-            && AgentToolRegistry.RequiresAutoClassification(risk, toolName, arguments)
-            && (!IsApprovedForSession(toolName, callKey) || globalMemoryWrite);
-    }
 
     internal void BeginInvocation(string? toolName, ToolRisk risk, string? callKey = null, IDictionary<string, object?>? arguments = null)
     {

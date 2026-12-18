@@ -98,8 +98,6 @@ public class RimAgentSettings : ModSettings
 
     public int autonomousCooldownMinutes = DefaultCooldownMinutes;
     public bool autonomousCare = false;
-    /// <summary>新安裝預設開啟；Scribe 預設值見 <see cref="ExposeData"/>。</summary>
-    public bool confirmAutonomousMajor = true;
     public bool autoTimeSpeed = false;
     public bool layouts = true;
     /// <summary>框架查不出模型是否支援圖片輸入（<c>RimLLMProvider.SupportsVision</c> 回傳 null）時才採用的手動設定；不支援圖片的模型收到圖片會直接報錯。</summary>
@@ -223,7 +221,6 @@ public class RimAgentSettings : ModSettings
         allowByCategory = fresh.allowByCategory;
         autonomousCooldownMinutes = fresh.autonomousCooldownMinutes;
         autonomousCare = fresh.autonomousCare;
-        confirmAutonomousMajor = fresh.confirmAutonomousMajor;
         autoTimeSpeed = fresh.autoTimeSpeed;
         promptSuggestions = fresh.promptSuggestions;
         runRecap = fresh.runRecap;
@@ -334,8 +331,6 @@ public class RimAgentSettings : ModSettings
         Scribe_Values.Look(ref a2aToken, "a2aToken", string.Empty);
         Scribe_Values.Look(ref autonomousCooldownMinutes, "autonomousCooldownMinutes", DefaultCooldownMinutes);
         Scribe_Values.Look(ref autonomousCare, "autonomousCare", defaultValue: false);
-        // 同上：舊版預設為關，Scribe 預設值維持 false，老玩家升級後不變。
-        Scribe_Values.Look(ref confirmAutonomousMajor, "confirmAutonomousMajor", defaultValue: false);
         Scribe_Values.Look(ref autoTimeSpeed, "autoTimeSpeed", defaultValue: false);
         Scribe_Values.Look(ref layouts, "layouts", defaultValue: true);
         Scribe_Values.Look(ref imageInput, "imageInput", defaultValue: false);

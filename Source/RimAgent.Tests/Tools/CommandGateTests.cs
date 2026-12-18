@@ -223,17 +223,6 @@ public class CommandGateTests
         Assert.That(world.Calls, Is.Empty);
     }
 
-    [TestCase(AgentMode.Autonomous, "mcp_call_tool", false)]
-    [TestCase(AgentMode.Confirm, "mcp_call_tool", true)]
-    [TestCase(AgentMode.Execute, "mcp_call_tool", true)]
-    [TestCase(AgentMode.Auto, "mcp_call_tool", false)]
-    [TestCase(AgentMode.Confirm, "set_work_priorities", false)]
-    public void RequiresExplicitConfirmationTests(AgentMode mode, string toolName, bool expected)
-    {
-        var gate = new ConfirmationGate(() => mode);
-        Assert.That(gate.RequiresExplicitConfirmation(toolName), Is.EqualTo(expected));
-    }
-
     /// <summary>只記名稱太寬的工具（MCP、通用按鈕）按「不再問」後只放行完全相同的呼叫；一般工具照舊記名稱。</summary>
     [Test]
     public async Task RememberingMcpCoversOnlyTheExactCallAndGenericToolsAreNeverRemembered()
@@ -248,14 +237,14 @@ public class CommandGateTests
         Assert.That(gate.CanRememberPending, Is.True);
         await gate.ApprovePendingAsync(CancellationToken.None, rememberForSession: true);
 
-        Assert.That(gate.RequiresExplicitConfirmation("mcp_call_tool", "args={}, server=fetch, tool=fetch"), Is.False);
-        Assert.That(gate.RequiresExplicitConfirmation("mcp_call_tool", "args={}, server=fetch, tool=other"), Is.True);
+        Assert.That(gate.IsApprovedForSession("mcp_call_tool", "args={}, server=fetch, tool=fetch"), Is.True);
+        Assert.That(gate.IsApprovedForSession("mcp_call_tool", "args={}, server=fetch, tool=other"), Is.False);
         Assert.That(gate.IsApprovedForSession("mcp_call_tool"), Is.False, "不能變成整個 MCP 工具放行");
         Assert.That(gate.IsApprovedForSession(generic, "target=1"), Is.False, "按鈕編號會隨清單變動，同樣引數可能是別的動作");
         Assert.That(gate.IsApprovedForSession("set_schedule", "pawn=Bob"), Is.True, "一般工具照舊記名稱");
 
         gate.ClearSessionApprovals();
-        Assert.That(gate.RequiresExplicitConfirmation("mcp_call_tool", "args={}, server=fetch, tool=fetch"), Is.True);
+        Assert.That(gate.IsApprovedForSession("mcp_call_tool", "args={}, server=fetch, tool=fetch"), Is.False);
 
         gate.RegisterPendingApproval(generic, "target=1", _ => Task.FromResult<object>("ok"));
         Assert.That(gate.CanRememberPending, Is.False, "只有通用按鈕時不顯示「不再問」");
