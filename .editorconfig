@@ -102,6 +102,10 @@ dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 #### 第三方分析器 ####
 # S101（型別應為 PascalCase）：RimLLM 是品牌名稱，改成 RimLlm* 會破壞公開 API 與下游 Mod 相容性
 dotnet_diagnostic.S101.severity = none
+# 強制在建置時檢查認知複雜度、過多參數與重複字串（搭配 TreatWarningsAsErrors=true 阻斷建置）
+dotnet_diagnostic.S3776.severity = warning
+dotnet_diagnostic.S107.severity = warning
+dotnet_diagnostic.S1192.severity = warning
 
 # Meziantou.Analyzer：只關掉純風格或與既有慣例衝突的規則，其餘維持預設
 # MA0006（== 改 string.Equals）：對 string 而言 == 本來就是序數比較，改寫只增加雜訊
@@ -122,6 +126,13 @@ dotnet_diagnostic.MA0008.severity = none
 dotnet_diagnostic.MA0046.severity = none
 dotnet_diagnostic.MA0096.severity = none
 dotnet_diagnostic.MA0097.severity = none
+# 強制在建置時檢查非同步釋放、文化敏感字串、GeneratedRegex 與字串／集合效能寫法
+dotnet_diagnostic.MA0042.severity = warning
+dotnet_diagnostic.MA0076.severity = warning
+dotnet_diagnostic.MA0190.severity = warning
+dotnet_diagnostic.MA0001.severity = warning
+dotnet_diagnostic.MA0028.severity = warning
+dotnet_diagnostic.MA0089.severity = warning
 
 # 兩套分析器重複的規則只保留一條，避免同一處報兩次
 # 鎖改用 System.Threading.Lock：保留 MA0158，關閉 S9422

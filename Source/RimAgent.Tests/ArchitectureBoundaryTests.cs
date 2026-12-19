@@ -119,35 +119,38 @@ public partial class ArchitectureBoundaryTests
         int depth = 0;
         while (i < source.Length)
         {
-            char c = source[i];
             char next = i + 1 < source.Length ? source[i + 1] : '\0';
-            if (c == '/' && next == '/')
-            {
-                int end = source.IndexOf('\n', i);
-                i = Blank(source, i, end < 0 ? source.Length : end, result);
-            }
-            else if (c == '/' && next == '*')
-            {
-                int end = source.IndexOf("*/", i + 2, System.StringComparison.Ordinal);
-                i = Blank(source, i, end < 0 ? source.Length : end + 2, result);
-            }
-            else if (c == '"' || c == '\'' || ((c == '@' || c == '$') && (next == '"' || next == '@' || next == '$')))
-            {
-                i = AppendLiteral(source, i, result);
-            }
-            else if (stopAtCloseBrace && c == '}' && depth == 0)
-            {
-                return i;
-            }
-            else
-            {
-                if (c == '{') depth++;
-                else if (c == '}') depth--;
-                result.Append(c);
-                i++;
-            }
+            if (TrySkipCodeCommentOrLiteral(source, ref i, next, result)) continue;
+            if (stopAtCloseBrace && source[i] == '}' && depth == 0) return i;
+            if (source[i] == '{') depth++;
+            else if (source[i] == '}') depth--;
+            result.Append(source[i]);
+            i++;
         }
         return i;
+    }
+
+    private static bool TrySkipCodeCommentOrLiteral(string source, ref int i, char next, StringBuilder result)
+    {
+        char c = source[i];
+        if (c == '/' && next == '/')
+        {
+            int end = source.IndexOf('\n', i);
+            i = Blank(source, i, end < 0 ? source.Length : end, result);
+            return true;
+        }
+        if (c == '/' && next == '*')
+        {
+            int end = source.IndexOf("*/", i + 2, System.StringComparison.Ordinal);
+            i = Blank(source, i, end < 0 ? source.Length : end + 2, result);
+            return true;
+        }
+        if (c == '"' || c == '\'' || ((c == '@' || c == '$') && (next == '"' || next == '@' || next == '$')))
+        {
+            i = AppendLiteral(source, i, result);
+            return true;
+        }
+        return false;
     }
 
     /// <summary>字串或字元常值換成空白，插值洞交回 <see cref="AppendCode"/>；回傳常值結束後的位置。</summary>
@@ -172,47 +175,63 @@ public partial class ArchitectureBoundaryTests
             while (i + quotes < source.Length && source[i + quotes] == '"') quotes++;
         }
         i = Blank(source, start, i + quotes, result);
-        string closing = new(quote, quotes);
-        // 原始插值字串的洞要連續 dollars 個大括號；一般插值字串的 {{ 是跳脫。
-        int holeBraces = raw ? dollars : 1;
+        var spec = new LiteralSpec(quote, quotes, new string(quote, quotes), raw, verbatim, dollars, raw ? dollars : 1);
 
         while (i < source.Length)
         {
-            char c = source[i];
-            char next = i + 1 < source.Length ? source[i + 1] : '\0';
-            if (!raw && !verbatim && c == '\\')
-            {
-                i = Blank(source, i, Math.Min(i + 2, source.Length), result);
-            }
-            else if (!raw && verbatim && c == quote && next == quote)
-            {
-                i = Blank(source, i, i + 2, result);
-            }
-            else if (string.CompareOrdinal(source, i, closing, 0, quotes) == 0)
-            {
-                return Blank(source, i, i + quotes, result);
-            }
-            else if (!raw && !verbatim && c == '\n')
-            {
-                return i;
-            }
-            else if (dollars > 0 && !raw && c == '{' && next == '{')
-            {
-                i = Blank(source, i, i + 2, result);
-            }
-            else if (dollars > 0 && c == '{' && string.CompareOrdinal(source, i, new string('{', holeBraces), 0, holeBraces) == 0)
-            {
-                int run = 0;
-                while (i + run < source.Length && source[i + run] == '{') run++;
-                i = Blank(source, i, i + run, result);
-                i = AppendCode(source, i, result, stopAtCloseBrace: true);
-            }
-            else
-            {
-                i = Blank(source, i, i + 1, result);
-            }
+            if (TryConsumeLiteralTermination(source, ref i, spec, result, out int end))
+                return end;
+            i = AdvanceLiteralChar(source, i, spec, result);
         }
         return i;
+    }
+
+    private readonly record struct LiteralSpec(
+        char Quote, int Quotes, string Closing, bool Raw, bool Verbatim, int Dollars, int HoleBraces);
+
+    private static bool TryConsumeLiteralTermination(
+        string source, ref int i, LiteralSpec spec, StringBuilder result, out int end)
+    {
+        end = 0;
+        char c = source[i];
+        char next = i + 1 < source.Length ? source[i + 1] : '\0';
+        if (!spec.Raw && !spec.Verbatim && c == '\\')
+        {
+            i = Blank(source, i, Math.Min(i + 2, source.Length), result);
+            return false;
+        }
+        if (!spec.Raw && spec.Verbatim && c == spec.Quote && next == spec.Quote)
+        {
+            i = Blank(source, i, i + 2, result);
+            return false;
+        }
+        if (string.CompareOrdinal(source, i, spec.Closing, 0, spec.Quotes) == 0)
+        {
+            end = Blank(source, i, i + spec.Quotes, result);
+            return true;
+        }
+        if (!spec.Raw && !spec.Verbatim && c == '\n')
+        {
+            end = i;
+            return true;
+        }
+        return false;
+    }
+
+    private static int AdvanceLiteralChar(string source, int i, LiteralSpec spec, StringBuilder result)
+    {
+        char c = source[i];
+        char next = i + 1 < source.Length ? source[i + 1] : '\0';
+        if (spec.Dollars > 0 && !spec.Raw && c == '{' && next == '{')
+            return Blank(source, i, i + 2, result);
+        if (spec.Dollars > 0 && c == '{' && string.CompareOrdinal(source, i, new string('{', spec.HoleBraces), 0, spec.HoleBraces) == 0)
+        {
+            int run = 0;
+            while (i + run < source.Length && source[i + run] == '{') run++;
+            i = Blank(source, i, i + run, result);
+            return AppendCode(source, i, result, stopAtCloseBrace: true);
+        }
+        return Blank(source, i, i + 1, result);
     }
 
     private static int Blank(string source, int from, int to, StringBuilder result)

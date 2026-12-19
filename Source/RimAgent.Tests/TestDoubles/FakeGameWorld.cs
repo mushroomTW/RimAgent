@@ -236,8 +236,22 @@ internal sealed partial class FakeGameWorld : IGameWorld
         };
     }
 
-    public static ThingInfo MakeThing(int id, string defName, string label, ThingKind kind, int x, int z, bool playerOwned = false, bool harvestable = false)
+    [Flags]
+    public enum ThingOptions { None = 0, PlayerOwned = 1, Harvestable = 2 }
+
+    public static ThingInfo MakeThing(int id, string defName, string label, ThingKind kind, int x, int z, ThingOptions options = ThingOptions.None)
     {
-        return new ThingInfo { Id = id, DefName = defName, Label = label, Kind = kind, X = x, Z = z, PlayerOwned = playerOwned, Harvestable = harvestable, Designations = new List<string>() };
+        return new ThingInfo
+        {
+            Id = id,
+            DefName = defName,
+            Label = label,
+            Kind = kind,
+            X = x,
+            Z = z,
+            PlayerOwned = options.HasFlag(ThingOptions.PlayerOwned),
+            Harvestable = options.HasFlag(ThingOptions.Harvestable),
+            Designations = new List<string>()
+        };
     }
 }

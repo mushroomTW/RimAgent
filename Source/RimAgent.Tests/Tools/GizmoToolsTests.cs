@@ -16,7 +16,7 @@ public class GizmoToolsTests
     public void SetUp()
     {
         _world = new FakeGameWorld();
-        _world.Things.Add(FakeGameWorld.MakeThing(40, "Ship_ComputerCore", "ship computer core", ThingKind.Building, 10, 10, playerOwned: true));
+        _world.Things.Add(FakeGameWorld.MakeThing(40, "Ship_ComputerCore", "ship computer core", ThingKind.Building, 10, 10, FakeGameWorld.ThingOptions.PlayerOwned));
         _world.Things.Add(FakeGameWorld.MakeThing(41, "Steel", "steel", ThingKind.Item, 12, 10));
         _world.Gizmos[40] =
         [

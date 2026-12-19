@@ -25,10 +25,10 @@ public class BuildToolsTests
         _world.Things.Add(FakeGameWorld.MakeThing(2, "MineableSteel", "compacted steel", ThingKind.Mineable, 6, 5));
         _world.Things.Add(FakeGameWorld.MakeThing(3, "Granite", "granite", ThingKind.Mineable, 7, 5));
         _world.Things.Add(FakeGameWorld.MakeThing(4, "MineableSteel", "compacted steel", ThingKind.Mineable, 50, 50));
-        _world.Things.Add(FakeGameWorld.MakeThing(5, "Plant_TreeOak", "oak tree", ThingKind.Plant, 8, 5, harvestable: true));
-        _world.Things.Add(FakeGameWorld.MakeThing(6, "Plant_Grass", "grass", ThingKind.Plant, 9, 5, harvestable: false));
-        _world.Things.Add(FakeGameWorld.MakeThing(7, "Wall", "wall", ThingKind.Building, 5, 6, playerOwned: true));
-        _world.Things.Add(FakeGameWorld.MakeThing(8, "AncientWall", "ancient wall", ThingKind.Building, 6, 6, playerOwned: false));
+        _world.Things.Add(FakeGameWorld.MakeThing(5, "Plant_TreeOak", "oak tree", ThingKind.Plant, 8, 5, FakeGameWorld.ThingOptions.Harvestable));
+        _world.Things.Add(FakeGameWorld.MakeThing(6, "Plant_Grass", "grass", ThingKind.Plant, 9, 5));
+        _world.Things.Add(FakeGameWorld.MakeThing(7, "Wall", "wall", ThingKind.Building, 5, 6, FakeGameWorld.ThingOptions.PlayerOwned));
+        _world.Things.Add(FakeGameWorld.MakeThing(8, "AncientWall", "ancient wall", ThingKind.Building, 6, 6));
         _tools = new BuildTools(_world);
         _lookup = new DefLookupTools(_world);
     }

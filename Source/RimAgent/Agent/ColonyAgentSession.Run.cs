@@ -415,36 +415,24 @@ public sealed partial class ColonyAgentSession
     internal static List<ChatMessage> SliceNewMessages(IReadOnlyList<ChatMessage> sent, IReadOnlyList<ChatMessage> history)
     {
         if (sent.Count == 0) return [];
-        int startIndex = 0;
-        if (history.Count > 0)
-        {
-            ChatMessage last = history[^1];
-            int found = -1;
-            for (int i = sent.Count - 1; i >= 0; i--)
-            {
-                if (ReferenceEquals(sent[i], last))
-                {
-                    found = i + 1;
-                    break;
-                }
-            }
-            if (found >= 0)
-            {
-                startIndex = found;
-            }
-            else
-            {
-                int nonSystemSeen = 0;
-                int idx = 0;
-                while (idx < sent.Count && nonSystemSeen < history.Count)
-                {
-                    if (sent[idx].Role != ChatRole.System) nonSystemSeen++;
-                    idx++;
-                }
-                startIndex = idx;
-            }
-        }
+        int startIndex = history.Count > 0 ? FindHistoryEndIndex(sent, history.Count, history[^1]) : 0;
         return [.. sent.Skip(startIndex).Where(m => m.Role != ChatRole.System)];
+    }
+
+    private static int FindHistoryEndIndex(IReadOnlyList<ChatMessage> sent, int historyCount, ChatMessage last)
+    {
+        for (int i = sent.Count - 1; i >= 0; i--)
+        {
+            if (ReferenceEquals(sent[i], last)) return i + 1;
+        }
+        int nonSystemSeen = 0;
+        int idx = 0;
+        while (idx < sent.Count && nonSystemSeen < historyCount)
+        {
+            if (sent[idx].Role != ChatRole.System) nonSystemSeen++;
+            idx++;
+        }
+        return idx;
     }
 
     /// <summary>把迴圈上限設為下一步：MEAI 讓這一步的工具跑完，再拿掉工具要模型收尾，不會留下沒執行的呼叫。</summary>

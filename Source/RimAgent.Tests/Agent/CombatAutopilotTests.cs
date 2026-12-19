@@ -457,8 +457,8 @@ public class CombatAutopilotTests
         await session.SendAsync("Status?");
         await session.SendAsync("Anything else?");
 
-        string firstSystem = string.Join("\n", client.ReceivedMessages[0].Where(m => m.Role == Microsoft.Extensions.AI.ChatRole.System).Select(m => m.Text));
-        string secondSystem = string.Join("\n", client.ReceivedMessages[1].Where(m => m.Role == Microsoft.Extensions.AI.ChatRole.System).Select(m => m.Text));
+        string firstSystem = string.Join('\n', client.ReceivedMessages[0].Where(m => m.Role == Microsoft.Extensions.AI.ChatRole.System).Select(m => m.Text));
+        string secondSystem = string.Join('\n', client.ReceivedMessages[1].Where(m => m.Role == Microsoft.Extensions.AI.ChatRole.System).Select(m => m.Text));
         string firstUser = client.ReceivedMessages[0].Last(m => m.Role == Microsoft.Extensions.AI.ChatRole.User).Text;
         string secondUser = client.ReceivedMessages[1].Last(m => m.Role == Microsoft.Extensions.AI.ChatRole.User).Text;
         string transcriptUser = session.Transcript.Snapshot().First(e => e.Kind == TranscriptKind.User).Text;

@@ -309,7 +309,7 @@ public partial class Window_Agent
         KeyCode key = Event.current.keyCode;
         if (key != KeyCode.UpArrow && key != KeyCode.DownArrow) return false;
         if (GUI.GetNameOfFocusedControl() != InputControlName) return false;
-        if (_historyIndex < 0 && _input.Contains('\n')) return false;
+        if (_historyIndex < 0 && _input.Contains('\n', StringComparison.Ordinal)) return false;
         if (_historyIndex < 0 && (SlashCommands.Match(_input).Count > 0 || SlashCommands.MatchSubcommands(_input).Count > 0 || SkillMatches().Count > 0)) return false;
 
         if (key == KeyCode.UpArrow)

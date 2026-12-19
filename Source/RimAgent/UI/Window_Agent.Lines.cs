@@ -72,35 +72,38 @@ public partial class Window_Agent
         }
         for (int i = Math.Max(0, from); i < entries.Count; i++)
         {
-            TranscriptEntry entry = entries[i];
-            // 每句 User 紀錄開啟新回合（插話屬於進行中的回合）；第一行上面不畫分隔線。
-            bool turnStart = entry.Kind == TranscriptKind.User && !entry.Interjection && _lines.Count > 0;
-            bool collapsed = false;
-            if (entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning)
-            {
-                if (_lines.Count > 0 && _lines[^1].IsGroupFooter && ContinuesProcess(entries, i))
-                {
-                    _linesTotal -= _lines[^1].Height + EntryGap;
-                    _lines.RemoveAt(_lines.Count - 1);
-                }
-                collapsed = !TrackToolGroup(entries, i, width);
-            }
-            else
-            {
-                _groupFirst = null;
-            }
-            _linesTotal += BuildEntryLines(entry, width, turnStart, _lines, collapsed);
-            if (entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning
-                && !collapsed
-                && _groupFirst != null
-                && _groupHeaderIndex >= 0
-                && _lines.Count > _groupHeaderIndex + 1
-                && (i == entries.Count - 1 || !ContinuesProcess(entries, i + 1)))
-            {
-                AppendGroupFooter(_groupFirst, width);
-            }
+            AppendEntry(entries, i, width);
         }
         _linesEntryCount = entries.Count;
+    }
+
+    private void AppendEntry(IReadOnlyList<TranscriptEntry> entries, int i, float width)
+    {
+        TranscriptEntry entry = entries[i];
+        // 每句 User 紀錄開啟新回合（插話屬於進行中的回合）；第一行上面不畫分隔線。
+        bool turnStart = entry.Kind == TranscriptKind.User && !entry.Interjection && _lines.Count > 0;
+        bool isProcess = entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning;
+        bool collapsed = false;
+        if (isProcess)
+        {
+            if (_lines.Count > 0 && _lines[^1].IsGroupFooter && ContinuesProcess(entries, i))
+            {
+                _linesTotal -= _lines[^1].Height + EntryGap;
+                _lines.RemoveAt(_lines.Count - 1);
+            }
+            collapsed = !TrackToolGroup(entries, i, width);
+        }
+        else
+        {
+            _groupFirst = null;
+        }
+        _linesTotal += BuildEntryLines(entry, width, turnStart, _lines, collapsed);
+        bool endsGroup = i == entries.Count - 1 || !ContinuesProcess(entries, i + 1);
+        if (isProcess && !collapsed && _groupFirst != null && _groupHeaderIndex >= 0
+            && _lines.Count > _groupHeaderIndex + 1 && endsGroup)
+        {
+            AppendGroupFooter(_groupFirst, width);
+        }
     }
 
     /// <summary>思考與工具呼叫連在一起時收成同一段「過程」，只顯示一行摘要，回覆才是視覺重心。</summary>
@@ -256,35 +259,7 @@ public partial class Window_Agent
         {
             // 群組收合時只留戰鬥提醒，其餘工具行藏在摘要列後面。
             if (collapsedGroup && kind != LineKind.CombatNote) continue;
-            var line = new TranscriptLine { Kind = kind, Text = text, Entry = entry, TurnStart = turnStart };
-            line.PlainText = text.StripTags();
-            if (kind == LineKind.Table)
-            {
-                if (entry.Kind == TranscriptKind.User)
-                {
-                    float maxInner = width * BubbleMaxRatio - BubblePadX * 2f;
-                    LayoutTable(ref line, maxInner);
-                    line.BubbleWidth = maxInner + BubblePadX * 2f;
-                    line.Height += BubblePadY * 2f;
-                }
-                else
-                {
-                    LayoutTable(ref line, width);
-                }
-            }
-            else if (kind == LineKind.PlayerBubble)
-            {
-                // 短句貼齊字寬，長句到上限就換行。CalcSize 不換行，量到的是最長一行的寬度。
-                float maxInner = width * BubbleMaxRatio - BubblePadX * 2f;
-                float inner = Mathf.Min(Mathf.Ceil(MeasureRichWidth(text)) + 1f, maxInner);
-                line.BubbleWidth = inner + BubblePadX * 2f;
-                line.Height = MeasureRichHeight(text, inner) + BubblePadY * 2f;
-            }
-            else
-            {
-                line.Reviewed = kind == LineKind.ToolHeader && ReviewedByDecisionModel(entry);
-                line.Height = MeasureRichHeight(text, line.Reviewed ? width - ShieldReserve : width);
-            }
+            TranscriptLine line = CreateTranscriptLine(entry, text, kind, width, turnStart);
             into.Add(line);
             total += line.Height + EntryGap + (turnStart ? TurnGap : 0f);
             turnStart = false;
@@ -306,6 +281,38 @@ public partial class Window_Agent
             total += imageHeight + EntryGap;
         }
         return total;
+    }
+
+    private static TranscriptLine CreateTranscriptLine(TranscriptEntry entry, string text, LineKind kind, float width, bool turnStart)
+    {
+        var line = new TranscriptLine { Kind = kind, Text = text, Entry = entry, TurnStart = turnStart, PlainText = text.StripTags() };
+        if (kind == LineKind.Table)
+        {
+            if (entry.Kind == TranscriptKind.User)
+            {
+                float maxInner = width * BubbleMaxRatio - BubblePadX * 2f;
+                LayoutTable(ref line, maxInner);
+                line.BubbleWidth = maxInner + BubblePadX * 2f;
+                line.Height += BubblePadY * 2f;
+            }
+            else
+            {
+                LayoutTable(ref line, width);
+            }
+            return line;
+        }
+        if (kind == LineKind.PlayerBubble)
+        {
+            // 短句貼齊字寬，長句到上限就換行。CalcSize 不換行，量到的是最長一行的寬度。
+            float maxInner = width * BubbleMaxRatio - BubblePadX * 2f;
+            float inner = Mathf.Min(Mathf.Ceil(MeasureRichWidth(text)) + 1f, maxInner);
+            line.BubbleWidth = inner + BubblePadX * 2f;
+            line.Height = MeasureRichHeight(text, inner) + BubblePadY * 2f;
+            return line;
+        }
+        line.Reviewed = kind == LineKind.ToolHeader && ReviewedByDecisionModel(entry);
+        line.Height = MeasureRichHeight(text, line.Reviewed ? width - ShieldReserve : width);
+        return line;
     }
 
     private void RelayoutEntry(TranscriptEntry entry)
@@ -349,21 +356,7 @@ public partial class Window_Agent
         switch (entry.Kind)
         {
             case TranscriptKind.User:
-                if (entry.GoalRun)
-                {
-                    string goalTag = ColorTagPrefix + NoticeHex + ">" + "RimAgent.Tag.Goal".Translate() + ColorTagCloseSpace;
-                    yield return (goalTag + ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose, LineKind.Text);
-                }
-                else if (entry.Autonomous)
-                {
-                    string autoTag = ColorTagPrefix + AutoActionHex + ">" + "RimAgent.Tag.AutoAction".Translate() + ColorTagCloseSpace;
-                    string body = ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose;
-                    yield return (autoTag + body, LineKind.Text);
-                }
-                else if (!string.IsNullOrEmpty(entry.Text))
-                {
-                    foreach (var line in RenderPlayer(entry.Text)) yield return line;
-                }
+                foreach (var line in RenderUserEntry(entry)) yield return line;
                 break;
 
             case TranscriptKind.Assistant:
@@ -392,6 +385,27 @@ public partial class Window_Agent
                 string noticeBody = ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose;
                 yield return (noticeTag + noticeBody, LineKind.Text);
                 break;
+        }
+    }
+
+    private static IEnumerable<(string Text, LineKind Kind)> RenderUserEntry(TranscriptEntry entry)
+    {
+        if (entry.GoalRun)
+        {
+            string goalTag = ColorTagPrefix + NoticeHex + ">" + "RimAgent.Tag.Goal".Translate() + ColorTagCloseSpace;
+            yield return (goalTag + ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose, LineKind.Text);
+            yield break;
+        }
+        if (entry.Autonomous)
+        {
+            string autoTag = ColorTagPrefix + AutoActionHex + ">" + "RimAgent.Tag.AutoAction".Translate() + ColorTagCloseSpace;
+            string body = ColorTagPrefix + TextHex + ">" + EscapeRichText(entry.Text) + ColorTagClose;
+            yield return (autoTag + body, LineKind.Text);
+            yield break;
+        }
+        if (!string.IsNullOrEmpty(entry.Text))
+        {
+            foreach (var line in RenderPlayer(entry.Text)) yield return line;
         }
     }
 

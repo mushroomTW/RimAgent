@@ -56,20 +56,26 @@ public static class AgentPromptComposer
         return "Available layouts (names and sizes; call place_blueprint with empty building and shape=layout for descriptions): " + list + ".";
     }
 
+    public sealed record PromptLayerOptions(
+        string? Expansions = null,
+        bool Layouts = false,
+        string? LayoutIndex = null,
+        string? ReplyStyle = null);
+
     /// <summary>易變的記憶索引由呼叫端接在尾端，保住前綴快取；回覆風格放在本段最後，玩家換風格只讓尾端快取失效。</summary>
-    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, string? skillIndex, string? expansions = null, bool layouts = false, string? layoutIndex = null, string? replyStyle = null)
+    public static string ComposeWithSkillIndex(string? preamble, string? playerNotes, string? conduct, string? skillIndex, PromptLayerOptions? options = null)
     {
         var sb = new StringBuilder(preamble ?? string.Empty);
-        if (!string.IsNullOrWhiteSpace(expansions))
+        if (!string.IsNullOrWhiteSpace(options?.Expansions))
         {
-            sb.Append("\n\n").Append(expansions.Trim());
+            sb.Append("\n\n").Append(options.Expansions.Trim());
         }
-        if (layouts)
+        if (options?.Layouts == true)
         {
             sb.Append("\n\n").Append(LayoutsHint);
-            if (!string.IsNullOrWhiteSpace(layoutIndex))
+            if (!string.IsNullOrWhiteSpace(options.LayoutIndex))
             {
-                sb.Append('\n').Append(layoutIndex.Trim());
+                sb.Append('\n').Append(options.LayoutIndex.Trim());
             }
         }
         if (!string.IsNullOrWhiteSpace(playerNotes))
@@ -84,9 +90,9 @@ public static class AgentPromptComposer
         {
             sb.Append("\n\n").Append(skillIndex.Trim());
         }
-        if (!string.IsNullOrWhiteSpace(replyStyle))
+        if (!string.IsNullOrWhiteSpace(options?.ReplyStyle))
         {
-            sb.Append("\n\n").Append(replyStyle.Trim());
+            sb.Append("\n\n").Append(options.ReplyStyle.Trim());
         }
         return sb.ToString();
     }

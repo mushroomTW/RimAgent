@@ -174,28 +174,7 @@ public sealed class WikiBm25Index
             int n = _activeBlockCount;
             double avgLen = _totalBlockLength > 0 ? _totalBlockLength / n : 1.0;
             var scores = new Dictionary<int, double>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            bool hasTombstones = _tombstoneCount > 0;
-
-            foreach (string term in terms)
-            {
-                if (!seen.Add(term) || !_postings.TryGetValue(term, out List<Posting>? postings)) continue;
-                int df = hasTombstones ? CountActivePostingsCore(postings) : postings.Count;
-                if (df == 0) continue;
-
-                double idf = Math.Log(((n - df + 0.5) / (df + 0.5)) + 1.0);
-                foreach (Posting p in postings)
-                {
-                    if (hasTombstones && _blocks[p.BlockId] == null) continue;
-                    if (excludedBlockIds != null && excludedBlockIds.Contains(p.BlockId)) continue;
-                    double dl = _blockLengths[p.BlockId];
-                    double tf = p.WeightedTf;
-                    double denom = tf + (K1 * (1.0 - B + (B * dl / avgLen)));
-                    double contrib = idf * (tf * (K1 + 1.0)) / denom;
-                    ref double score = ref CollectionsMarshal.GetValueRefOrAddDefault(scores, p.BlockId, out _);
-                    score += contrib;
-                }
-            }
+            AccumulateBlockTermScores(terms, n, avgLen, _tombstoneCount > 0, excludedBlockIds, scores);
 
             string exactKey = NormalizeExactKey(query);
             if (exactKey.Length > 0
@@ -222,6 +201,39 @@ public sealed class WikiBm25Index
         }
     }
 
+    private void AccumulateBlockTermScores(
+        List<string> terms, int n, double avgLen, bool hasTombstones,
+        IReadOnlySet<int>? excludedBlockIds, Dictionary<int, double> scores)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string term in terms)
+        {
+            if (!seen.Add(term) || !_postings.TryGetValue(term, out List<Posting>? postings)) continue;
+            int df = hasTombstones ? CountActivePostingsCore(postings) : postings.Count;
+            if (df == 0) continue;
+
+            double idf = Math.Log(((n - df + 0.5) / (df + 0.5)) + 1.0);
+            AccumulatePostingScores(postings, idf, avgLen, hasTombstones, excludedBlockIds, scores);
+        }
+    }
+
+    private void AccumulatePostingScores(
+        List<Posting> postings, double idf, double avgLen, bool hasTombstones,
+        IReadOnlySet<int>? excludedBlockIds, Dictionary<int, double> scores)
+    {
+        foreach (Posting p in postings)
+        {
+            if (hasTombstones && _blocks[p.BlockId] == null) continue;
+            if (excludedBlockIds != null && excludedBlockIds.Contains(p.BlockId)) continue;
+            double dl = _blockLengths[p.BlockId];
+            double tf = p.WeightedTf;
+            double denom = tf + (K1 * (1.0 - B + (B * dl / avgLen)));
+            double contrib = idf * (tf * (K1 + 1.0)) / denom;
+            ref double score = ref CollectionsMarshal.GetValueRefOrAddDefault(scores, p.BlockId, out _);
+            score += contrib;
+        }
+    }
+
     public IReadOnlyList<string> ExtractAssociativeTerms(
         IReadOnlyList<WikiBlockHit> seedBlocks,
         string originalQuery,
@@ -240,68 +252,12 @@ public sealed class WikiBm25Index
             var results = new List<string>(maxTerms);
             var addedNorm = new HashSet<string>(StringComparer.Ordinal);
 
-            var titleHits = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (WikiBlockHit hit in seedBlocks)
-            {
-                string blockText = hit.Block.Text;
-                if (string.IsNullOrWhiteSpace(blockText)) continue;
-                string foldedLowerText = " " + (ContainsCjk(blockText) ? ChineseScript.Fold(blockText) : blockText).ToLowerInvariant() + " ";
-                var blockTokens = new HashSet<string>(Tokenize(blockText), StringComparer.Ordinal);
-
-                foreach (string tok in blockTokens)
-                {
-                    if (!_phrasesByFirstToken.TryGetValue(tok, out List<PhraseTarget>? candidates)) continue;
-                    foreach (PhraseTarget target in candidates)
-                    {
-                        if (seedTitles.Contains(target.CanonicalTitle)) continue;
-                        if (ContainsWholePhrase(foldedLowerText, target.Phrase))
-                        {
-                            ref int cnt = ref CollectionsMarshal.GetValueRefOrAddDefault(titleHits, target.CanonicalTitle, out _);
-                            cnt++;
-                        }
-                    }
-                }
-            }
-
-            foreach (string linkedTitle in titleHits
-                .OrderByDescending(kv => kv.Value)
-                .ThenByDescending(kv => kv.Key.Length)
-                .Select(kv => kv.Key))
-            {
-                string norm = NormalizeExactKey(linkedTitle);
-                if (norm.Length > 0 && addedNorm.Add(norm))
-                {
-                    results.Add(linkedTitle);
-                    if (results.Count >= maxTerms) return results;
-                }
-            }
+            Dictionary<string, int> titleHits = CollectPhraseTitleHits(seedBlocks, seedTitles);
+            if (AddTopTitleTerms(titleHits, maxTerms, addedNorm, results)) return results;
 
             int n = _activeBlockCount;
             int maxDf = Math.Max(4, (int)(n * 0.08));
-            bool hasTombstones = _tombstoneCount > 0;
-            var termScores = new Dictionary<string, double>(StringComparer.Ordinal);
-
-            foreach (WikiBlockHit hit in seedBlocks)
-            {
-                var localTf = new Dictionary<string, int>(StringComparer.Ordinal);
-                ForEachToken(hit.Block.Text, tok =>
-                {
-                    if (tok.Length < 3 || queryTokens.Contains(tok) || StopWords.Contains(tok)) return;
-                    ref int tf = ref CollectionsMarshal.GetValueRefOrAddDefault(localTf, tok, out _);
-                    tf++;
-                });
-
-                foreach (KeyValuePair<string, int> kv in localTf)
-                {
-                    if (!_postings.TryGetValue(kv.Key, out List<Posting>? postings)) continue;
-                    int df = hasTombstones ? CountActivePostingsCore(postings) : postings.Count;
-                    if (df < 2 || df > maxDf) continue;
-                    double idf = Math.Log(((n - df + 0.5) / (df + 0.5)) + 1.0);
-                    double score = (1.0 + Math.Log(kv.Value)) * idf;
-                    ref double total = ref CollectionsMarshal.GetValueRefOrAddDefault(termScores, kv.Key, out _);
-                    total += score;
-                }
-            }
+            Dictionary<string, double> termScores = CollectCooccurringTerms(seedBlocks, queryTokens, _tombstoneCount > 0, n, maxDf);
 
             foreach (string term in termScores.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).Where(addedNorm.Add))
             {
@@ -314,6 +270,93 @@ public sealed class WikiBm25Index
         finally
         {
             _lock.ExitReadLock();
+        }
+    }
+
+    private Dictionary<string, int> CollectPhraseTitleHits(IReadOnlyList<WikiBlockHit> seedBlocks, HashSet<string> seedTitles)
+    {
+        var titleHits = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (WikiBlockHit hit in seedBlocks)
+        {
+            string blockText = hit.Block.Text;
+            if (string.IsNullOrWhiteSpace(blockText)) continue;
+            string foldedLowerText = " " + (ContainsCjk(blockText) ? ChineseScript.Fold(blockText) : blockText).ToLowerInvariant() + " ";
+            var blockTokens = new HashSet<string>(Tokenize(blockText), StringComparer.Ordinal);
+
+            foreach (string tok in blockTokens)
+            {
+                if (!_phrasesByFirstToken.TryGetValue(tok, out List<PhraseTarget>? candidates)) continue;
+                CountMatchingPhrases(foldedLowerText, candidates, seedTitles, titleHits);
+            }
+        }
+        return titleHits;
+    }
+
+    private static void CountMatchingPhrases(
+        string foldedLowerText, List<PhraseTarget> candidates,
+        HashSet<string> seedTitles, Dictionary<string, int> titleHits)
+    {
+        foreach (PhraseTarget target in candidates)
+        {
+            if (seedTitles.Contains(target.CanonicalTitle)) continue;
+            if (!ContainsWholePhrase(foldedLowerText, target.Phrase)) continue;
+            ref int cnt = ref CollectionsMarshal.GetValueRefOrAddDefault(titleHits, target.CanonicalTitle, out _);
+            cnt++;
+        }
+    }
+
+    private static bool AddTopTitleTerms(
+        Dictionary<string, int> titleHits, int maxTerms, HashSet<string> addedNorm, List<string> results)
+    {
+        foreach (string linkedTitle in titleHits
+            .OrderByDescending(kv => kv.Value)
+            .ThenByDescending(kv => kv.Key.Length)
+            .Select(kv => kv.Key))
+        {
+            string norm = NormalizeExactKey(linkedTitle);
+            if (norm.Length == 0 || !addedNorm.Add(norm)) continue;
+            results.Add(linkedTitle);
+            if (results.Count >= maxTerms) return true;
+        }
+        return false;
+    }
+
+    private Dictionary<string, double> CollectCooccurringTerms(
+        IReadOnlyList<WikiBlockHit> seedBlocks, HashSet<string> queryTokens, bool hasTombstones, int n, int maxDf)
+    {
+        var termScores = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (WikiBlockHit hit in seedBlocks)
+        {
+            Dictionary<string, int> localTf = CollectLocalTermFrequencies(hit.Block.Text, queryTokens);
+            AccumulateTermIdfScores(localTf, hasTombstones, n, maxDf, termScores);
+        }
+        return termScores;
+    }
+
+    private static Dictionary<string, int> CollectLocalTermFrequencies(string text, HashSet<string> queryTokens)
+    {
+        var localTf = new Dictionary<string, int>(StringComparer.Ordinal);
+        ForEachToken(text, tok =>
+        {
+            if (tok.Length < 3 || queryTokens.Contains(tok) || StopWords.Contains(tok)) return;
+            ref int tf = ref CollectionsMarshal.GetValueRefOrAddDefault(localTf, tok, out _);
+            tf++;
+        });
+        return localTf;
+    }
+
+    private void AccumulateTermIdfScores(
+        Dictionary<string, int> localTf, bool hasTombstones, int n, int maxDf, Dictionary<string, double> termScores)
+    {
+        foreach (KeyValuePair<string, int> kv in localTf)
+        {
+            if (!_postings.TryGetValue(kv.Key, out List<Posting>? postings)) continue;
+            int df = hasTombstones ? CountActivePostingsCore(postings) : postings.Count;
+            if (df < 2 || df > maxDf) continue;
+            double idf = Math.Log(((n - df + 0.5) / (df + 0.5)) + 1.0);
+            double score = (1.0 + Math.Log(kv.Value)) * idf;
+            ref double total = ref CollectionsMarshal.GetValueRefOrAddDefault(termScores, kv.Key, out _);
+            total += score;
         }
     }
 
@@ -628,37 +671,37 @@ public sealed class WikiBm25Index
         {
             char c = folded[i];
             if (IsAsciiAlphaNum(c))
-            {
-                int start = i;
-                while (i < len && IsAsciiAlphaNum(folded[i])) i++;
-                int wordLen = i - start;
-                if (wordLen >= 2 || char.IsDigit(folded[start]))
-                {
-                    string word = folded.Substring(start, wordLen).ToLowerInvariant();
-                    emit(word);
-                    if (wordLen >= 4 && word[^1] == 's' && word[^2] != 's')
-                        emit(word[..^1]);
-                }
-            }
+                ConsumeAsciiToken(folded, ref i, emit);
             else if (IsCjk(c))
-            {
-                int start = i;
-                while (i < len && IsCjk(folded[i])) i++;
-                if (i - start == 1)
-                {
-                    emit(folded.Substring(start, 1));
-                }
-                else
-                {
-                    for (int j = start; j < i - 1; j++)
-                        emit(folded.Substring(j, 2));
-                }
-            }
+                ConsumeCjkTokens(folded, ref i, emit);
             else
-            {
                 i++;
-            }
         }
+    }
+
+    private static void ConsumeAsciiToken(string folded, ref int i, Action<string> emit)
+    {
+        int start = i;
+        while (i < folded.Length && IsAsciiAlphaNum(folded[i])) i++;
+        int wordLen = i - start;
+        if (wordLen < 2 && !char.IsDigit(folded[start])) return;
+        string word = folded.Substring(start, wordLen).ToLowerInvariant();
+        emit(word);
+        if (wordLen >= 4 && word[^1] == 's' && word[^2] != 's')
+            emit(word[..^1]);
+    }
+
+    private static void ConsumeCjkTokens(string folded, ref int i, Action<string> emit)
+    {
+        int start = i;
+        while (i < folded.Length && IsCjk(folded[i])) i++;
+        if (i - start == 1)
+        {
+            emit(folded.Substring(start, 1));
+            return;
+        }
+        for (int j = start; j < i - 1; j++)
+            emit(folded.Substring(j, 2));
     }
 
     private static bool IsAsciiAlphaNum(char c) =>

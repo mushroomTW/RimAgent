@@ -116,7 +116,7 @@ public class DefSemanticIndexTests
 
         IReadOnlyList<int> ranked = await index.FindAsync("query", texts, 3, CancellationToken.None);
 
-        Assert.That(ranked, Is.EqualTo(new[] { 2, 0, 1 }));
+        Assert.That(ranked, Is.EqualTo((int[])[2, 0, 1]));
     }
 
     [Test]

@@ -202,28 +202,38 @@ public sealed class CombatAutopilot
                 return true;
             case CombatOptionKind.Move:
             case CombatOptionKind.FallBack:
-                bool repeat = _lastMove.TryGetValue(pawnId, out (int X, int Z) prev) && prev == (o.X, o.Z);
-                if (!_world.OrderMoveTo(pawnId, o.X, o.Z).Success) return false;
-                _lastMove[pawnId] = (o.X, o.Z);
-                _ordered.Add(pawnId);
-                if (!repeat)
-                {
-                    string verb = o.Kind == CombatOptionKind.FallBack ? "fell back" : "moved";
-                    _reports?.Add(string.Create(CultureInfo.InvariantCulture, $"Combat autopilot {verb} {name} to ({o.X},{o.Z})."));
-                }
-                return true;
+                return ApplyMove(pawnId, o, name);
             case CombatOptionKind.Engage:
-                if (!_world.OrderAttack(pawnId, o.TargetId).Success) return false;
-                _lastMove.Remove(pawnId);
-                _ordered.Add(pawnId);
-                string target = string.IsNullOrWhiteSpace(o.TargetLabel)
-                    ? string.Create(CultureInfo.InvariantCulture, $"enemy [{o.TargetId}]")
-                    : o.TargetLabel;
-                _reports?.Add($"Combat autopilot ordered {name} to engage {target}.");
-                return true;
+                return ApplyEngage(pawnId, o, name);
             default:
                 return false;
         }
+    }
+
+    private bool ApplyMove(int pawnId, CombatOption o, string name)
+    {
+        bool repeat = _lastMove.TryGetValue(pawnId, out (int X, int Z) prev) && prev == (o.X, o.Z);
+        if (!_world.OrderMoveTo(pawnId, o.X, o.Z).Success) return false;
+        _lastMove[pawnId] = (o.X, o.Z);
+        _ordered.Add(pawnId);
+        if (!repeat)
+        {
+            string verb = o.Kind == CombatOptionKind.FallBack ? "fell back" : "moved";
+            _reports?.Add(string.Create(CultureInfo.InvariantCulture, $"Combat autopilot {verb} {name} to ({o.X},{o.Z})."));
+        }
+        return true;
+    }
+
+    private bool ApplyEngage(int pawnId, CombatOption o, string name)
+    {
+        if (!_world.OrderAttack(pawnId, o.TargetId).Success) return false;
+        _lastMove.Remove(pawnId);
+        _ordered.Add(pawnId);
+        string target = string.IsNullOrWhiteSpace(o.TargetLabel)
+            ? string.Create(CultureInfo.InvariantCulture, $"enemy [{o.TargetId}]")
+            : o.TargetLabel;
+        _reports?.Add($"Combat autopilot ordered {name} to engage {target}.");
+        return true;
     }
 
     private string NameOf(int pawnId) =>

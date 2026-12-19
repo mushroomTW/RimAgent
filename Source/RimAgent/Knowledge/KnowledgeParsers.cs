@@ -18,6 +18,7 @@ public sealed record ParsedKnowledgeFile(string Version, IReadOnlyList<WikiDocum
 public static partial class KnowledgeParsers
 {
     private const int TxtChunkChars = 1000;
+    private const string CustomCategory = "Custom";
 
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -25,19 +26,19 @@ public static partial class KnowledgeParsers
     };
 
     [GeneratedRegex(@"<(script|style)\b[^>]*>.*?</\1>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex ScriptStyleRegex();
+    private static partial Regex ScriptStyleRegex { get; }
 
     [GeneratedRegex(@"<h([1-4])\b[^>]*>(.*?)</h\1>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex HtmlHeadingRegex();
+    private static partial Regex HtmlHeadingRegex { get; }
 
     [GeneratedRegex(@"<[^>]+>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex HtmlTagRegex();
+    private static partial Regex HtmlTagRegex { get; }
 
     [GeneratedRegex(@"[ \t]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex HorizontalSpaceRegex();
+    private static partial Regex HorizontalSpaceRegex { get; }
 
     [GeneratedRegex(@"\n{3,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex ExcessNewlineRegex();
+    private static partial Regex ExcessNewlineRegex { get; }
 
     public static bool IsSupportedFile(string path)
     {
@@ -132,25 +133,18 @@ public static partial class KnowledgeParsers
         string? line;
         while ((line = reader.ReadLine()) != null)
         {
-            string trimmed = line.TrimStart();
-            if (trimmed.StartsWith('#'))
+            if (TryParseMarkdownHeading(line.TrimStart(), out int level, out string headingText))
             {
-                int level = 0;
-                while (level < trimmed.Length && trimmed[level] == '#') level++;
-                if (level is >= 1 and <= 4 && level < trimmed.Length && trimmed[level] == ' ')
+                if (level == 1 && string.Equals(title, defaultTitle, StringComparison.Ordinal) && overview.Length == 0 && sections.Count == 0)
                 {
-                    string headingText = trimmed[(level + 1)..].Trim().TrimEnd('#').Trim();
-                    if (level == 1 && string.Equals(title, defaultTitle, StringComparison.Ordinal) && overview.Length == 0 && sections.Count == 0)
-                    {
-                        title = headingText;
-                        continue;
-                    }
-
-                    FlushSection(currentHeading, currentBody, sections);
-                    currentHeading = headingText;
-                    currentBody.Clear();
+                    title = headingText;
                     continue;
                 }
+
+                FlushSection(currentHeading, currentBody, sections);
+                currentHeading = headingText;
+                currentBody.Clear();
+                continue;
             }
 
             if (currentHeading == null) overview.AppendLine(line);
@@ -162,11 +156,22 @@ public static partial class KnowledgeParsers
         {
             Title = string.IsNullOrWhiteSpace(title) ? defaultTitle : title,
             Aliases = aliases,
-            Categories = categories.Count > 0 ? categories : ["Custom"],
+            Categories = categories.Count > 0 ? categories : [CustomCategory],
             Overview = overview.ToString().Trim(),
             Sections = sections,
             SourcePath = path
         };
+    }
+
+    private static bool TryParseMarkdownHeading(string trimmed, out int level, out string headingText)
+    {
+        level = 0;
+        headingText = string.Empty;
+        if (!trimmed.StartsWith('#')) return false;
+        while (level < trimmed.Length && trimmed[level] == '#') level++;
+        if (level is < 1 or > 4 || level >= trimmed.Length || trimmed[level] != ' ') return false;
+        headingText = trimmed[(level + 1)..].Trim().TrimEnd('#').Trim();
+        return true;
     }
 
     private static string StripFrontmatter(string content, ref string title, List<string> aliases, List<string> categories)
@@ -215,7 +220,7 @@ public static partial class KnowledgeParsers
             return new WikiDocument
             {
                 Title = title,
-                Categories = ["Custom"],
+                Categories = [CustomCategory],
                 Overview = normalized,
                 SourcePath = path
             };
@@ -232,36 +237,36 @@ public static partial class KnowledgeParsers
             string trimmed = para.Trim();
             if (trimmed.Length == 0) continue;
             if (buf.Length > 0 && buf.Length + trimmed.Length + 2 > TxtChunkChars)
-            {
-                if (overview.Length == 0) overview = buf.ToString().Trim();
-                else sections.Add(new WikiSection { Heading = string.Create(CultureInfo.InvariantCulture, $"Part {partIdx++}"), Content = buf.ToString().Trim() });
-                buf.Clear();
-            }
+                FlushTextChunk(buf, ref overview, sections, ref partIdx);
             if (buf.Length > 0) buf.Append("\n\n");
             buf.Append(trimmed);
         }
 
-        if (buf.Length > 0)
-        {
-            if (overview.Length == 0) overview = buf.ToString().Trim();
-            else sections.Add(new WikiSection { Heading = string.Create(CultureInfo.InvariantCulture, $"Part {partIdx}"), Content = buf.ToString().Trim() });
-        }
+        if (buf.Length > 0) FlushTextChunk(buf, ref overview, sections, ref partIdx);
 
         return new WikiDocument
         {
             Title = title,
-            Categories = ["Custom"],
+            Categories = [CustomCategory],
             Overview = overview,
             Sections = sections,
             SourcePath = path
         };
     }
 
+    private static void FlushTextChunk(StringBuilder buf, ref string overview, List<WikiSection> sections, ref int partIdx)
+    {
+        string text = buf.ToString().Trim();
+        if (overview.Length == 0) overview = text;
+        else sections.Add(new WikiSection { Heading = string.Create(CultureInfo.InvariantCulture, $"Part {partIdx++}"), Content = text });
+        buf.Clear();
+    }
+
     private static WikiDocument ParseHtml(string path, string html, string? overrideTitle = null)
     {
         string title = overrideTitle ?? Path.GetFileNameWithoutExtension(path);
-        string cleaned = ScriptStyleRegex().Replace(html, " ");
-        MatchCollection matches = HtmlHeadingRegex().Matches(cleaned);
+        string cleaned = ScriptStyleRegex.Replace(html, " ");
+        MatchCollection matches = HtmlHeadingRegex.Matches(cleaned);
         if (matches.Count == 0)
         {
             return new WikiDocument
@@ -318,35 +323,10 @@ public static partial class KnowledgeParsers
         XElement? root = xdoc.Root;
         if (root == null) return [];
 
-        if (string.Equals(root.Name.LocalName, "Defs", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(root.Name.LocalName, "Defs", StringComparison.OrdinalIgnoreCase)
+            && TryParseXmlDefs(root, path, out List<WikiDocument> docs))
         {
-            var docs = new List<WikiDocument>();
-            foreach (XElement def in root.Elements())
-            {
-                string defName = def.Element("defName")?.Value.Trim() ?? string.Empty;
-                string label = def.Element("label")?.Value.Trim() ?? string.Empty;
-                string description = def.Element("description")?.Value.Trim() ?? string.Empty;
-                if (defName.Length == 0 && label.Length == 0) continue;
-
-                string title = label.Length > 0 ? label : defName;
-                var aliases = new List<string>();
-                if (defName.Length > 0 && !string.Equals(defName, title, StringComparison.OrdinalIgnoreCase))
-                    aliases.Add(defName);
-
-                var infobox = new Dictionary<string, string>(StringComparer.Ordinal) { ["defType"] = def.Name.LocalName };
-                if (defName.Length > 0) infobox["defName"] = defName;
-
-                docs.Add(new WikiDocument
-                {
-                    Title = title,
-                    Aliases = aliases,
-                    Categories = ["XML Def", def.Name.LocalName],
-                    Infobox = infobox,
-                    Overview = description,
-                    SourcePath = path
-                });
-            }
-            if (docs.Count > 0) return docs;
+            return docs;
         }
 
         string text = string.Join('\n', root.Descendants()
@@ -355,13 +335,44 @@ public static partial class KnowledgeParsers
         return [ParsePlainText(path, text)];
     }
 
+    private static bool TryParseXmlDefs(XElement root, string path, out List<WikiDocument> docs)
+    {
+        docs = [];
+        foreach (XElement def in root.Elements())
+        {
+            string defName = def.Element("defName")?.Value.Trim() ?? string.Empty;
+            string label = def.Element("label")?.Value.Trim() ?? string.Empty;
+            string description = def.Element("description")?.Value.Trim() ?? string.Empty;
+            if (defName.Length == 0 && label.Length == 0) continue;
+
+            string title = label.Length > 0 ? label : defName;
+            var aliases = new List<string>();
+            if (defName.Length > 0 && !string.Equals(defName, title, StringComparison.OrdinalIgnoreCase))
+                aliases.Add(defName);
+
+            var infobox = new Dictionary<string, string>(StringComparer.Ordinal) { ["defType"] = def.Name.LocalName };
+            if (defName.Length > 0) infobox["defName"] = defName;
+
+            docs.Add(new WikiDocument
+            {
+                Title = title,
+                Aliases = aliases,
+                Categories = ["XML Def", def.Name.LocalName],
+                Infobox = infobox,
+                Overview = description,
+                SourcePath = path
+            });
+        }
+        return docs.Count > 0;
+    }
+
     private static WikiDocument ParseDocx(string path)
     {
         string title = Path.GetFileNameWithoutExtension(path);
         using ZipArchive archive = ZipFile.OpenRead(path);
         ZipArchiveEntry? entry = archive.GetEntry("word/document.xml");
         if (entry == null)
-            return new WikiDocument { Title = title, Categories = ["Custom"], SourcePath = path };
+            return new WikiDocument { Title = title, Categories = [CustomCategory], SourcePath = path };
 
         using Stream stream = entry.Open();
         XDocument xdoc = XDocument.Load(stream);
@@ -406,7 +417,7 @@ public static partial class KnowledgeParsers
         return new WikiDocument
         {
             Title = title,
-            Categories = ["Custom"],
+            Categories = [CustomCategory],
             Overview = overview.ToString().Trim(),
             Sections = sections,
             SourcePath = path
@@ -417,39 +428,14 @@ public static partial class KnowledgeParsers
     {
         string title = Path.GetFileNameWithoutExtension(path);
         using ZipArchive archive = ZipFile.OpenRead(path);
-        ZipArchiveEntry? containerEntry = archive.GetEntry("META-INF/container.xml");
-        if (containerEntry == null)
-            return new WikiDocument { Title = title, Categories = ["Custom"], SourcePath = path };
-
-        string? opfPath;
-        using (Stream cs = containerEntry.Open())
-        {
-            XDocument cdoc = XDocument.Load(cs);
-            opfPath = cdoc.Descendants().FirstOrDefault(e => e.Name.LocalName == "rootfile")?.Attribute("full-path")?.Value;
-        }
-        if (string.IsNullOrWhiteSpace(opfPath))
-            return new WikiDocument { Title = title, Categories = ["Custom"], SourcePath = path };
-
-        ZipArchiveEntry? opfEntry = archive.GetEntry(opfPath);
-        if (opfEntry == null)
-            return new WikiDocument { Title = title, Categories = ["Custom"], SourcePath = path };
-
-        XDocument opfDoc;
-        using (Stream os = opfEntry.Open()) opfDoc = XDocument.Load(os);
+        XDocument? opfDoc = OpenEpubOpf(archive, out string opfDir);
+        if (opfDoc == null)
+            return new WikiDocument { Title = title, Categories = [CustomCategory], SourcePath = path };
 
         string? metaTitle = opfDoc.Descendants().FirstOrDefault(e => e.Name.LocalName == "title")?.Value.Trim();
         if (!string.IsNullOrWhiteSpace(metaTitle)) title = metaTitle;
 
-        string opfDir = Path.GetDirectoryName(opfPath)?.Replace('\\', '/') ?? string.Empty;
-        var manifest = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (XElement item in opfDoc.Descendants().Where(e => e.Name.LocalName == "item"))
-        {
-            string? id = item.Attribute("id")?.Value;
-            string? href = item.Attribute("href")?.Value;
-            if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(href))
-                manifest[id] = string.IsNullOrEmpty(opfDir) ? href : opfDir + "/" + href;
-        }
-
+        Dictionary<string, string> manifest = ReadEpubManifest(opfDoc, opfDir);
         var sections = new List<WikiSection>();
         var overview = new StringBuilder();
         int chapterIdx = 1;
@@ -458,28 +444,69 @@ public static partial class KnowledgeParsers
         {
             string? idref = itemRef.Attribute("idref")?.Value;
             if (string.IsNullOrWhiteSpace(idref) || !manifest.TryGetValue(idref, out string? chapterPath)) continue;
-
-            ZipArchiveEntry? chapEntry = archive.GetEntry(Uri.UnescapeDataString(chapterPath));
-            if (chapEntry == null) continue;
-
-            using var reader = new StreamReader(chapEntry.Open(), Encoding.UTF8);
-            WikiDocument chapDoc = ParseHtml(path, reader.ReadToEnd(), overrideTitle: string.Create(CultureInfo.InvariantCulture, $"Chapter {chapterIdx++}"));
-            if (overview.Length == 0 && !string.IsNullOrWhiteSpace(chapDoc.Overview))
-                overview.Append(chapDoc.Overview);
-            else if (!string.IsNullOrWhiteSpace(chapDoc.Overview))
-                sections.Add(new WikiSection { Heading = chapDoc.Title, Content = chapDoc.Overview });
-
-            sections.AddRange(chapDoc.Sections);
+            AppendEpubChapter(archive, path, chapterPath, ref chapterIdx, overview, sections);
         }
 
         return new WikiDocument
         {
             Title = title,
-            Categories = ["Custom", "EPUB"],
+            Categories = [CustomCategory, "EPUB"],
             Overview = overview.ToString().Trim(),
             Sections = sections,
             SourcePath = path
         };
+    }
+
+    private static XDocument? OpenEpubOpf(ZipArchive archive, out string opfDir)
+    {
+        opfDir = string.Empty;
+        ZipArchiveEntry? containerEntry = archive.GetEntry("META-INF/container.xml");
+        if (containerEntry == null) return null;
+
+        string? opfPath;
+        using (Stream cs = containerEntry.Open())
+        {
+            XDocument cdoc = XDocument.Load(cs);
+            opfPath = cdoc.Descendants().FirstOrDefault(e => e.Name.LocalName == "rootfile")?.Attribute("full-path")?.Value;
+        }
+        if (string.IsNullOrWhiteSpace(opfPath)) return null;
+
+        ZipArchiveEntry? opfEntry = archive.GetEntry(opfPath);
+        if (opfEntry == null) return null;
+
+        opfDir = Path.GetDirectoryName(opfPath)?.Replace('\\', '/') ?? string.Empty;
+        using Stream os = opfEntry.Open();
+        return XDocument.Load(os);
+    }
+
+    private static Dictionary<string, string> ReadEpubManifest(XDocument opfDoc, string opfDir)
+    {
+        var manifest = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (XElement item in opfDoc.Descendants().Where(e => e.Name.LocalName == "item"))
+        {
+            string? id = item.Attribute("id")?.Value;
+            string? href = item.Attribute("href")?.Value;
+            if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(href))
+                manifest[id] = string.IsNullOrEmpty(opfDir) ? href : opfDir + "/" + href;
+        }
+        return manifest;
+    }
+
+    private static void AppendEpubChapter(
+        ZipArchive archive, string path, string chapterPath, ref int chapterIdx,
+        StringBuilder overview, List<WikiSection> sections)
+    {
+        ZipArchiveEntry? chapEntry = archive.GetEntry(Uri.UnescapeDataString(chapterPath));
+        if (chapEntry == null) return;
+
+        using var reader = new StreamReader(chapEntry.Open(), Encoding.UTF8);
+        WikiDocument chapDoc = ParseHtml(path, reader.ReadToEnd(), overrideTitle: string.Create(CultureInfo.InvariantCulture, $"Chapter {chapterIdx++}"));
+        if (!string.IsNullOrWhiteSpace(chapDoc.Overview))
+        {
+            if (overview.Length == 0) overview.Append(chapDoc.Overview);
+            else sections.Add(new WikiSection { Heading = chapDoc.Title, Content = chapDoc.Overview });
+        }
+        sections.AddRange(chapDoc.Sections);
     }
 
     private static void FlushSection(string? heading, StringBuilder body, List<WikiSection> sections)
@@ -492,10 +519,10 @@ public static partial class KnowledgeParsers
 
     private static string CleanHtmlText(string raw)
     {
-        string noTags = HtmlTagRegex().Replace(raw, "\n");
+        string noTags = HtmlTagRegex.Replace(raw, "\n");
         string decoded = WebUtility.HtmlDecode(noTags);
-        string collapsed = HorizontalSpaceRegex().Replace(decoded, " ");
-        return ExcessNewlineRegex().Replace(collapsed, "\n\n").Trim();
+        string collapsed = HorizontalSpaceRegex.Replace(decoded, " ");
+        return ExcessNewlineRegex.Replace(collapsed, "\n\n").Trim();
     }
 
     private static WikiDocument WithSource(WikiDocument doc, string sourcePath)

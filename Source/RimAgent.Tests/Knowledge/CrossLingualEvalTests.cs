@@ -139,10 +139,10 @@ public class CrossLingualEvalTests
         EvalMetrics schemeB = await EvaluateSchemeAsync("Scheme B (Bilingual Index Offline)", _bilingualIndex, WikiRetrievalMode.BilingualIndexOnly, expander: null, threshold: 0);
         EvalMetrics schemeC = await EvaluateSchemeAsync("Scheme C (Hybrid: B primary + A fallback)", _bilingualIndex, WikiRetrievalMode.Hybrid, SimulatedExpander, threshold: WikiSag2Retriever.DefaultConfidenceThreshold);
 
-        TestContext.Out.WriteLine("=== 40-Question Cross-Lingual Retrieval Benchmark (Multi-Hop requires ALL targets via Judge-Expand) ===");
+        await TestContext.Out.WriteLineAsync("=== 40-Question Cross-Lingual Retrieval Benchmark (Multi-Hop requires ALL targets via Judge-Expand) ===");
         foreach (EvalMetrics m in new[] { schemeA, schemeB, schemeC })
         {
-            TestContext.Out.WriteLine(string.Create(
+            await TestContext.Out.WriteLineAsync(string.Create(
                 CultureInfo.InvariantCulture,
                 $"{m.Label,-42} | Recall@5: {m.RecallAt5 * 100,5:F1}% | MRR: {m.Mrr:F3} | BM25: {m.AvgBm25Ms,4:F2} ms | EstTotal: {m.EstTotalMs,6:F1} ms | LLM%: {m.LlmTriggerRate * 100,5:F1}%"));
         }
@@ -177,7 +177,7 @@ public class CrossLingualEvalTests
 
         double closedRate = (double)closedBookGrounded / GroundingFacts.Length;
         double sag2Rate = (double)sag2Grounded / GroundingFacts.Length;
-        TestContext.Out.WriteLine(string.Create(
+        await TestContext.Out.WriteLineAsync(string.Create(
             CultureInfo.InvariantCulture,
             $"End-to-End Fact Grounding Rate: Closed-Book = {closedRate * 100:F1}% vs SAG2 = {sag2Rate * 100:F1}% ({sag2Grounded}/{GroundingFacts.Length})"));
 
@@ -204,10 +204,10 @@ public class CrossLingualEvalTests
         (double allR5_2, double allMrr_2, double mhR5_2, double mhMrr_2) = await EvaluateMultiHopModeAsync(twoHopLexicalRetriever, maxHops: 2);
         (double allR5_jev, double allMrr_jev, double mhR5_jev, double mhMrr_jev) = await EvaluateMultiHopModeAsync(twoHopJevRetriever, maxHops: 2);
 
-        TestContext.Out.WriteLine("=== 1-Hop vs 2-Hop SAG2 (Lexical) vs 2-Hop SAG2 + JEV ===");
-        TestContext.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"1-Hop BM25       | All40 R@5: {allR5_1 * 100,5:F1}% MRR: {allMrr_1:F3} | MultiHop(5) R@5: {mhR5_1 * 100,5:F1}% MRR: {mhMrr_1:F3}"));
-        TestContext.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"2-Hop SAG2 (Lex) | All40 R@5: {allR5_2 * 100,5:F1}% MRR: {allMrr_2:F3} | MultiHop(5) R@5: {mhR5_2 * 100,5:F1}% MRR: {mhMrr_2:F3}"));
-        TestContext.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"2-Hop SAG2 + JEV | All40 R@5: {allR5_jev * 100,5:F1}% MRR: {allMrr_jev:F3} | MultiHop(5) R@5: {mhR5_jev * 100,5:F1}% MRR: {mhMrr_jev:F3}"));
+        await TestContext.Out.WriteLineAsync("=== 1-Hop vs 2-Hop SAG2 (Lexical) vs 2-Hop SAG2 + JEV ===");
+        await TestContext.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"1-Hop BM25       | All40 R@5: {allR5_1 * 100,5:F1}% MRR: {allMrr_1:F3} | MultiHop(5) R@5: {mhR5_1 * 100,5:F1}% MRR: {mhMrr_1:F3}"));
+        await TestContext.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"2-Hop SAG2 (Lex) | All40 R@5: {allR5_2 * 100,5:F1}% MRR: {allMrr_2:F3} | MultiHop(5) R@5: {mhR5_2 * 100,5:F1}% MRR: {mhMrr_2:F3}"));
+        await TestContext.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"2-Hop SAG2 + JEV | All40 R@5: {allR5_jev * 100,5:F1}% MRR: {allMrr_jev:F3} | MultiHop(5) R@5: {mhR5_jev * 100,5:F1}% MRR: {mhMrr_jev:F3}"));
 
         Assert.That(mhR5_2, Is.GreaterThanOrEqualTo(mhR5_1));
         Assert.That(allR5_jev, Is.GreaterThanOrEqualTo(allR5_1));
@@ -246,29 +246,14 @@ public class CrossLingualEvalTests
             bool isMultiHop = tc.Category == "Multi-Hop";
             if (isMultiHop) mhCount++;
 
-            bool hit;
-            double rr = 0.0;
+            (bool hit, double rr) = ScoreCase(tc, docs, isMultiHop);
+            if (!hit) continue;
+            allHits++;
+            allRr += rr;
             if (isMultiHop)
             {
-                hit = tc.ExpectedTitles.All(t => FindRank(docs, t) > 0);
-                if (hit) rr = 1.0 / tc.ExpectedTitles.Max(t => FindRank(docs, t));
-            }
-            else
-            {
-                int rank = FindRank(docs, tc.ExpectedTitles[0]);
-                hit = rank is > 0 and <= 5;
-                if (hit) rr = 1.0 / rank;
-            }
-
-            if (hit)
-            {
-                allHits++;
-                allRr += rr;
-                if (isMultiHop)
-                {
-                    mhHits++;
-                    mhRr += rr;
-                }
+                mhHits++;
+                mhRr += rr;
             }
         }
 
@@ -277,6 +262,17 @@ public class CrossLingualEvalTests
             allRr / Benchmark40.Length,
             mhCount > 0 ? (double)mhHits / mhCount : 0.0,
             mhCount > 0 ? mhRr / mhCount : 0.0);
+    }
+
+    private static (bool Hit, double Rr) ScoreCase(EvalCase tc, IReadOnlyList<WikiSearchHit> docs, bool isMultiHop)
+    {
+        if (isMultiHop)
+        {
+            bool hit = tc.ExpectedTitles.All(t => FindRank(docs, t) > 0);
+            return (hit, hit ? 1.0 / tc.ExpectedTitles.Max(t => FindRank(docs, t)) : 0.0);
+        }
+        int rank = FindRank(docs, tc.ExpectedTitles[0]);
+        return rank is > 0 and <= 5 ? (true, 1.0 / rank) : (false, 0.0);
     }
 
     private static async Task<EvalMetrics> EvaluateSchemeAsync(
@@ -294,54 +290,16 @@ public class CrossLingualEvalTests
         foreach (EvalCase tc in Benchmark40)
         {
             bool isMultiHop = tc.ExpectedTitles.Length > 1;
-            var retriever = new WikiSag2Retriever(
-                index,
-                expander,
-                judge: isMultiHop && !string.IsNullOrEmpty(tc.FollowUpHopQuery)
-                    ? (_, hits, _) =>
-                    {
-                        bool allFound = tc.ExpectedTitles.All(t => hits.Any(h => string.Equals(h.Document.Title, t, StringComparison.OrdinalIgnoreCase)));
-                        return Task.FromResult(allFound ? "SUFFICIENT" : tc.FollowUpHopQuery);
-                    }
-                    : null,
-                mode: mode,
-                confidenceThreshold: threshold);
+            WikiSag2Retriever retriever = CreateSchemeRetriever(index, mode, expander, threshold, tc, isMultiHop);
+            (IReadOnlyList<WikiSearchHit> finalHits, double elapsedMs, bool usedLlm) = await RunSchemeQueryAsync(retriever, tc.Query, isMultiHop);
+            sumMs += elapsedMs;
+            if (usedLlm) llmTriggered++;
 
-            IReadOnlyList<WikiSearchHit> finalHits;
-            if (isMultiHop)
+            (bool hit, double rr) = ScoreSchemeHits(tc, finalHits, isMultiHop);
+            if (hit)
             {
-                WikiSearchResult hop1 = await retriever.SearchAsync(tc.Query, topK: 5);
-                sumMs += hop1.ElapsedMs;
-                if (hop1.UsedLlmExpansion) llmTriggered++;
-                WikiSag2Result sag = await retriever.JudgeAndExpandAsync(tc.Query, topK: 5, maxHops: 2);
-                finalHits = sag.Hits;
-            }
-            else
-            {
-                WikiSearchResult res = await retriever.SearchAsync(tc.Query, topK: 5);
-                sumMs += res.ElapsedMs;
-                if (res.UsedLlmExpansion) llmTriggered++;
-                finalHits = res.Hits;
-            }
-
-            if (isMultiHop)
-            {
-                bool allRecalled = tc.ExpectedTitles.All(t => finalHits.Any(h => string.Equals(h.Document.Title, t, StringComparison.OrdinalIgnoreCase)));
-                if (allRecalled)
-                {
-                    hitsAt5++;
-                    int worstRank = tc.ExpectedTitles.Max(t => FindRank(finalHits, t));
-                    sumRr += 1.0 / worstRank;
-                }
-            }
-            else
-            {
-                int rank = FindRank(finalHits, tc.ExpectedTitles[0]);
-                if (rank > 0)
-                {
-                    hitsAt5++;
-                    sumRr += 1.0 / rank;
-                }
+                hitsAt5++;
+                sumRr += rr;
             }
         }
 
@@ -355,6 +313,44 @@ public class CrossLingualEvalTests
             avgBm25Ms,
             estTotalMs,
             llmRate);
+    }
+
+    private static WikiSag2Retriever CreateSchemeRetriever(
+        WikiBm25Index index, WikiRetrievalMode mode, Func<string, CancellationToken, Task<string>> expander,
+        double threshold, EvalCase tc, bool isMultiHop)
+    {
+        return new WikiSag2Retriever(
+            index,
+            expander,
+            judge: isMultiHop && !string.IsNullOrEmpty(tc.FollowUpHopQuery)
+                ? (_, hits, _) =>
+                {
+                    bool allFound = tc.ExpectedTitles.All(t => hits.Any(h => string.Equals(h.Document.Title, t, StringComparison.OrdinalIgnoreCase)));
+                    return Task.FromResult(allFound ? "SUFFICIENT" : tc.FollowUpHopQuery);
+                }
+                : null,
+            mode: mode,
+            confidenceThreshold: threshold);
+    }
+
+    private static async Task<(IReadOnlyList<WikiSearchHit> Hits, double ElapsedMs, bool UsedLlm)> RunSchemeQueryAsync(
+        WikiSag2Retriever retriever, string query, bool isMultiHop)
+    {
+        WikiSearchResult res = await retriever.SearchAsync(query, topK: 5);
+        if (!isMultiHop) return (res.Hits, res.ElapsedMs, res.UsedLlmExpansion);
+        WikiSag2Result sag = await retriever.JudgeAndExpandAsync(query, topK: 5, maxHops: 2);
+        return (sag.Hits, res.ElapsedMs, res.UsedLlmExpansion);
+    }
+
+    private static (bool Hit, double Rr) ScoreSchemeHits(EvalCase tc, IReadOnlyList<WikiSearchHit> finalHits, bool isMultiHop)
+    {
+        if (isMultiHop)
+        {
+            bool allRecalled = tc.ExpectedTitles.All(t => finalHits.Any(h => string.Equals(h.Document.Title, t, StringComparison.OrdinalIgnoreCase)));
+            return (allRecalled, allRecalled ? 1.0 / tc.ExpectedTitles.Max(t => FindRank(finalHits, t)) : 0.0);
+        }
+        int rank = FindRank(finalHits, tc.ExpectedTitles[0]);
+        return rank > 0 ? (true, 1.0 / rank) : (false, 0.0);
     }
 
     private static int FindRank(IReadOnlyList<WikiSearchHit> hits, string title)

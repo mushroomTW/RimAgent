@@ -54,7 +54,8 @@ public class ReplyStyleTests
     {
         var skills = new AgentSkillCatalog([new AgentInlineSkill("raid-defense", "fight", "Draft all.")]);
 
-        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall.", "Be brief.", skills.Index, replyStyle: "Reply style: X");
+        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall.", "Be brief.", skills.Index,
+            new AgentPromptComposer.PromptLayerOptions(ReplyStyle: "Reply style: X"));
 
         Assert.That(text, Does.EndWith("Reply style: X"));
         Assert.That(text.IndexOf("raid-defense", StringComparison.Ordinal), Is.LessThan(text.IndexOf("Reply style", StringComparison.Ordinal)));

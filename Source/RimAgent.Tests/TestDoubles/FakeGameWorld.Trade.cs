@@ -26,6 +26,28 @@ internal sealed partial class FakeGameWorld
         var sells = request.Sells ?? [];
         if (buys.Count == 0 && sells.Count == 0) return CommandResult.Fail("nothing to buy or sell.");
 
+        var stock = Resources.Items.ToList();
+        if (ValidateTradeLines(buys, sells, trader, stock) is { } lineError) return lineError;
+
+        float PriceOf(string defName, float fallback) => Prices.TryGetValue(defName, out float p) ? p : fallback;
+        int buyTotal = buys.Sum(l => (int)(PriceOf(l.DefName, trader.Goods.FirstOrDefault(g => string.Equals(g.DefName, l.DefName, StringComparison.OrdinalIgnoreCase))?.MarketValue ?? 1f) * l.Count));
+        int sellTotal = sells.Sum(l => (int)(PriceOf(l.DefName, 1f) * l.Count));
+        int colonySilver = stock.Where(r => string.Equals(r.DefName, "Silver", StringComparison.OrdinalIgnoreCase)).Sum(r => r.Count);
+        if (colonySilver - buyTotal + sellTotal < 0)
+            return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"the colony cannot afford this: needs {buyTotal - sellTotal} silver but has {colonySilver}."));
+        if (trader.Silver - sellTotal + buyTotal < 0)
+            return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"{trader.Name} cannot afford this: needs {sellTotal - buyTotal} silver but has {trader.Silver}."));
+
+        SettleTradeInventory(buys, sells, trader, stock, buyTotal, sellTotal, PriceOf);
+        string bought = buys.Count == 0 ? string.Empty : "bought " + string.Join(", ", buys.Select(l => $"{LabelOf(l.DefName)} ({l.DefName}) x{l.Count}"));
+        string sold = sells.Count == 0 ? string.Empty : "sold " + string.Join(", ", sells.Select(l => $"{LabelOf(l.DefName)} ({l.DefName}) x{l.Count}"));
+        string what = string.Join("; ", new[] { bought, sold }.Where(s => s.Length > 0));
+        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Traded with {trader.Name} (negotiated by {negotiator.Name}): {what}. Colony silver {colonySilver} -> {colonySilver - buyTotal + sellTotal}."));
+    }
+
+    private static CommandResult ValidateTradeLines(
+        IReadOnlyList<TradeLine> buys, IReadOnlyList<TradeLine> sells, TraderInfo trader, List<ResourceInfo> stock)
+    {
         foreach (TradeLine line in buys.Concat(sells))
         {
             if (string.Equals(line.DefName, "Silver", StringComparison.OrdinalIgnoreCase))
@@ -38,44 +60,32 @@ internal sealed partial class FakeGameWorld
             if (available < line.Count)
                 return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"{trader.Name} only has {available} {line.DefName} for sale, not {line.Count}."));
         }
-        var stock = Resources.Items.ToList();
         foreach (TradeLine line in sells)
         {
             int available = stock.Where(r => string.Equals(r.DefName, line.DefName, StringComparison.OrdinalIgnoreCase)).Sum(r => r.Count);
             if (available < line.Count)
                 return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"the colony only has {available} sellable {line.DefName}, not {line.Count}."));
         }
+        return null;
+    }
 
-        float PriceOf(string defName, float fallback)
-        {
-            return Prices.TryGetValue(defName, out float p) ? p : fallback;
-        }
-        int buyTotal = buys.Sum(l => (int)(PriceOf(l.DefName, trader.Goods.FirstOrDefault(g => string.Equals(g.DefName, l.DefName, StringComparison.OrdinalIgnoreCase))?.MarketValue ?? 1f) * l.Count));
-        int sellTotal = sells.Sum(l => (int)(PriceOf(l.DefName, 1f) * l.Count));
-        int colonySilver = stock.Where(r => string.Equals(r.DefName, "Silver", StringComparison.OrdinalIgnoreCase)).Sum(r => r.Count);
-        if (colonySilver - buyTotal + sellTotal < 0)
-            return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"the colony cannot afford this: needs {buyTotal - sellTotal} silver but has {colonySilver}."));
-        if (trader.Silver - sellTotal + buyTotal < 0)
-            return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"{trader.Name} cannot afford this: needs {sellTotal - buyTotal} silver but has {trader.Silver}."));
-
+    private void SettleTradeInventory(
+        IReadOnlyList<TradeLine> buys, IReadOnlyList<TradeLine> sells, TraderInfo trader,
+        List<ResourceInfo> stock, int buyTotal, int sellTotal, Func<string, float, float> priceOf)
+    {
         foreach (TradeLine line in buys) TakeFrom(trader.Goods, line.DefName, line.Count);
         foreach (TradeLine line in buys) AddTo(stock, line.DefName, LabelOf(line.DefName), line.Count);
         foreach (TradeLine line in sells) TakeFrom(stock, line.DefName, line.Count);
         foreach (TradeLine line in sells)
         {
             var goods = trader.Goods.ToList();
-            AddTo(goods, line.DefName, LabelOf(line.DefName), line.Count, PriceOf(line.DefName, 1f));
+            AddTo(goods, line.DefName, LabelOf(line.DefName), line.Count, priceOf(line.DefName, 1f));
             trader.Goods = goods;
         }
         TakeFrom(stock, "Silver", buyTotal);
         AddTo(stock, "Silver", "silver", sellTotal);
         trader.Silver += buyTotal - sellTotal;
         Resources = new ResourceSnapshot { TotalHumanEdibleNutrition = Resources.TotalHumanEdibleNutrition, Items = stock };
-
-        string bought = buys.Count == 0 ? string.Empty : "bought " + string.Join(", ", buys.Select(l => $"{LabelOf(l.DefName)} ({l.DefName}) x{l.Count}"));
-        string sold = sells.Count == 0 ? string.Empty : "sold " + string.Join(", ", sells.Select(l => $"{LabelOf(l.DefName)} ({l.DefName}) x{l.Count}"));
-        string what = string.Join("; ", new[] { bought, sold }.Where(s => s.Length > 0));
-        return CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"Traded with {trader.Name} (negotiated by {negotiator.Name}): {what}. Colony silver {colonySilver} -> {colonySilver - buyTotal + sellTotal}."));
     }
 
     private string LabelOf(string defName)

@@ -100,14 +100,7 @@ internal sealed partial class RimWorldGameWorld
     private static CommandResult AnswerDialogOrLetter(string id, int option)
     {
         if (TryParseChoiceId(id, EntryWindowChoicePrefix, out int entryWindowId))
-        {
-            Window? window = Find.WindowStack.Windows.FirstOrDefault(w => w.ID == entryWindowId && IsEntrySubWindow(w));
-            if (window == null) return CommandResult.Fail(ChoiceNotFound);
-            if (option != 1) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"option {option} does not exist"));
-            string name = window.GetType().Name;
-            window.Close(doCloseSound: false);
-            return CommandResult.Ok("Closed " + name);
-        }
+            return AnswerEntryWindow(entryWindowId, option);
         if (TryParseChoiceId(id, DialogChoicePrefix, out int windowId))
         {
             Window? window = Find.WindowStack.Windows.FirstOrDefault(w => w.ID == windowId);
@@ -115,19 +108,32 @@ internal sealed partial class RimWorldGameWorld
             return window is Dialog_NodeTree dialog ? ActivateOption(dialog, option, closeOnFail: false) : CommandResult.Fail(ChoiceNotFound);
         }
         if (TryParseChoiceId(id, LetterChoicePrefix, out int letterId))
-        {
-            ChoiceLetter? letter = Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>()
-                .FirstOrDefault(l => l.ID == letterId && IsDecisionLetter(l));
-            if (letter == null) return CommandResult.Fail(ChoiceNotFound);
-            // 照玩家的流程：打開信件，由遊戲組好對話框並設好每個選項的歸屬，再按選項。
-            var before = new HashSet<Window>(Find.WindowStack.Windows);
-            letter.OpenLetter();
-            Dialog_NodeTree? dialog = Find.WindowStack.Windows.OfType<Dialog_NodeTree>().LastOrDefault(w => !before.Contains(w));
-            return dialog == null
-                ? CommandResult.Fail("the letter did not open a choice dialog")
-                : ActivateOption(dialog, option, closeOnFail: true);
-        }
+            return AnswerLetter(letterId, option);
         return CommandResult.Fail(ChoiceNotFound);
+    }
+
+    private static CommandResult AnswerEntryWindow(int entryWindowId, int option)
+    {
+        Window? window = Find.WindowStack.Windows.FirstOrDefault(w => w.ID == entryWindowId && IsEntrySubWindow(w));
+        if (window == null) return CommandResult.Fail(ChoiceNotFound);
+        if (option != 1) return CommandResult.Fail(string.Create(CultureInfo.InvariantCulture, $"option {option} does not exist"));
+        string name = window.GetType().Name;
+        window.Close(doCloseSound: false);
+        return CommandResult.Ok("Closed " + name);
+    }
+
+    private static CommandResult AnswerLetter(int letterId, int option)
+    {
+        ChoiceLetter? letter = Find.LetterStack.LettersListForReading.OfType<ChoiceLetter>()
+            .FirstOrDefault(l => l.ID == letterId && IsDecisionLetter(l));
+        if (letter == null) return CommandResult.Fail(ChoiceNotFound);
+        // 照玩家的流程：打開信件，由遊戲組好對話框並設好每個選項的歸屬，再按選項。
+        var before = new HashSet<Window>(Find.WindowStack.Windows);
+        letter.OpenLetter();
+        Dialog_NodeTree? dialog = Find.WindowStack.Windows.OfType<Dialog_NodeTree>().LastOrDefault(w => !before.Contains(w));
+        return dialog == null
+            ? CommandResult.Fail("the letter did not open a choice dialog")
+            : ActivateOption(dialog, option, closeOnFail: true);
     }
 
     /// <summary>

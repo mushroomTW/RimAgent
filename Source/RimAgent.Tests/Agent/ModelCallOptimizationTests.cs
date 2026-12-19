@@ -300,9 +300,9 @@ public class ModelCallOptimizationTests
         {
             string dir = System.IO.Path.Combine(tempRoot, "rimworld-mechanics", "references");
             System.IO.Directory.CreateDirectory(dir);
-            System.IO.File.WriteAllText(System.IO.Path.Combine(tempRoot, "rimworld-mechanics", "SKILL.md"),
+            await System.IO.File.WriteAllTextAsync(System.IO.Path.Combine(tempRoot, "rimworld-mechanics", "SKILL.md"),
                 "---\nname: rimworld-mechanics\ndescription: Formulas.\n---\nSee references/raid-points.md.");
-            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "raid-points.md"), "Cap is 10000.");
+            await System.IO.File.WriteAllTextAsync(System.IO.Path.Combine(dir, "raid-points.md"), "Cap is 10000.");
 
             AgentSkillCatalog skills = AgentSkillCatalog.Load(tempRoot);
             _client.CallTool("read_skill_resource", new { skillName = "RimWorld-Mechanics", resourceName = @".\references\RAID-POINTS.md" })

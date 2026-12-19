@@ -13,7 +13,7 @@ namespace RimAgent.Tests;
 public partial class ObserveToolsTests
 {
     [GeneratedRegex(@"TakeScreenshot\(RimAgent_\d{8}_\d{6}\)")]
-    private static partial Regex TakeScreenshotRegex();
+    private static partial Regex TakeScreenshotRegex { get; }
     private FakeGameWorld _world;
     private ObserveTools _tools;
 
@@ -25,7 +25,7 @@ public partial class ObserveToolsTests
         _world.Colonists.Add(FakeGameWorld.MakeColonist(102, "Bob", "", "Jones"));
         _world.Things.Add(FakeGameWorld.MakeThing(1, "MineableSteel", "compacted steel", ThingKind.Mineable, 5, 5));
         _world.Things.Add(FakeGameWorld.MakeThing(2, "MineableSteel", "compacted steel", ThingKind.Mineable, 40, 40));
-        _world.Things.Add(FakeGameWorld.MakeThing(3, "Plant_TreeOak", "oak tree", ThingKind.Plant, 6, 5, harvestable: true));
+        _world.Things.Add(FakeGameWorld.MakeThing(3, "Plant_TreeOak", "oak tree", ThingKind.Plant, 6, 5, FakeGameWorld.ThingOptions.Harvestable));
         _tools = new ObserveTools(_world);
     }
 
@@ -263,7 +263,7 @@ public partial class ObserveToolsTests
     {
         string defaultText = _tools.TakeScreenshot();
         Assert.That(defaultText, Does.StartWith("Screenshot saved:").And.Match(@"RimAgent_\d{8}_\d{6}\.png").And.Contain("1920x1080"));
-        Assert.That(_world.Calls.Exists(c => TakeScreenshotRegex().IsMatch(c)), Is.True);
+        Assert.That(_world.Calls.Exists(c => TakeScreenshotRegex.IsMatch(c)), Is.True);
 
         string customText = _tools.TakeScreenshot("colony_base");
         Assert.That(customText, Does.StartWith("Screenshot saved:").And.Contain("colony_base.png").And.Contain("1920x1080"));

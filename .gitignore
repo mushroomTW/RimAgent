@@ -10,6 +10,7 @@
 # AI agent workspaces
 .workbuddy-ai/
 .claude/
+.agents/
 .gemini/
 docs/
 .scratch/

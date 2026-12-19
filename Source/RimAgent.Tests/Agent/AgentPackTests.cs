@@ -241,7 +241,8 @@ public class AgentPackTests
     [Test]
     public void ComposeWithSkillIndexPutsExpansionsRightAfterPreamble()
     {
-        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall, not wide.", conduct: null, skillIndex: null, "Game expansions active: Biotech.");
+        string text = AgentPromptComposer.ComposeWithSkillIndex("CORE", "Tall, not wide.", conduct: null, skillIndex: null,
+            new AgentPromptComposer.PromptLayerOptions(Expansions: "Game expansions active: Biotech."));
 
         Assert.That(text, Does.StartWith("CORE\n\nGame expansions active: Biotech."));
         Assert.That(text.IndexOf("Biotech", StringComparison.Ordinal), Is.LessThan(text.IndexOf("Tall, not wide.", StringComparison.Ordinal)));
@@ -256,8 +257,10 @@ public class AgentPackTests
             new RimAgent.Game.LayoutInfo { DefName = "RimAgent_StarterCabin13", Label = "starter cabin 13x13", Width = 13, Height = 13 },
             new RimAgent.Game.LayoutInfo { DefName = "RimAgent_CP_5SingleRoomPrison", Label = "5-person prison", Width = 13, Height = 13 }
         ]);
-        string on = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: true, layoutIndex: index);
-        string off = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null, "Game expansions active: none.", layouts: false, layoutIndex: index);
+        string on = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null,
+            new AgentPromptComposer.PromptLayerOptions(Expansions: "Game expansions active: none.", Layouts: true, LayoutIndex: index));
+        string off = AgentPromptComposer.ComposeWithSkillIndex("CORE", playerNotes: null, conduct: null, skillIndex: null,
+            new AgentPromptComposer.PromptLayerOptions(Expansions: "Game expansions active: none.", Layouts: false, LayoutIndex: index));
 
         Assert.That(on, Does.Contain(AgentPromptComposer.LayoutsHint));
         Assert.That(on, Does.Contain("shape=layout"));
@@ -451,9 +454,9 @@ public class AgentPackTests
         string dir = Path.Combine(_root, "Skills", "mech-guide");
         Directory.CreateDirectory(Path.Combine(dir, "references"));
         Directory.CreateDirectory(Path.Combine(dir, "scripts"));
-        File.WriteAllText(Path.Combine(dir, "SKILL.md"), "---\nname: mech-guide\ndescription: Test guide.\nmetadata:\n  Expansion: Royalty\n---\nSee references/rules.md.");
-        File.WriteAllText(Path.Combine(dir, "references", "rules.md"), "# Rules\nAlways test.");
-        File.WriteAllText(Path.Combine(dir, "scripts", "run.py"), "print('nope')");
+        await File.WriteAllTextAsync(Path.Combine(dir, "SKILL.md"), "---\nname: mech-guide\ndescription: Test guide.\nmetadata:\n  Expansion: Royalty\n---\nSee references/rules.md.");
+        await File.WriteAllTextAsync(Path.Combine(dir, "references", "rules.md"), "# Rules\nAlways test.");
+        await File.WriteAllTextAsync(Path.Combine(dir, "scripts", "run.py"), "print('nope')");
 
         AgentPack pack = AgentPackLoader.Load(_root, activeExpansions: ["royalty"]);
         AgentSkill skill = pack.Skills.Find("mech-guide");

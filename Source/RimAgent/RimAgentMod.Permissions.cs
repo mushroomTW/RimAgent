@@ -17,43 +17,49 @@ public partial class RimAgentMod
         for (int i = 0; i < Presets.Length; i++)
         {
             RimAgentSettings.PermissionPreset preset = Presets[i];
-            bool on = current == preset;
             var card = new Rect(row.x + i * (width + PresetCardGap), row.y, width, row.height);
-            bool hover = Mouse.IsOver(card);
-            Color fill = Dialog_AgentSettings.PickCardFill(on, Dialog_AgentSettings.ActiveAccentFill, hover);
-            Color border = on ? Window_Agent.ToolActionColor : Window_Agent.ControlBorderColor;
-            Window_Agent.DrawRoundedBox(card, fill, border, 12f);
-
-            Rect inner = card.ContractedBy(14f, 12f);
-            string key = PresetKey(preset);
-            if (preset == RimAgentSettings.PermissionPreset.All)
-            {
-                string tag = "RimAgent.Settings.PresetTagDefault".Translate();
-                Text.Font = GameFont.Tiny;
-                float tagWidth = Text.CalcSize(tag).x + 14f;
-                var tagRect = new Rect(card.xMax - tagWidth - 12f, card.y + 11f, tagWidth, 18f);
-                Window_Agent.DrawRoundedBox(tagRect, on ? Window_Agent.ToolActionColor : Window_Agent.ControlBgColor, Color.clear, 9f);
-                Text.Anchor = TextAnchor.MiddleCenter;
-                GUI.color = on ? Window_Agent.AccentTextColor : Window_Agent.ToolTextColor;
-                Widgets.Label(new Rect(tagRect.x, tagRect.y + 1f, tagRect.width, tagRect.height), tag);
-                Text.Anchor = TextAnchor.UpperLeft;
-                Text.Font = GameFont.Small;
-            }
-            GUI.color = on ? Window_Agent.ToolActionColor : Window_Agent.TitleColor;
-            Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), key.Translate());
-            GUI.color = Window_Agent.MutedTextColor;
-            Text.Font = GameFont.Tiny;
-            Widgets.Label(new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f), (key + "Desc").Translate());
-            Text.Font = GameFont.Small;
-            GUI.color = Color.white;
-
-            if (Widgets.ButtonInvisible(card)) settings.ApplyPreset(preset);
+            DrawPresetCard(settings, card, preset, current == preset);
         }
         if (current == null)
         {
             listing.Gap(6f);
             DrawHint(listing, "RimAgent.Settings.PresetCustomNote".Translate(), 0f, Window_Agent.NoticeColor);
         }
+    }
+
+    private static void DrawPresetCard(RimAgentSettings settings, Rect card, RimAgentSettings.PermissionPreset preset, bool on)
+    {
+        bool hover = Mouse.IsOver(card);
+        Color fill = Dialog_AgentSettings.PickCardFill(on, Dialog_AgentSettings.ActiveAccentFill, hover);
+        Color border = on ? Window_Agent.ToolActionColor : Window_Agent.ControlBorderColor;
+        Window_Agent.DrawRoundedBox(card, fill, border, 12f);
+
+        Rect inner = card.ContractedBy(14f, 12f);
+        string key = PresetKey(preset);
+        if (preset == RimAgentSettings.PermissionPreset.All) DrawPresetDefaultTag(card, on);
+        GUI.color = on ? Window_Agent.ToolActionColor : Window_Agent.TitleColor;
+        Widgets.Label(new Rect(inner.x, inner.y, inner.width, 24f), key.Translate());
+        GUI.color = Window_Agent.MutedTextColor;
+        Text.Font = GameFont.Tiny;
+        Widgets.Label(new Rect(inner.x, inner.y + 26f, inner.width, inner.height - 26f), (key + "Desc").Translate());
+        Text.Font = GameFont.Small;
+        GUI.color = Color.white;
+
+        if (Widgets.ButtonInvisible(card)) settings.ApplyPreset(preset);
+    }
+
+    private static void DrawPresetDefaultTag(Rect card, bool on)
+    {
+        string tag = "RimAgent.Settings.PresetTagDefault".Translate();
+        Text.Font = GameFont.Tiny;
+        float tagWidth = Text.CalcSize(tag).x + 14f;
+        var tagRect = new Rect(card.xMax - tagWidth - 12f, card.y + 11f, tagWidth, 18f);
+        Window_Agent.DrawRoundedBox(tagRect, on ? Window_Agent.ToolActionColor : Window_Agent.ControlBgColor, Color.clear, 9f);
+        Text.Anchor = TextAnchor.MiddleCenter;
+        GUI.color = on ? Window_Agent.AccentTextColor : Window_Agent.ToolTextColor;
+        Widgets.Label(new Rect(tagRect.x, tagRect.y + 1f, tagRect.width, tagRect.height), tag);
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
     }
 
     private static void DrawPermissionList(Listing_Standard listing)

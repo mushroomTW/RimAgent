@@ -108,55 +108,10 @@ internal static partial class RunLogStats
             string file = Str(run, "file");
             if (file.Length == 0) continue;
             List<JsonElement> events = Load(readRun(file));
-            var scriptSteps = new HashSet<long>();
-            long prevCached = 0;
-            foreach (JsonElement ev in events.Where(e => Str(e, "t") == "model"))
-            {
-                long ms = Long(ev, "ms");
-                if (ms > 0) llmMs.Add(ms);
-                if (string.IsNullOrEmpty(Str(ev, "agent")))
-                {
-                    long cached = Long(ev, "cached");
-                    if (prevCached > 0 && Long(ev, "in") > 0 && cached * 2 < prevCached) cacheBreaks++;
-                    if (cached > 0) prevCached = cached;
-                }
-                int scriptsInStep = Array(ev, CallsField).Count(c => c.GetString() == "run_script");
-                if (scriptsInStep > 0)
-                {
-                    scriptCalls += scriptsInStep;
-                    long stepNo = Long(ev, "n");
-                    if (stepNo > 0) scriptSteps.Add(stepNo);
-                }
-            }
-            foreach (JsonElement step in events.Where(e => Str(e, "t") == "tool").GroupBy(e => Long(e, "call")).Select(g => g.Last()))
-            {
-                if (scriptSteps.Contains(Long(step, "n"))) scriptExpanded++;
-                if (Bool(step, "cancelled")) continue;
-                string name = Str(step, "tool");
-                Bump(total, name);
-                long ms = Long(step, "ms");
-                if (ms > 0) GetOrAdd(durations, name, () => []).Add(ms);
-                if (Bool(step, "ok")) continue;
-                Bump(failed, name);
-                Bump(GetOrAdd(reasons, name, () => new Dictionary<string, int>(StringComparer.Ordinal)), NormalizeError(Str(step, "result")));
-            }
+            HashSet<long> scriptSteps = TallyModelEvents(events, llmMs, ref scriptCalls, ref cacheBreaks);
+            TallyToolEvents(events, scriptSteps, total, failed, durations, reasons, ref scriptExpanded);
         }
-        if (llmMs.Count > 0 || scriptCalls > 0 || cacheBreaks > 0)
-        {
-            sb.Append("llm latency ");
-            sb.Append(llmMs.Count > 0 ? $"avg {llmMs.Sum() / llmMs.Count} ms (n={llmMs.Count})" : "-");
-            if (cacheBreaks > 0) sb.Append(", cache breaks ").Append(cacheBreaks);
-            if (scriptCalls > 0)
-            {
-                sb.Append(", run_script calls ").Append(scriptCalls);
-                if (scriptExpanded > 0)
-                {
-                    double avgBatch = (double)scriptExpanded / scriptCalls;
-                    sb.Append(" (avg ").Append(avgBatch.ToString("0.0", CultureInfo.InvariantCulture)).Append("x)");
-                }
-            }
-            sb.AppendLine();
-        }
+        AppendLlmLatencySummary(sb, llmMs, scriptCalls, scriptExpanded, cacheBreaks);
 
         sb.AppendLine().AppendLine("== tools (cancellations excluded)");
         sb.AppendLine(CultureInfo.InvariantCulture, $"{"tool",-28}{CallsField,6}{"fail",6}{"fail%",8}{"avg ms",8}");
@@ -176,6 +131,73 @@ internal static partial class RunLogStats
                 sb.AppendLine(CultureInfo.InvariantCulture, $"    {count,3}  {reason}");
             }
         }
+    }
+
+    private static HashSet<long> TallyModelEvents(List<JsonElement> events, List<long> llmMs, ref int scriptCalls, ref int cacheBreaks)
+    {
+        var scriptSteps = new HashSet<long>();
+        long prevCached = 0;
+        foreach (JsonElement ev in events.Where(e => Str(e, "t") == "model"))
+        {
+            long ms = Long(ev, "ms");
+            if (ms > 0) llmMs.Add(ms);
+            if (string.IsNullOrEmpty(Str(ev, "agent"))) UpdateCacheBreaks(ev, ref prevCached, ref cacheBreaks);
+            int scriptsInStep = Array(ev, CallsField).Count(c => c.GetString() == "run_script");
+            if (scriptsInStep > 0)
+            {
+                scriptCalls += scriptsInStep;
+                long stepNo = Long(ev, "n");
+                if (stepNo > 0) scriptSteps.Add(stepNo);
+            }
+        }
+        return scriptSteps;
+    }
+
+    private static void UpdateCacheBreaks(JsonElement ev, ref long prevCached, ref int cacheBreaks)
+    {
+        long cached = Long(ev, "cached");
+        if (prevCached > 0 && Long(ev, "in") > 0 && cached * 2 < prevCached) cacheBreaks++;
+        if (cached > 0) prevCached = cached;
+    }
+
+    private static void TallyToolEvents(
+        List<JsonElement> events, HashSet<long> scriptSteps,
+        Dictionary<string, int> total, Dictionary<string, int> failed,
+        Dictionary<string, List<long>> durations, Dictionary<string, Dictionary<string, int>> reasons,
+        ref long scriptExpanded)
+    {
+        foreach (JsonElement step in events.Where(e => Str(e, "t") == "tool").GroupBy(e => Long(e, "call")).Select(g => g.Last()))
+        {
+            if (scriptSteps.Contains(Long(step, "n"))) scriptExpanded++;
+            if (Bool(step, "cancelled")) continue;
+            string name = Str(step, "tool");
+            Bump(total, name);
+            long ms = Long(step, "ms");
+            if (ms > 0) GetOrAdd(durations, name, () => []).Add(ms);
+            if (Bool(step, "ok")) continue;
+            Bump(failed, name);
+            Bump(GetOrAdd(reasons, name, () => new Dictionary<string, int>(StringComparer.Ordinal)), NormalizeError(Str(step, "result")));
+        }
+    }
+
+    private static void AppendLlmLatencySummary(
+        StringBuilder sb, List<long> llmMs, int scriptCalls, long scriptExpanded, int cacheBreaks)
+    {
+        if (llmMs.Count == 0 && scriptCalls == 0 && cacheBreaks == 0) return;
+        sb.Append("llm latency ");
+        if (llmMs.Count > 0) sb.Append(CultureInfo.InvariantCulture, $"avg {llmMs.Sum() / llmMs.Count} ms (n={llmMs.Count})");
+        else sb.Append('-');
+        if (cacheBreaks > 0) sb.Append(", cache breaks ").Append(cacheBreaks);
+        if (scriptCalls > 0)
+        {
+            sb.Append(", run_script calls ").Append(scriptCalls);
+            if (scriptExpanded > 0)
+            {
+                double avgBatch = (double)scriptExpanded / scriptCalls;
+                sb.Append(" (avg ").Append(avgBatch.ToString("0.0", CultureInfo.InvariantCulture)).Append("x)");
+            }
+        }
+        sb.AppendLine();
     }
 
     private static void AppendGroup(StringBuilder sb, string title, List<JsonElement> runs, Func<JsonElement, string> key)

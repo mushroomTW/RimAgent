@@ -26,7 +26,7 @@ public static partial class RunRecap
         (string summary, IReadOnlyList<string> steps) = Parse(body);
         if (summary.Length > 0 || steps.Count > 0)
         {
-            recap = string.Join("\n", new[] { summary }.Where(s => s.Length > 0).Concat(steps.Select(s => "- " + s)));
+            recap = string.Join('\n', new[] { summary }.Where(s => s.Length > 0).Concat(steps.Select(s => "- " + s)));
         }
         return (reply[..start].TrimEnd() + "\n" + after.Trim()).Trim();
     }
@@ -39,7 +39,7 @@ public static partial class RunRecap
         {
             string line = raw.Trim();
             if (line.Length == 0) continue;
-            Match bullet = Bullet().Match(line);
+            Match bullet = Bullet.Match(line);
             if (!bullet.Success)
             {
                 summary.Add(line);
@@ -48,9 +48,9 @@ public static partial class RunRecap
             string step = line[bullet.Length..].Trim();
             if (step.Length > 0 && steps.Count < MaxSteps) steps.Add(step);
         }
-        return (string.Join(" ", summary), steps);
+        return (string.Join(' ', summary), steps);
     }
 
     [GeneratedRegex(@"^(?:[-*•]|\d+[.)])\s+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Bullet();
+    private static partial Regex Bullet { get; }
 }

@@ -260,7 +260,7 @@ public class WikiBm25IndexTests
         querySw.Stop();
         double avgQueryMs = querySw.Elapsed.TotalMilliseconds / Iterations;
 
-        TestContext.Out.WriteLine($"Single-index load: {loadSw.ElapsedMilliseconds} ms ({index.DocumentCount} docs), heap delta: {memMb:F1} MB, avg warm query: {avgQueryMs:F3} ms");
+        TestContext.Out.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Single-index load: {loadSw.ElapsedMilliseconds} ms ({index.DocumentCount} docs), heap delta: {memMb:F1} MB, avg warm query: {avgQueryMs:F3} ms"));
         Assert.That(hits, Is.Not.Empty);
         Assert.That(hits[0].Document.Title, Is.EqualTo("Hemogen amplifier"));
         Assert.That(avgQueryMs, Is.LessThan(2.0));

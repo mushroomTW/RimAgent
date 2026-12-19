@@ -867,8 +867,7 @@ public partial class RimAgentGameComponent : GameComponent
                 PlayerNotes.Read(),
                 conduct: null,
                 pack?.Skills.Index,
-                ExpansionsLine(),
-                replyStyle: ReplyStyleInstruction());
+                new AgentPromptComposer.PromptLayerOptions(Expansions: ExpansionsLine(), ReplyStyle: ReplyStyleInstruction()));
         }
         bool fullAccess = RimAgentMod.Settings?.mode == AgentMode.Autonomous;
         string preamble = !string.IsNullOrWhiteSpace(pack?.Preamble)
@@ -886,10 +885,11 @@ public partial class RimAgentGameComponent : GameComponent
             !fullAccess && pack != null ? pack.Conduct : string.Empty,
             // 讀不了技能全文時，索引只會讓模型去叫不存在的工具。
             permissions == null || permissions.Allows(ToolCategory.Observe, SkillTools.ToolName) ? pack?.Skills.Index : null,
-            expansions: _expansions,
-            layouts: layoutsEnabled,
-            layoutIndex: layoutsEnabled ? AgentPromptComposer.FormatLayoutsIndex(_autoWorld.Layouts) : null,
-            replyStyle: ReplyStyleInstruction());
+            new AgentPromptComposer.PromptLayerOptions(
+                Expansions: _expansions,
+                Layouts: layoutsEnabled,
+                LayoutIndex: layoutsEnabled ? AgentPromptComposer.FormatLayoutsIndex(_autoWorld.Layouts) : null,
+                ReplyStyle: ReplyStyleInstruction()));
     }
 
     private static IReadOnlyCollection<string> ActiveExpansionNames()

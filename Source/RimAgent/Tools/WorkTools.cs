@@ -96,26 +96,24 @@ public sealed class WorkTools
         if (disabledCore.Count == 0) return string.Empty;
 
         IReadOnlyList<ColonistInfo> colonists = _world.GetColonists();
-        var uncovered = new List<string>();
-        foreach (DefInfo work in disabledCore)
-        {
-            bool anyCapable = false;
-            bool anyAssigned = false;
-            foreach (ColonistInfo c in colonists)
-            {
-                WorkPriorityInfo? info = c.WorkPriorities.FirstOrDefault(w =>
-                    string.Equals(w.WorkTypeDefName, work.DefName, StringComparison.OrdinalIgnoreCase));
-                if (info == null || info.Disabled) continue;
-                anyCapable = true;
-                if (info.Priority > 0)
-                {
-                    anyAssigned = true;
-                    break;
-                }
-            }
-            if (anyCapable && !anyAssigned) uncovered.Add(work.Label);
-        }
+        List<string> uncovered = [.. disabledCore
+            .Where(work => IsUncoveredWork(work.DefName, colonists))
+            .Select(work => work.Label)];
         return uncovered.Count == 0 ? string.Empty : " Warning: no colonist is now assigned to " + string.Join(", ", uncovered) + ".";
+    }
+
+    private static bool IsUncoveredWork(string workDefName, IReadOnlyList<ColonistInfo> colonists)
+    {
+        bool anyCapable = false;
+        foreach (ColonistInfo c in colonists)
+        {
+            WorkPriorityInfo? info = c.WorkPriorities.FirstOrDefault(w =>
+                string.Equals(w.WorkTypeDefName, workDefName, StringComparison.OrdinalIgnoreCase));
+            if (info == null || info.Disabled) continue;
+            if (info.Priority > 0) return false;
+            anyCapable = true;
+        }
+        return anyCapable;
     }
 
     private bool TryParseAllAssignments(string[] parts, out List<WorkPriorityChange> changes, [NotNullWhen(false)] out string? error)

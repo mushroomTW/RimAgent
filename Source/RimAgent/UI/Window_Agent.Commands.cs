@@ -129,7 +129,7 @@ public partial class Window_Agent
             string item = Tools.ToolText.StripConfirmationPrefix(previews[i]);
             if (item.Length > 0) lines.Add("• " + item);
         }
-        if (previews.Count > shown) lines.Add($"• … (+{previews.Count - shown})");
+        if (previews.Count > shown) lines.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"• … (+{previews.Count - shown})"));
         return lines.Count > 0 ? string.Join('\n', lines) : (string)"RimAgent.ConfirmNote".Translate();
     }
 

@@ -273,55 +273,80 @@ public partial class Window_Agent
     internal static bool ShouldPinGroupHeader(float headerTop, float headerHeight, float groupBottom, float visibleTop) =>
         headerTop < visibleTop && groupBottom > visibleTop + headerHeight + 4f;
 
+    private struct StickyGroupState
+    {
+        public int Header;
+        public float Top;
+        public float Height;
+    }
+
     private int FindStickyGroupHeader(float visibleTop)
     {
         if (visibleTop <= 0f) return -1;
         float y = 0f;
-        int activeHeader = -1;
-        float activeTop = 0f;
-        float activeHeight = 0f;
+        var state = new StickyGroupState { Header = -1 };
         for (int i = 0; i < _lines.Count; i++)
         {
             TranscriptLine line = _lines[i];
             if (line.TurnStart) y += TurnGap;
             float lineBottom = y + line.Height;
 
-            if (line.Kind == LineKind.ToolGroupHeader && !line.IsGroupFooter)
-            {
-                if (activeHeader >= 0 && ShouldPinGroupHeader(activeTop, activeHeight, y, visibleTop))
-                {
-                    return activeHeader;
-                }
-                if (line.GroupFirst != null && IsGroupExpanded(line.GroupFirst))
-                {
-                    activeHeader = i;
-                    activeTop = y;
-                    activeHeight = line.Height;
-                }
-                else
-                {
-                    activeHeader = -1;
-                }
-            }
-            else if (activeHeader >= 0)
-            {
-                bool belongsToGroup = line.IsGroupFooter
-                    || (line.Entry != null && line.Entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning);
-                if (!belongsToGroup)
-                {
-                    if (ShouldPinGroupHeader(activeTop, activeHeight, y, visibleTop)) return activeHeader;
-                    activeHeader = -1;
-                }
-                else if (line.IsGroupFooter)
-                {
-                    if (ShouldPinGroupHeader(activeTop, activeHeight, lineBottom, visibleTop)) return activeHeader;
-                    activeHeader = -1;
-                }
-            }
+            if (TryPinOnLine(line, i, y, lineBottom, visibleTop, ref state))
+                return state.Header;
 
             y = lineBottom + EntryGap;
         }
-        return activeHeader >= 0 && ShouldPinGroupHeader(activeTop, activeHeight, y, visibleTop) ? activeHeader : -1;
+        return state.Header >= 0 && ShouldPinGroupHeader(state.Top, state.Height, y, visibleTop) ? state.Header : -1;
+    }
+
+    private bool TryPinOnLine(
+        TranscriptLine line, int index, float y, float lineBottom, float visibleTop, ref StickyGroupState state)
+    {
+        if (line.Kind == LineKind.ToolGroupHeader && !line.IsGroupFooter)
+        {
+            if (state.Header >= 0 && ShouldPinGroupHeader(state.Top, state.Height, y, visibleTop))
+                return true;
+            UpdateActiveGroupHeader(line, index, y, ref state);
+            return false;
+        }
+        if (state.Header >= 0 && TryFinishActiveGroup(line, y, lineBottom, visibleTop, state, out bool shouldPin))
+        {
+            if (shouldPin) return true;
+            state.Header = -1;
+        }
+        return false;
+    }
+
+    private void UpdateActiveGroupHeader(TranscriptLine line, int index, float y, ref StickyGroupState state)
+    {
+        if (line.GroupFirst != null && IsGroupExpanded(line.GroupFirst))
+        {
+            state.Header = index;
+            state.Top = y;
+            state.Height = line.Height;
+            return;
+        }
+        state.Header = -1;
+    }
+
+    private static bool TryFinishActiveGroup(
+        TranscriptLine line, float y, float lineBottom, float visibleTop,
+        StickyGroupState state, out bool shouldPin)
+    {
+        shouldPin = false;
+        bool belongsToGroup = line.IsGroupFooter
+            || (line.Entry != null && line.Entry.Kind is TranscriptKind.Tool or TranscriptKind.Reasoning);
+        if (!belongsToGroup)
+        {
+            shouldPin = ShouldPinGroupHeader(state.Top, state.Height, y, visibleTop);
+            return true;
+        }
+        if (line.IsGroupFooter)
+        {
+            shouldPin = ShouldPinGroupHeader(state.Top, state.Height, lineBottom, visibleTop);
+            return true;
+        }
+        return false;
     }
 
     private void DrawStickyGroupHeader(Rect rect, TranscriptLine line, ref TranscriptEntry? clickedGroup)

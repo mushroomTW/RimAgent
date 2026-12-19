@@ -106,7 +106,7 @@ public sealed class WikiKnowledgeTools
         if (result.UsedLlmExpansion && !string.IsNullOrWhiteSpace(result.ExpandedQuery))
             sb.Append(", expanded: ").Append(result.ExpandedQuery);
         if (result.AssociativeTerms.Count > 0)
-            sb.Append(", linked: ").Append(string.Join(", ", result.AssociativeTerms.Take(5)));
+            sb.Append(", linked: ").AppendJoin(", ", result.AssociativeTerms.Take(5));
         sb.AppendLine("):");
 
         for (int i = 0; i < result.EvidenceBlocks.Count; i++)
@@ -116,11 +116,11 @@ public sealed class WikiKnowledgeTools
             WikiDocument doc = block.Document;
             sb.Append(CultureInfo.InvariantCulture, $"[Hop {hit.Hop}] {i + 1}. {doc.Title} > {block.SectionHeading}");
             if (doc.Aliases.Count > 0)
-                sb.Append(" [").Append(string.Join(" / ", doc.Aliases.Take(3))).Append(']');
+                sb.Append(" [").AppendJoin(" / ", doc.Aliases.Take(3)).Append(']');
             sb.AppendLine();
 
             if (doc.Sections.Count > 0 && block.SectionIndex == 0)
-                sb.Append("   Sections: ").AppendLine(string.Join(", ", doc.Sections.Select(s => s.Heading).Where(h => h.Length > 0).Take(8)));
+                sb.Append("   Sections: ").AppendJoin(", ", doc.Sections.Select(s => s.Heading).Where(h => h.Length > 0).Take(8)).AppendLine();
 
             string snippet = BuildSnippet(block.Text, 260);
             if (snippet.Length > 0)
@@ -136,9 +136,9 @@ public sealed class WikiKnowledgeTools
         var sb = new StringBuilder();
         sb.Append("# ").AppendLine(doc.Title);
         if (doc.Aliases.Count > 0)
-            sb.Append("Aliases: ").AppendLine(string.Join(", ", doc.Aliases));
+            sb.Append("Aliases: ").AppendJoin(", ", doc.Aliases).AppendLine();
         if (doc.Categories.Count > 0)
-            sb.Append("Categories: ").AppendLine(string.Join(", ", doc.Categories));
+            sb.Append("Categories: ").AppendJoin(", ", doc.Categories).AppendLine();
         if (!string.IsNullOrWhiteSpace(doc.SourcePath) && !doc.SourcePath.EndsWith(".json.gz", StringComparison.OrdinalIgnoreCase))
             sb.Append("Source: ").AppendLine(Path.GetFileName(doc.SourcePath));
 
@@ -156,32 +156,33 @@ public sealed class WikiKnowledgeTools
         }
 
         if (doc.Sections.Count > 0)
-        {
-            sb.AppendLine("\n## Available Sections");
-            foreach (WikiSection sec in doc.Sections.Where(s => !string.IsNullOrWhiteSpace(s.Heading)))
-                sb.Append("- ").AppendLine(sec.Heading);
-
-            foreach (WikiSection sec in doc.Sections)
-            {
-                if (sb.Length >= maxChars - 200) break;
-                if (string.IsNullOrWhiteSpace(sec.Content)) continue;
-                sb.Append("\n## ").AppendLine(sec.Heading);
-                int remaining = maxChars - sb.Length - 80;
-                if (remaining <= 0) break;
-                if (sec.Content.Length <= remaining)
-                {
-                    sb.AppendLine(sec.Content);
-                }
-                else
-                {
-                    sb.Append(sec.Content.AsSpan(0, remaining)).AppendLine("…");
-                    sb.AppendLine(CultureInfo.InvariantCulture, $"(Truncated; call wiki_read(\"{doc.Title}\", \"{sec.Heading}\") for this section.)");
-                    break;
-                }
-            }
-        }
+            AppendArticleSections(sb, doc, maxChars);
 
         return Truncate(sb.ToString().TrimEnd(), maxChars);
+    }
+
+    private static void AppendArticleSections(StringBuilder sb, WikiDocument doc, int maxChars)
+    {
+        sb.AppendLine("\n## Available Sections");
+        foreach (WikiSection sec in doc.Sections.Where(s => !string.IsNullOrWhiteSpace(s.Heading)))
+            sb.Append("- ").AppendLine(sec.Heading);
+
+        foreach (WikiSection sec in doc.Sections)
+        {
+            if (sb.Length >= maxChars - 200) break;
+            if (string.IsNullOrWhiteSpace(sec.Content)) continue;
+            sb.Append("\n## ").AppendLine(sec.Heading);
+            int remaining = maxChars - sb.Length - 80;
+            if (remaining <= 0) break;
+            if (sec.Content.Length <= remaining)
+            {
+                sb.AppendLine(sec.Content);
+                continue;
+            }
+            sb.Append(sec.Content.AsSpan(0, remaining)).AppendLine("…");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"(Truncated; call wiki_read(\"{doc.Title}\", \"{sec.Heading}\") for this section.)");
+            break;
+        }
     }
 
     private static string FormatSection(WikiDocument doc, string sectionName, int maxChars)

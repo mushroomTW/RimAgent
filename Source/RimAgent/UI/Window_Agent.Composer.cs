@@ -226,31 +226,12 @@ public partial class Window_Agent
             ? _speedLabel.Get(Mathf.RoundToInt((float)(tokPerSec.Value * 10.0)), tenths => FormatTokPerSec(tenths / 10.0))
             : null;
 
-        const float padX = 7f;
-        const float gaugeCompact = 15f;
-        const float dotSize = 6f;
-        float cacheWidth = cacheText != null ? MeasureTiny(cacheText) : 0f;
-        float speedWidth = speedText != null ? MeasureTiny(speedText) : 0f;
-        float sepWidth = cacheText != null && speedText != null ? MeasureTiny("·") : 0f;
+        bool showText = TryMeasureTelemetryPill(available, cacheText, speedText, out TelemetryPillMetrics metrics);
 
-        bool showText = cacheText != null || speedText != null;
-        float width = WindowControlSize;
-        if (showText)
-        {
-            float content = gaugeCompact;
-            if (cacheText != null) content += 6f + dotSize + 4f + cacheWidth;
-            if (speedText != null) content += (cacheText != null ? 5f + sepWidth + 5f : 6f) + speedWidth;
-            float fullWidth = padX * 2f + content;
-            if (fullWidth <= available) width = fullWidth;
-            else showText = false;
-        }
-
-        var pill = new Rect(right - width, row.y + 2f, width, row.height - 4f);
+        var pill = new Rect(right - metrics.Width, row.y + 2f, metrics.Width, row.height - 4f);
         bool hover = Mouse.IsOver(pill);
         bool open = Find.WindowStack.IsOpen<ContextPanel>();
-        if (open) DrawRoundedBox(pill, NavActiveColor, Color.clear, pill.height / 2f);
-        else if (hover) DrawRoundedBox(pill, DropdownHoverColor, Color.clear, pill.height / 2f);
-        else if (showText) DrawRoundedBox(pill, new Color(1f, 1f, 1f, 0.045f), Color.clear, pill.height / 2f);
+        DrawTelemetryPillBackground(pill, open, hover, showText);
 
         if (!showText)
         {
@@ -258,35 +239,7 @@ public partial class Window_Agent
         }
         else
         {
-            float x = pill.x + padX;
-            DrawContextGauge(new Rect(x, pill.center.y - gaugeCompact / 2f, gaugeCompact, gaugeCompact), status);
-            x += gaugeCompact + 6f;
-            Text.Font = GameFont.Tiny;
-            Text.Anchor = TextAnchor.MiddleLeft;
-            if (cacheText != null && cacheRate.HasValue)
-            {
-                DrawRoundedBox(new Rect(x, pill.center.y - dotSize / 2f, dotSize, dotSize),
-                    CacheHitColor(cacheRate.Value), Color.clear, dotSize / 2f);
-                x += dotSize + 4f;
-                GUI.color = hover || open ? TitleColor : ToolTextColor;
-                Widgets.Label(new Rect(x, pill.y + 1f, cacheWidth + 2f, pill.height), cacheText);
-                x += cacheWidth;
-            }
-            if (cacheText != null && speedText != null)
-            {
-                x += 5f;
-                GUI.color = FaintTextColor;
-                Widgets.Label(new Rect(x, pill.y + 1f, sepWidth + 2f, pill.height), "·");
-                x += sepWidth + 5f;
-            }
-            if (speedText != null)
-            {
-                GUI.color = ToolActionColor;
-                Widgets.Label(new Rect(x, pill.y + 1f, speedWidth + 2f, pill.height), speedText);
-            }
-            GUI.color = Color.white;
-            Text.Anchor = TextAnchor.UpperLeft;
-            Text.Font = GameFont.Small;
+            DrawTelemetryPillContent(pill, status, cacheText, cacheRate, speedText, metrics, hover || open);
         }
 
         // 面板開著時點圓盤：按下就被「點外面關閉」關掉，放開時按鈕才觸發，不擋會立刻又開回來。
@@ -297,6 +250,72 @@ public partial class Window_Agent
             ContextPanel.ToggleContextPanel(session, new Vector2(windowRect.x + pill.xMax, windowRect.y + pill.y - 10f));
         }
         return pill.x - 4f;
+    }
+
+    private const float TelemetryPadX = 7f;
+    private const float TelemetryGaugeCompact = 15f;
+    private const float TelemetryDotSize = 6f;
+
+    private readonly record struct TelemetryPillMetrics(float Width, float CacheWidth, float SepWidth, float SpeedWidth);
+
+    private bool TryMeasureTelemetryPill(float available, string? cacheText, string? speedText, out TelemetryPillMetrics metrics)
+    {
+        metrics = new TelemetryPillMetrics(WindowControlSize, 0f, 0f, 0f);
+        if (cacheText == null && speedText == null) return false;
+
+        float cacheWidth = cacheText != null ? MeasureTiny(cacheText) : 0f;
+        float speedWidth = speedText != null ? MeasureTiny(speedText) : 0f;
+        float sepWidth = cacheText != null && speedText != null ? MeasureTiny("·") : 0f;
+        float content = TelemetryGaugeCompact;
+        if (cacheText != null) content += 6f + TelemetryDotSize + 4f + cacheWidth;
+        if (speedText != null) content += (cacheText != null ? 5f + sepWidth + 5f : 6f) + speedWidth;
+        float fullWidth = TelemetryPadX * 2f + content;
+        if (fullWidth > available) return false;
+        metrics = new TelemetryPillMetrics(fullWidth, cacheWidth, sepWidth, speedWidth);
+        return true;
+    }
+
+    private static void DrawTelemetryPillBackground(Rect pill, bool open, bool hover, bool showText)
+    {
+        if (open) DrawRoundedBox(pill, NavActiveColor, Color.clear, pill.height / 2f);
+        else if (hover) DrawRoundedBox(pill, DropdownHoverColor, Color.clear, pill.height / 2f);
+        else if (showText) DrawRoundedBox(pill, new Color(1f, 1f, 1f, 0.045f), Color.clear, pill.height / 2f);
+    }
+
+    private static void DrawTelemetryPillContent(
+        Rect pill, ColonyAgentSession.ContextStatus status,
+        string? cacheText, double? cacheRate, string? speedText,
+        TelemetryPillMetrics metrics, bool highlight)
+    {
+        float x = pill.x + TelemetryPadX;
+        DrawContextGauge(new Rect(x, pill.center.y - TelemetryGaugeCompact / 2f, TelemetryGaugeCompact, TelemetryGaugeCompact), status);
+        x += TelemetryGaugeCompact + 6f;
+        Text.Font = GameFont.Tiny;
+        Text.Anchor = TextAnchor.MiddleLeft;
+        if (cacheText != null && cacheRate.HasValue)
+        {
+            DrawRoundedBox(new Rect(x, pill.center.y - TelemetryDotSize / 2f, TelemetryDotSize, TelemetryDotSize),
+                CacheHitColor(cacheRate.Value), Color.clear, TelemetryDotSize / 2f);
+            x += TelemetryDotSize + 4f;
+            GUI.color = highlight ? TitleColor : ToolTextColor;
+            Widgets.Label(new Rect(x, pill.y + 1f, metrics.CacheWidth + 2f, pill.height), cacheText);
+            x += metrics.CacheWidth;
+        }
+        if (cacheText != null && speedText != null)
+        {
+            x += 5f;
+            GUI.color = FaintTextColor;
+            Widgets.Label(new Rect(x, pill.y + 1f, metrics.SepWidth + 2f, pill.height), "·");
+            x += metrics.SepWidth + 5f;
+        }
+        if (speedText != null)
+        {
+            GUI.color = ToolActionColor;
+            Widgets.Label(new Rect(x, pill.y + 1f, metrics.SpeedWidth + 2f, pill.height), speedText);
+        }
+        GUI.color = Color.white;
+        Text.Anchor = TextAnchor.UpperLeft;
+        Text.Font = GameFont.Small;
     }
 
     private Rect TextDropdownRect(float x, Rect row, string label)

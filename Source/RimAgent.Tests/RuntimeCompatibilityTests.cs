@@ -51,27 +51,34 @@ public class RuntimeCompatibilityTests
             foreach (MethodBase method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
             {
                 if (method.IsAbstract || method.ContainsGenericParameters) continue;
-                try
-                {
-                    RuntimeHelpers.PrepareMethod(method.MethodHandle);
-                    prepared++;
-                }
-                catch (System.Security.SecurityException)
-                {
-                    // 直接呼叫 Unity InternalCall（Event.current 等）的方法在標準測試主機上無法 JIT
-                    // （「ECall 方法必須封裝在系統模組中」）；那是 Unity 原生實作，只能在遊戲內驗證。
-                    string name = $"{type.FullName}.{method.Name}";
-                    if (!_allowedUnityNative.Contains(name)) failures.Add(name + ": 未登記的 Unity InternalCall 方法");
-                }
-                catch (Exception ex)
-                {
-                    Exception root = ex is TypeInitializationException && ex.InnerException != null ? ex.InnerException : ex;
-                    failures.Add($"{type.FullName}.{method.Name}: {root.GetType().Name}: {root.Message}");
-                }
+                if (TryPrepareMethod(type, method, failures)) prepared++;
             }
         }
 
         Assert.That(prepared, Is.GreaterThan(100), "應該有掃到方法");
         Assert.That(failures, Is.Empty, string.Join('\n', failures));
+    }
+
+    private static bool TryPrepareMethod(Type type, MethodBase method, List<string> failures)
+    {
+        try
+        {
+            RuntimeHelpers.PrepareMethod(method.MethodHandle);
+            return true;
+        }
+        catch (System.Security.SecurityException)
+        {
+            // 直接呼叫 Unity InternalCall（Event.current 等）的方法在標準測試主機上無法 JIT
+            // （「ECall 方法必須封裝在系統模組中」）；那是 Unity 原生實作，只能在遊戲內驗證。
+            string name = $"{type.FullName}.{method.Name}";
+            if (!_allowedUnityNative.Contains(name)) failures.Add(name + ": 未登記的 Unity InternalCall 方法");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Exception root = ex is TypeInitializationException && ex.InnerException != null ? ex.InnerException : ex;
+            failures.Add($"{type.FullName}.{method.Name}: {root.GetType().Name}: {root.Message}");
+            return false;
+        }
     }
 }

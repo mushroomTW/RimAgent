@@ -105,6 +105,23 @@ internal sealed class ScriptTools
         string? batchRejection = await TryBatchClassifyAsync(calls, cancellationToken);
         if (batchRejection != null) return batchRejection;
 
+        (List<StepOutcome> outcomes, int ok, int failed, int ran, string? stopReason) =
+            await ExecuteCallsAsync(calls, continueOnError, cancellationToken);
+
+        var sb = new StringBuilder();
+        AppendOutcomes(sb, outcomes, compact);
+        sb.Append("Ran ").Append(ran).Append(" of ").Append(calls.Count).Append(" calls: ")
+          .Append(ok).Append(" ok, ").Append(failed).Append(" failed.");
+        if (stopReason != null && ran < calls.Count)
+        {
+            sb.Append(" Stopped because ").Append(stopReason).Append("; ").Append(calls.Count - ran).Append(" not run.");
+        }
+        return ToolOutputLimit.Apply(sb.ToString(), store: _outputs);
+    }
+
+    private async Task<(List<StepOutcome> Outcomes, int Ok, int Failed, int Ran, string? StopReason)> ExecuteCallsAsync(
+        List<Call> calls, bool continueOnError, CancellationToken cancellationToken)
+    {
         var outcomes = new List<StepOutcome>(calls.Count);
         int ok = 0;
         int failed = 0;
@@ -119,7 +136,6 @@ internal sealed class ScriptTools
             bool callFailed = text.StartsWith(ToolText.ErrorPrefix, StringComparison.Ordinal);
             bool needsConfirmation = text.StartsWith(ToolText.ConfirmationPrefix, StringComparison.Ordinal);
             bool interjected = (_interjections?.Delivered ?? 0) != deliveredBefore;
-            bool hasWarning = HasWarning(text);
             if (callFailed) failed++;
             else ok++;
             bool isAction = call.Function is LoggingAIFunction { Risk: not ToolRisk.Query };
@@ -129,33 +145,21 @@ internal sealed class ScriptTools
                 Call = call,
                 Text = text.Trim(),
                 Failed = callFailed,
-                Foldable = isAction && !callFailed && !needsConfirmation && !interjected && !hasWarning
+                Foldable = isAction && !callFailed && !needsConfirmation && !interjected && !HasWarning(text)
             });
 
-            if (needsConfirmation)
-            {
-                stopReason = "that action waits for the player's confirmation; run the remaining steps after it is confirmed";
-            }
-            else if (interjected)
-            {
-                stopReason = "the player sent a message; read it before continuing";
-            }
-            else if (callFailed && !continueOnError)
-            {
-                stopReason = "a call failed";
-            }
+            stopReason = GetStopReason(needsConfirmation, interjected, callFailed, continueOnError);
             if (stopReason != null) break;
         }
+        return (outcomes, ok, failed, ran, stopReason);
+    }
 
-        var sb = new StringBuilder();
-        AppendOutcomes(sb, outcomes, compact);
-        sb.Append("Ran ").Append(ran).Append(" of ").Append(calls.Count).Append(" calls: ")
-          .Append(ok).Append(" ok, ").Append(failed).Append(" failed.");
-        if (stopReason != null && ran < calls.Count)
-        {
-            sb.Append(" Stopped because ").Append(stopReason).Append("; ").Append(calls.Count - ran).Append(" not run.");
-        }
-        return ToolOutputLimit.Apply(sb.ToString(), store: _outputs);
+    private static string? GetStopReason(bool needsConfirmation, bool interjected, bool callFailed, bool continueOnError)
+    {
+        if (needsConfirmation) return "that action waits for the player's confirmation; run the remaining steps after it is confirmed";
+        if (interjected) return "the player sent a message; read it before continuing";
+        if (callFailed && !continueOnError) return "a call failed";
+        return null;
     }
 
     /// <summary>自動模式下有多筆變更步驟時，合併為單次分類器呼叫，將串列審查壓成 1/N。</summary>
@@ -175,7 +179,11 @@ internal sealed class ScriptTools
             if (preview != null) previewed.Add((call, preview.Trim()));
         }
         if (previewed.Count < 2) return null;
+        return await ClassifyPreviewedBatchAsync(previewed, cancellationToken);
+    }
 
+    private async Task<string?> ClassifyPreviewedBatchAsync(List<(Call Call, string Preview)> previewed, CancellationToken cancellationToken)
+    {
         var argsSummary = new StringBuilder();
         var previewSummary = new StringBuilder();
         for (int i = 0; i < previewed.Count; i++)
@@ -193,7 +201,7 @@ internal sealed class ScriptTools
         RiskVerdict verdict;
         using (_activity?.Begin(AgentActivityKind.Checking, ToolName))
         {
-            verdict = await _classifier.ClassifyAsync(new RiskQuestion
+            verdict = await _classifier!.ClassifyAsync(new RiskQuestion
             {
                 Instruction = _transcript?.CurrentInstructionText ?? string.Empty,
                 ToolName = ToolName,
@@ -202,7 +210,7 @@ internal sealed class ScriptTools
             }, cancellationToken);
         }
 
-        if (_gate.Mode != AgentMode.Auto) return null;
+        if (_gate!.Mode != AgentMode.Auto) return null;
 
         if (verdict.Failed)
         {
@@ -365,6 +373,14 @@ internal sealed class ScriptTools
             calls.Add(new Call { Function = function, Arguments = baseArgs });
             return true;
         }
+        return TryExpandForEach(forEach, function, baseArgs, index, calls, out error);
+    }
+
+    private static bool TryExpandForEach(
+        JsonElement forEach, AIFunction function, Dictionary<string, object?> baseArgs,
+        int index, List<Call> calls, [NotNullWhen(false)] out string? error)
+    {
+        error = null;
         if (forEach.ValueKind != JsonValueKind.Array || forEach.GetArrayLength() == 0)
         {
             error = string.Create(CultureInfo.InvariantCulture, $"step {index}: \"for_each\" must be a non-empty array of objects.");

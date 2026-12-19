@@ -119,7 +119,7 @@ public class CombatToolsTests
     [Test]
     public void OrderJobAcceptsEnterCasket()
     {
-        _world.Things.Add(FakeGameWorld.MakeThing(500, "CryptosleepCasket", "cryptosleep casket", ThingKind.Building, 30, 30, playerOwned: true));
+        _world.Things.Add(FakeGameWorld.MakeThing(500, "CryptosleepCasket", "cryptosleep casket", ThingKind.Building, 30, 30, FakeGameWorld.ThingOptions.PlayerOwned));
 
         Assert.That(_tools.OrderJob("Bob", "Enter_Casket", 500), Is.EqualTo("Ordered Bob to enter_casket [500]: enter_casket [500]."));
         Assert.That(_world.Calls, Is.EqualTo(["OrderJob(102,enter_casket,500)"]));

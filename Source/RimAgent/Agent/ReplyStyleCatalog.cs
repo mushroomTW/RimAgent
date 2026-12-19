@@ -22,7 +22,7 @@ public static class ReplyStyleCatalog
         string group = string.Empty;
         string? id = null;
         var body = new List<string>();
-        foreach (string raw in markdown.Replace("\r\n", "\n").Split('\n'))
+        foreach (string raw in markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
         {
             string line = raw.TrimEnd();
             if (line.StartsWith("## ", StringComparison.Ordinal))
@@ -45,7 +45,7 @@ public static class ReplyStyleCatalog
 
         void Flush()
         {
-            if (id != null) styles.Add(new ReplyStyle(id, group, string.Join("\n", body).Trim()));
+            if (id != null) styles.Add(new ReplyStyle(id, group, string.Join('\n', body).Trim()));
             id = null;
             body.Clear();
         }

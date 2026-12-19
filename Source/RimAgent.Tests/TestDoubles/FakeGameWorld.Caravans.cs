@@ -33,52 +33,18 @@ internal sealed partial class FakeGameWorld
     private CaravanPlanInfo BuildPlan(CaravanRequest request)
     {
         if (PlanOverride != null) return PlanOverride;
-        var members = new List<CaravanMemberInfo>();
-        foreach (int id in (request.PawnIds ?? []).Distinct())
-        {
-            ColonistInfo colonist = Colonists.FirstOrDefault(c => c.Id == id);
-            AnimalInfo animal = Animals.FirstOrDefault(a => a.Id == id);
-            PrisonerInfo prisoner = Prisoners.FirstOrDefault(p => p.Id == id);
-            if (colonist != null)
-            {
-                if (colonist.Drafted) return new CaravanPlanInfo { Error = $"{colonist.Name} is drafted; undraft them first" };
-                members.Add(new CaravanMemberInfo { Id = id, Name = colonist.Name, Kind = CaravanMemberInfo.ColonistKind, Downed = colonist.Downed });
-            }
-            else if (animal != null && !animal.Wild)
-            {
-                members.Add(new CaravanMemberInfo { Id = id, Name = animal.Name, Kind = CaravanMemberInfo.AnimalKind, Downed = animal.Downed });
-            }
-            else if (prisoner != null)
-            {
-                members.Add(new CaravanMemberInfo { Id = id, Name = prisoner.Name, Kind = CaravanMemberInfo.PrisonerKind, Downed = prisoner.Downed });
-            }
-            else
-            {
-                return new CaravanPlanInfo { Error = string.Create(CultureInfo.InvariantCulture, $"no pawn with id {id} is on this map") };
-            }
-        }
+        if (!TryCollectCaravanMembers(request.PawnIds, out List<CaravanMemberInfo> members, out string memberError))
+            return new CaravanPlanInfo { Error = memberError };
 
-        var cargo = new List<CaravanPlanCargo>();
-        foreach (TradeLine line in request.Cargo ?? [])
-        {
-            CaravanCargoInfo have = CaravanCargo.FirstOrDefault(c => string.Equals(c.DefName, line.DefName, StringComparison.OrdinalIgnoreCase));
-            if (have == null || have.Count < line.Count)
-            {
-                return new CaravanPlanInfo { Error = string.Create(CultureInfo.InvariantCulture, $"the colony can only supply {have?.Count ?? 0} {line.DefName} for the caravan (asked for {line.Count})") };
-            }
-            cargo.Add(new CaravanPlanCargo { DefName = have.DefName, Label = have.Label, Count = line.Count, MassEach = have.MassEach });
-        }
+        if (!TryCollectCaravanCargo(request.Cargo, out List<CaravanPlanCargo> cargo, out string cargoError))
+            return new CaravanPlanInfo { Error = cargoError };
 
         float usage = cargo.Sum(c => c.MassEach * c.Count);
         float capacity = members.Count(m => m.Kind != CaravanMemberInfo.AnimalKind) * 40f + members.Count(m => m.Kind == CaravanMemberInfo.AnimalKind) * 120f;
         bool pemmican = cargo.Exists(c => c.DefName == "Pemmican");
-        var blockers = new List<string>();
-        var warnings = new List<string>();
-        if (request.DestinationTile < 0) blockers.Add("You must choose a route first.");
-        if (!members.Exists(m => m.Kind == CaravanMemberInfo.ColonistKind && !m.Downed)) blockers.Add("A caravan needs at least one colonist who is not downed.");
-        if (usage > capacity) blockers.Add("Too big caravan mass usage.");
         float foodDays = pemmican ? cargo.First(c => c.DefName == "Pemmican").Count / 4f : 0f;
-        if (foodDays < 5f) warnings.Add(foodDays < 0.1f ? "The caravan has no food." : string.Create(CultureInfo.InvariantCulture, $"The caravan only has {foodDays:0.#} days' worth of food."));
+        (List<string> blockers, List<string> warnings) = BuildPlanIssues(request.DestinationTile, members, usage, capacity, foodDays);
+        bool hasDestination = request.DestinationTile >= 0;
         return new CaravanPlanInfo
         {
             Members = members,
@@ -93,13 +59,86 @@ internal sealed partial class FakeGameWorld
             ForagedPerDay = members.Count > 1 ? 1.5f : 0f,
             Visibility = 0.4f,
             DestinationTile = request.DestinationTile,
-            DestinationLabel = request.DestinationTile < 0 ? string.Empty : "tile " + request.DestinationTile.ToString(CultureInfo.InvariantCulture) + " (Temperate forest)",
-            DistanceTiles = request.DestinationTile < 0 ? 0f : 12f,
-            EtaTicks = request.DestinationTile < 0 ? 0 : 120000,
-            DestinationReachable = request.DestinationTile >= 0,
+            DestinationLabel = hasDestination ? "tile " + request.DestinationTile.ToString(CultureInfo.InvariantCulture) + " (Temperate forest)" : string.Empty,
+            DistanceTiles = hasDestination ? 12f : 0f,
+            EtaTicks = hasDestination ? 120000 : 0,
+            DestinationReachable = hasDestination,
             Blockers = blockers,
             Warnings = warnings
         };
+    }
+
+    private static (List<string> Blockers, List<string> Warnings) BuildPlanIssues(
+        int destinationTile, List<CaravanMemberInfo> members, float usage, float capacity, float foodDays)
+    {
+        var blockers = new List<string>();
+        var warnings = new List<string>();
+        if (destinationTile < 0) blockers.Add("You must choose a route first.");
+        if (!members.Exists(m => m.Kind == CaravanMemberInfo.ColonistKind && !m.Downed)) blockers.Add("A caravan needs at least one colonist who is not downed.");
+        if (usage > capacity) blockers.Add("Too big caravan mass usage.");
+        if (foodDays < 5f) warnings.Add(foodDays < 0.1f ? "The caravan has no food." : string.Create(CultureInfo.InvariantCulture, $"The caravan only has {foodDays:0.#} days' worth of food."));
+        return (blockers, warnings);
+    }
+
+    private bool TryCollectCaravanMembers(IReadOnlyList<int> pawnIds, out List<CaravanMemberInfo> members, out string error)
+    {
+        members = [];
+        error = null;
+        foreach (int id in (pawnIds ?? []).Distinct())
+        {
+            if (!TryResolveCaravanMember(id, out CaravanMemberInfo member, out error))
+                return false;
+            members.Add(member);
+        }
+        return true;
+    }
+
+    private bool TryResolveCaravanMember(int id, out CaravanMemberInfo member, out string error)
+    {
+        member = null;
+        error = null;
+        ColonistInfo colonist = Colonists.FirstOrDefault(c => c.Id == id);
+        if (colonist != null)
+        {
+            if (colonist.Drafted)
+            {
+                error = $"{colonist.Name} is drafted; undraft them first";
+                return false;
+            }
+            member = new CaravanMemberInfo { Id = id, Name = colonist.Name, Kind = CaravanMemberInfo.ColonistKind, Downed = colonist.Downed };
+            return true;
+        }
+        AnimalInfo animal = Animals.FirstOrDefault(a => a.Id == id);
+        if (animal != null && !animal.Wild)
+        {
+            member = new CaravanMemberInfo { Id = id, Name = animal.Name, Kind = CaravanMemberInfo.AnimalKind, Downed = animal.Downed };
+            return true;
+        }
+        PrisonerInfo prisoner = Prisoners.FirstOrDefault(p => p.Id == id);
+        if (prisoner != null)
+        {
+            member = new CaravanMemberInfo { Id = id, Name = prisoner.Name, Kind = CaravanMemberInfo.PrisonerKind, Downed = prisoner.Downed };
+            return true;
+        }
+        error = string.Create(CultureInfo.InvariantCulture, $"no pawn with id {id} is on this map");
+        return false;
+    }
+
+    private bool TryCollectCaravanCargo(IReadOnlyList<TradeLine> lines, out List<CaravanPlanCargo> cargo, out string error)
+    {
+        cargo = [];
+        error = null;
+        foreach (TradeLine line in lines ?? [])
+        {
+            CaravanCargoInfo have = CaravanCargo.FirstOrDefault(c => string.Equals(c.DefName, line.DefName, StringComparison.OrdinalIgnoreCase));
+            if (have == null || have.Count < line.Count)
+            {
+                error = string.Create(CultureInfo.InvariantCulture, $"the colony can only supply {have?.Count ?? 0} {line.DefName} for the caravan (asked for {line.Count})");
+                return false;
+            }
+            cargo.Add(new CaravanPlanCargo { DefName = have.DefName, Label = have.Label, Count = line.Count, MassEach = have.MassEach });
+        }
+        return true;
     }
 
     public IReadOnlyList<CaravanCargoInfo> GetCaravanCargo() => CaravanCargo;

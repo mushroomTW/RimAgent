@@ -190,7 +190,7 @@ public sealed class ConfirmationGate
                 _activeInteractive = request;
                 _activeInteractiveTcs = tcs;
             }
-            using CancellationTokenRegistration reg = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+            await using CancellationTokenRegistration reg = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
             return await tcs.Task;
         }
         finally

@@ -69,40 +69,7 @@ public sealed class WikiSag2ExperimentComponent : GameComponent
             for (int i = 0; i < Questions.Length; i++)
             {
                 if (i > 0) await Task.Delay(10_000);
-                string reply = null;
-                List<TranscriptEntry> tools = [];
-                string errors = string.Empty;
-                var sw = new Stopwatch();
-                for (int attempt = 0; attempt < 3; attempt++)
-                {
-                    session.Clear();
-                    int before = session.Transcript.Snapshot().Count;
-                    sw.Restart();
-                    try
-                    {
-                        reply = await session.SendAsync(Questions[i]);
-                    }
-                    catch (Exception ex)
-                    {
-                        reply = "EXCEPTION " + ex.GetType().Name + ": " + ex.Message;
-                    }
-                    sw.Stop();
-
-                    List<TranscriptEntry> added = [.. session.Transcript.Snapshot().Skip(before)];
-                    tools = [.. added.Where(e => e.Kind == TranscriptKind.Tool)];
-                    errors = string.Join(" | ", added.Where(e => e.Kind == TranscriptKind.Error).Select(e => e.Text));
-                    if (!errors.Contains("anti-abuse cooldown", StringComparison.OrdinalIgnoreCase)) break;
-                    Log.Warning(LogPrefix + string.Create(CultureInfo.InvariantCulture, $"Q{i + 1} hit cooldown on attempt {attempt + 1}, waiting 65s..."));
-                    await Task.Delay(65_000);
-                }
-
-                Log.Warning(LogPrefix + string.Create(CultureInfo.InvariantCulture, $"Q{i + 1} ({sw.ElapsedMilliseconds} ms): {Questions[i]}\nTools ({tools.Count}):\n") +
-                            string.Join('\n', tools.Select(t => $"- {t.ToolName}({t.Arguments}){(t.Failed ? " FAILED" : string.Empty)} => {Short(t.Result, 450)}")) +
-                            (errors.Length > 0 ? "\nErrors: " + errors : string.Empty) +
-                            "\nReply:\n" + (reply ?? "(null)"));
-                int wikiSearches = tools.Count(t => t.ToolName == "wiki_search");
-                int wikiReads = tools.Count(t => t.ToolName == "wiki_read");
-                summary.Add(string.Create(CultureInfo.InvariantCulture, $"Q{i + 1}({sw.ElapsedMilliseconds}ms) tools={tools.Count} wiki_search={wikiSearches} wiki_read={wikiReads} reply={(reply == null ? "null" : "ok")}"));
+                summary.Add(await RunQuestionAsync(session, i));
             }
 
             Log.Warning(LogPrefix + "DONE: " + string.Join("; ", summary));
@@ -111,6 +78,44 @@ public sealed class WikiSag2ExperimentComponent : GameComponent
         {
             Log.Warning(LogPrefix + "FAIL exception: " + ex);
         }
+    }
+
+    private static async Task<string> RunQuestionAsync(ColonyAgentSession session, int index)
+    {
+        string reply = null;
+        List<TranscriptEntry> tools = [];
+        string errors = string.Empty;
+        var sw = new Stopwatch();
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            session.Clear();
+            int before = session.Transcript.Snapshot().Count;
+            sw.Restart();
+            try
+            {
+                reply = await session.SendAsync(Questions[index]);
+            }
+            catch (Exception ex)
+            {
+                reply = "EXCEPTION " + ex.GetType().Name + ": " + ex.Message;
+            }
+            sw.Stop();
+
+            List<TranscriptEntry> added = [.. session.Transcript.Snapshot().Skip(before)];
+            tools = [.. added.Where(e => e.Kind == TranscriptKind.Tool)];
+            errors = string.Join(" | ", added.Where(e => e.Kind == TranscriptKind.Error).Select(e => e.Text));
+            if (!errors.Contains("anti-abuse cooldown", StringComparison.OrdinalIgnoreCase)) break;
+            Log.Warning(LogPrefix + string.Create(CultureInfo.InvariantCulture, $"Q{index + 1} hit cooldown on attempt {attempt + 1}, waiting 65s..."));
+            await Task.Delay(65_000);
+        }
+
+        Log.Warning(LogPrefix + string.Create(CultureInfo.InvariantCulture, $"Q{index + 1} ({sw.ElapsedMilliseconds} ms): {Questions[index]}\nTools ({tools.Count}):\n") +
+                    string.Join('\n', tools.Select(t => $"- {t.ToolName}({t.Arguments}){(t.Failed ? " FAILED" : string.Empty)} => {Short(t.Result, 450)}")) +
+                    (errors.Length > 0 ? "\nErrors: " + errors : string.Empty) +
+                    "\nReply:\n" + (reply ?? "(null)"));
+        int wikiSearches = tools.Count(t => t.ToolName == "wiki_search");
+        int wikiReads = tools.Count(t => t.ToolName == "wiki_read");
+        return string.Create(CultureInfo.InvariantCulture, $"Q{index + 1}({sw.ElapsedMilliseconds}ms) tools={tools.Count} wiki_search={wikiSearches} wiki_read={wikiReads} reply={(reply == null ? "null" : "ok")}");
     }
 
     private static string Short(string text, int max)

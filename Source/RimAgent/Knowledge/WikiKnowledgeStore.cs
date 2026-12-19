@@ -87,6 +87,30 @@ public sealed class WikiKnowledgeStore : IDisposable
         if (rawSources == null || rawSources.Count == 0)
             return null;
 
+        (List<string> filesToIndex, List<string> directoriesToWatch) = CollectSources(rawSources);
+
+        if (filesToIndex.Count == 0 && directoriesToWatch.Count == 0)
+            return null;
+
+        var index = new WikiBm25Index(includeBilingualFields: true);
+        foreach (string file in filesToIndex.Distinct(StringComparer.OrdinalIgnoreCase))
+            IndexFileWithRetry(index, file);
+
+        if (_enableWatch && directoriesToWatch.Count > 0 && !_disposed)
+        {
+            _watcher = new KnowledgeDirectoryWatcher(
+                directoriesToWatch,
+                path => IndexFileWithRetry(index, path),
+                path => RemoveFile(index, path),
+                dir => RescanDirectory(index, dir),
+                _warn);
+        }
+
+        return index.DocumentCount > 0 || directoriesToWatch.Count > 0 ? index : null;
+    }
+
+    private static (List<string> Files, List<string> Directories) CollectSources(IReadOnlyList<string> rawSources)
+    {
         var directoriesToWatch = new List<string>();
         var filesToIndex = new List<string>();
 
@@ -109,24 +133,7 @@ public sealed class WikiKnowledgeStore : IDisposable
             }
         }
 
-        if (filesToIndex.Count == 0 && directoriesToWatch.Count == 0)
-            return null;
-
-        var index = new WikiBm25Index(includeBilingualFields: true);
-        foreach (string file in filesToIndex.Distinct(StringComparer.OrdinalIgnoreCase))
-            IndexFileWithRetry(index, file);
-
-        if (_enableWatch && directoriesToWatch.Count > 0 && !_disposed)
-        {
-            _watcher = new KnowledgeDirectoryWatcher(
-                directoriesToWatch,
-                path => IndexFileWithRetry(index, path),
-                path => RemoveFile(index, path),
-                dir => RescanDirectory(index, dir),
-                _warn);
-        }
-
-        return index.DocumentCount > 0 || directoriesToWatch.Count > 0 ? index : null;
+        return (filesToIndex, directoriesToWatch);
     }
 
     private void IndexFileWithRetry(WikiBm25Index index, string path)

@@ -234,7 +234,7 @@ public class ScriptToolsTests
         Assert.That(checker.LastQuestion.ToolName, Is.EqualTo(ScriptTools.ToolName));
         Assert.That(text, Does.EndWith("Ran 2 of 2 calls: 2 ok, 0 failed."));
         Assert.That(text, Does.Not.Contain("System.Object").And.Not.Contain("batch_approval"), "內部批次授權不得外洩至回傳給模型的參數文字");
-        Assert.That(text.Contains('\0'), Is.False, "輸出不得包含控制字元");
+        Assert.That(text.Contains('\0', System.StringComparison.Ordinal), Is.False, "輸出不得包含控制字元");
         Assert.That(_world.Calls, Is.EqualTo((string[])["DeleteZone(1)", "DeleteZone(2)"]));
         Assert.That(_transcript.Snapshot().Where(e => e.Kind == TranscriptKind.Tool).All(e => e.RiskCheck == "low" && e.RiskCheckSource == "decision"), Is.True);
     }

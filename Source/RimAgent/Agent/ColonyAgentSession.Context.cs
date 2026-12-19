@@ -119,16 +119,10 @@ public sealed partial class ColonyAgentSession
     {
         ToolPermissions permissions = _permissions();
         AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
-        // CA1859：宣告為 IEnumerable，僅供列舉；可變操作改用 toolsList。
-        IEnumerable<AITool> tools = selected.Advertised;
-        List<AITool> toolsList = new(tools);
-        if (toolsList.Count > 0 && !_mainMenu) toolsList.Add(_scriptRunner);
-        if (selected.Packs.Count > 0) toolsList.Add(_toolPackLoader);
         IReadOnlyList<AgentSubagent> subagents = permissions.Allows(ToolCategory.Agents)
             ? _subagents.Available(permissions)
             : [];
-        if (subagents.Count > 0) toolsList.Add(_subagents.Function);
-        AppendLoadedPackTools(toolsList, selected, LoadedPacks());
+        List<AITool> toolsList = BuildMainToolsList(selected, subagents);
 
         string? core = null;
         if (_instructions != null) core = _instructions();
@@ -155,24 +149,11 @@ public sealed partial class ColonyAgentSession
             if (!string.IsNullOrWhiteSpace(todoContext.Instructions)) core = core + "\n\n" + todoContext.Instructions;
         }
 #pragma warning restore MAAI001
-        string? memory = null;
-        if (permissions.Allows(ToolCategory.Memory)) memory = MemoryTools.FormatPrompt(_memory.Index);
+        string? memory = permissions.Allows(ToolCategory.Memory) ? MemoryTools.FormatPrompt(_memory.Index) : null;
 
         long toolTokens = toolsList.Sum(EstimateToolTokens);
         (long deferredTokens, int deferredPacks) = CountDeferredPacks(toolsList, selected);
-
-        HistoryTally user = new(), assistant = new(), calls = new(), results = new();
-        int userCount = 0;
-        try
-        {
-            CountHistory(user, assistant, calls, results, ref userCount);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException or IndexOutOfRangeException)
-        {
-            // 執行中歷史或訊息內容正被寫入／折疊；這一輪先不算，面板下一次刷新再補。
-            user = new(); assistant = new(); calls = new(); results = new();
-            userCount = 0;
-        }
+        (HistoryTally user, HistoryTally assistant, HistoryTally calls, HistoryTally results, int userCount) = TryCountHistory();
 
         return
         [
@@ -187,6 +168,34 @@ public sealed partial class ColonyAgentSession
             results.ToPart("ToolResults", 0),
             new ContextPart("DeferredPacks", deferredTokens, deferredPacks, deferred: true)
         ];
+    }
+
+    private List<AITool> BuildMainToolsList(AgentToolRegistry.MainAgentTools selected, IReadOnlyList<AgentSubagent> subagents)
+    {
+        // CA1859：宣告為 IEnumerable，僅供列舉；可變操作改用 toolsList。
+        IEnumerable<AITool> tools = selected.Advertised;
+        List<AITool> toolsList = new(tools);
+        if (toolsList.Count > 0 && !_mainMenu) toolsList.Add(_scriptRunner);
+        if (selected.Packs.Count > 0) toolsList.Add(_toolPackLoader);
+        if (subagents.Count > 0) toolsList.Add(_subagents.Function);
+        AppendLoadedPackTools(toolsList, selected, LoadedPacks());
+        return toolsList;
+    }
+
+    private (HistoryTally User, HistoryTally Assistant, HistoryTally Calls, HistoryTally Results, int UserCount) TryCountHistory()
+    {
+        HistoryTally user = new(), assistant = new(), calls = new(), results = new();
+        int userCount = 0;
+        try
+        {
+            CountHistory(user, assistant, calls, results, ref userCount);
+            return (user, assistant, calls, results, userCount);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException or IndexOutOfRangeException)
+        {
+            // 執行中歷史或訊息內容正被寫入／折疊；這一輪先不算，面板下一次刷新再補。
+            return (new(), new(), new(), new(), 0);
+        }
     }
 
     private static (long Tokens, int Packs) CountDeferredPacks(List<AITool> tools, AgentToolRegistry.MainAgentTools selected)
