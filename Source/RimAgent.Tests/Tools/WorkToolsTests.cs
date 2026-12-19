@@ -100,6 +100,27 @@ public class WorkToolsTests
     }
 
     [Test]
+    public void EveryInvalidAssignmentIsReportedInOneError()
+    {
+        // 運行紀錄 2026-12-19 131410723：一次只回報一項，模型刪一項重送了 7 次。
+        _world.Colonists[1].WorkPriorities.First(w => w.WorkTypeDefName == "Growing").Disabled = true;
+        _world.Colonists[1].WorkPriorities.First(w => w.WorkTypeDefName == "Cooking").Disabled = true;
+
+        string text = _tools.SetWorkPriorities("Ali:doctor=1; Ali:Juggling=2; Bob:grow=0; Bob:cook=1");
+
+        Assert.That(text, Does.StartWith("Error:").And.Contain("Juggling").And.Contain("grow").And.Contain("cook"));
+        Assert.That(_world.Calls, Is.Empty);
+    }
+
+    [Test]
+    public void RepeatedErrorsAreListedOnce()
+    {
+        string text = _tools.SetWorkPriorities("Zed:doctor=1; Zed:cook=2");
+
+        Assert.That(text.Split("[101]").Length - 1, Is.EqualTo(1));
+    }
+
+    [Test]
     public void UnknownColonistListsCandidates()
     {
         Assert.That(_tools.SetWorkPriorities("Zed:doctor=1"), Does.StartWith("Error:").And.Contain("[101]").And.Contain("[102]"));

@@ -197,6 +197,10 @@ internal sealed partial class RimWorldGameWorld
 
     private static CommandResult OrderEquip(Pawn pawn, Thing item)
     {
+        if (item is Apparel)
+        {
+            return CommandResult.Fail($"{item.LabelShort} is apparel; equip only picks up weapons. To wear it, load the interact tool pack if needed, then call list_right_click_menu for {pawn.LabelShort} on it and use the force-wear option");
+        }
         if (pawn.equipment == null || !item.HasComp<CompEquippable>()) return CommandResult.Fail($"{item.LabelShort} is not a weapon or equipment");
         if (item.def.IsWeapon && pawn.WorkTagIsDisabled(WorkTags.Violent)) return CommandResult.Fail($"{pawn.LabelShort} is incapable of violence");
         if (item.def.IsRangedWeapon && pawn.WorkTagIsDisabled(WorkTags.Shooting)) return CommandResult.Fail($"{pawn.LabelShort} is incapable of shooting");

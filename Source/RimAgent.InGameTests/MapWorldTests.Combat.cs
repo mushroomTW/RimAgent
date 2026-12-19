@@ -126,4 +126,31 @@ internal sealed partial class MapWorldTests
         if (!moved) failures.Add($"after autopilot {colonist.LabelShort} is doing {job?.def?.defName ?? "nothing"}, expected {chosen.Key}");
         autopilot.ReleaseAll();
     }
+
+    /// <summary>回歸（運行紀錄 2026-12-19 131557158）：模型拿 equip 穿防具，舊錯誤沒指路，多等了兩小時才找到強制穿戴。</summary>
+    [Test]
+    public void EquipOnApparelPointsToForceWear()
+    {
+        if (TestHelpers.SkipWithoutMap(nameof(EquipOnApparelPointsToForceWear))) return;
+        Map map = Find.CurrentMap;
+        Pawn colonist = map.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => !p.Downed);
+        ThingDef def =DefDatabase<ThingDef>.AllDefs.FirstOrDefault(d => d.IsApparel && !d.MadeFromStuff && d.tradeability != Tradeability.None);
+        if (colonist == null || def == null)
+        {
+            TestHelpers.Skip(nameof(EquipOnApparelPointsToForceWear), "needs a colonist and a non-stuff apparel def");
+            return;
+        }
+
+        Thing apparel = GenSpawn.Spawn(ThingMaker.MakeThing(def), colonist.Position, map);
+        try
+        {
+            CommandResult result = _world.OrderJob(colonist.thingIDNumber, "equip", apparel.thingIDNumber);
+            Expect.IsFalse(result.Success, "equip on apparel should fail");
+            Expect.IsTrue(result.Message.Contains("list_right_click_menu", StringComparison.Ordinal), "error should point to force-wear: " + result.Message);
+        }
+        finally
+        {
+            if (!apparel.Destroyed) apparel.Destroy();
+        }
+    }
 }

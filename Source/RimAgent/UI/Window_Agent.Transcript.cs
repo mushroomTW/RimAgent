@@ -33,22 +33,24 @@ public partial class Window_Agent
             ? new Rect(outRect.x, outRect.y, lineWidth, _lines[stickyIndex].Height + 6f)
             : Rect.zero;
         bool mouseOnOverlay = scrollLayout.MouseOnJump || (stickyIndex >= 0 && Mouse.IsOver(stickyRect));
-
-        Widgets.BeginScrollView(outRect, ref _scroll, scrollLayout.ViewRect);
-        float y = 0f;
         var clicks = new TranscriptClicks();
         var drawContext = new TranscriptDrawContext(visibleTop, visibleBottom, lineWidth, width, mouseOnOverlay);
-        DrawTranscriptLines(_lines, y, in drawContext, ref clicks, out y);
-        if (working != null)
+        bool stickyClicked = OverlayClickedBeforeContent(stickyRect, stickyIndex >= 0, () =>
         {
-            Widgets.Label(new Rect(0f, y, width, workingHeight), working);
-        }
-        GUI.color = Color.white;
-        Widgets.EndScrollView();
+            Widgets.BeginScrollView(outRect, ref _scroll, scrollLayout.ViewRect);
+            DrawTranscriptLines(_lines, 0f, in drawContext, ref clicks, out float y);
+            if (working != null)
+            {
+                Widgets.Label(new Rect(0f, y, width, workingHeight), working);
+            }
+            GUI.color = Color.white;
+            Widgets.EndScrollView();
+        });
 
         if (stickyIndex >= 0)
         {
-            DrawStickyGroupHeader(stickyRect, _lines[stickyIndex], ref clicks.Group);
+            DrawStickyGroupHeader(stickyRect, _lines[stickyIndex]);
+            if (stickyClicked) clicks.Group = _lines[stickyIndex].GroupFirst;
         }
 
         if (clicks.Tool != null)
@@ -71,6 +73,17 @@ public partial class Window_Agent
         {
             DrawJumpButton(scrollLayout.JumpRect);
         }
+    }
+
+    /// <summary>
+    /// 蓋在內容上的浮層按鈕要比內容先註冊：底下可框選的 TextArea 收到 mouseDown 會先 Use() 掉，
+    /// 之後註冊的按鈕就收不到點擊（UnityStubs GUI.TextArea／GUI.ButtonImpl，RimWorld 1.7）。
+    /// </summary>
+    internal static bool OverlayClickedBeforeContent(Rect overlay, bool active, Action drawContent)
+    {
+        bool clicked = active && Widgets.ButtonInvisible(overlay);
+        drawContent();
+        return clicked;
     }
 
     private void DrawTranscriptLines(List<TranscriptLine> lines, float y, in TranscriptDrawContext ctx, ref TranscriptClicks clicks, out float outY)
@@ -230,6 +243,9 @@ public partial class Window_Agent
             case LineKind.NextSteps:
                 DrawNextStepLine(lineRect, line, mouseOnJump, ref clicks.Step);
                 break;
+            case LineKind.Reasoning:
+                DrawReasoningLine(lineRect, line);
+                break;
             default:
                 DrawDefaultLine(lineRect, line);
                 break;
@@ -349,7 +365,7 @@ public partial class Window_Agent
         return false;
     }
 
-    private void DrawStickyGroupHeader(Rect rect, TranscriptLine line, ref TranscriptEntry? clickedGroup)
+    private void DrawStickyGroupHeader(Rect rect, TranscriptLine line)
     {
         Widgets.DrawBoxSolid(rect, BgColor);
         Widgets.DrawBoxSolid(new Rect(rect.x, rect.yMax - 1f, rect.width, 1f), DividerColor);
@@ -359,7 +375,6 @@ public partial class Window_Agent
             if (_toolGroupToggleTip == null) _toolGroupToggleTip = "RimAgent.ToolGroup.ToggleTip".Translate();
             TooltipHandler.TipRegion(rect, _toolGroupToggleTip);
         }
-        if (Widgets.ButtonInvisible(rect)) clickedGroup = line.GroupFirst;
 
         const float CollapseWidth = 72f;
         var textRect = new Rect(rect.x, rect.y + 3f, Mathf.Max(0f, rect.width - CollapseWidth - 4f), line.Height);
@@ -488,6 +503,16 @@ public partial class Window_Agent
     private static void DrawDefaultLine(Rect lineRect, TranscriptLine line)
     {
         DrawSelectableLine(lineRect, line.Text ?? string.Empty, line.PlainText);
+    }
+
+    private static void DrawReasoningLine(Rect lineRect, TranscriptLine line)
+    {
+        Widgets.DrawBoxSolid(new Rect(lineRect.x, lineRect.y, 2f, lineRect.height), DividerColor);
+        GameFont oldFont = Text.Font;
+        Text.Font = GameFont.Tiny;
+        DrawSelectableLine(new Rect(lineRect.x + ReasoningIndent, lineRect.y, lineRect.width - ReasoningIndent, lineRect.height),
+            line.Text ?? string.Empty, line.PlainText);
+        Text.Font = oldFont;
     }
 
     private void DrawJumpButton(Rect jumpRect)

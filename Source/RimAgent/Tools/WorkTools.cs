@@ -120,16 +120,17 @@ public sealed class WorkTools
     {
         changes = [];
         error = null;
+        var errors = new List<string>();
         foreach (string raw in parts)
         {
-            if (!TryParseAssignment(raw, out WorkPriorityChange? change, out string? err))
-            {
-                error = err;
-                return false;
-            }
-            changes.Add(change);
+            if (TryParseAssignment(raw, out WorkPriorityChange? change, out string? err)) changes.Add(change);
+            else errors.Add(err);
         }
-        return true;
+        if (errors.Count == 0) return true;
+        error = errors.Count == 1
+            ? errors[0]
+            : errors.Count.ToString(CultureInfo.InvariantCulture) + " assignments are invalid; nothing was changed. Fix or drop all of them and retry: " + string.Join(" | ", errors.Distinct(StringComparer.Ordinal));
+        return false;
     }
 
     private string? ApplyWorkPriorityChanges(List<WorkPriorityChange> changes, List<WorkPriorityChange> applied, List<string> notes)

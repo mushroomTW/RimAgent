@@ -38,9 +38,9 @@ public sealed class TimeTools
         _interjections?.HasPending == true && (_transcript == null || _transcript.CurrentAgent.Length == 0);
 
     [AgentTool("set_time_speed", ToolCategory.Time, ToolRisk.Safe, RequiresMap = false)]
-    [Description("Pauses the game or changes the time speed. Pause before a batch of orders that needs a still game; raise speed (Fast, Superfast, or Ultrafast when available) before wait_for_time in safe conditions, then restore speed once done. Reports the previous and new speed.")]
+    [Description("Pauses or changes the game speed. Pause before a batch of orders that needs a still game; speed up before wait_for_time when safe, then restore. Reports old and new speed.")]
     public string SetTimeSpeed(
-        [Description("Paused, Normal, Fast, Superfast, or Ultrafast (when Dev Mode or Smart Speed is active).")] string speed)
+        [Description("Paused, Normal, Fast, Superfast, or Ultrafast (Dev Mode or Smart Speed only).")] string speed)
     {
         string want = NormalizeSpeed(speed);
         TimeSpeedInfo before = _world.GetTimeSpeed();
@@ -69,7 +69,7 @@ public sealed class TimeTools
     }
 
     [AgentTool("wait_for_time", ToolCategory.Time, ToolRisk.Safe, RequiresMap = false)]
-    [Description("Lets in-game time pass while colonists carry out orders (building, hauling, harvesting, research), then returns the colony overview. Speed up first with set_time_speed (Fast, Superfast, or Ultrafast when available) in safe conditions and restore afterward. Wait briefly then inspect list_colonists to verify work actually started instead of chaining long blind waits—intervene on priorities, zones, materials, or order_job if colonists are idle or stuck. The game must be unpaused (see set_time_speed). Stops early when the game gets paused, the current map changes, new hostiles appear, a colonist goes down or starts bleeding badly (not from surgery under anesthesia), a fire starts, or the player sends a message.")]
+    [Description("Lets in-game time pass while colonists carry out orders, then returns the colony overview. Wait briefly, then check list_colonists that work started; if colonists are idle or stuck, fix priorities, zones, materials, or use order_job. Needs an unpaused game. Stops early on pause, map change, new hostiles, a colonist downed or bleeding badly (not from surgery), fire, or a player message.")]
     public async Task<string> WaitForTime(
         [Description("In-game hours to wait, 1-24.")] int hours,
         CancellationToken cancellationToken)

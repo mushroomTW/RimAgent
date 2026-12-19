@@ -59,6 +59,8 @@ public partial class Window_Agent : Window
     private const string SubTextHex = "A8A8A8";    // 淺灰：次要細節 / 結果
     private const string NoticeHex = "FFD670";     // 提示黃
     private const string ReasoningHex = "B9A6E0";  // 淡紫：模型思考
+    private const string ReasoningBodyHex = "8C8C8C"; // 中灰：思考內文
+    private const float ReasoningIndent = 10f;
     private const string RecapHex = "8FC48F";      // 淡綠：摘要卡片標題
     private static readonly Color RecapBgColor = new(0.122f, 0.149f, 0.129f);
     private const float RecapPadX = 10f;
@@ -93,7 +95,9 @@ public partial class Window_Agent : Window
         /// <summary>回覆後的摘要卡片：摘要與「後續步驟」標題。</summary>
         Recap,
         /// <summary>摘要卡片裡的橫向後續步驟按鈕群；點了直接送出。</summary>
-        NextSteps
+        NextSteps,
+        /// <summary>模型思考：Tiny 字、左側細線縮排，量高與繪製都要用同一字型。</summary>
+        Reasoning
     }
 
     private readonly record struct NextStepChip(string RichText, string RawText, Rect RelativeRect);

@@ -310,6 +310,14 @@ public partial class Window_Agent
             line.Height = MeasureRichHeight(text, inner) + BubblePadY * 2f;
             return line;
         }
+        if (kind == LineKind.Reasoning)
+        {
+            GameFont oldFont = Text.Font;
+            Text.Font = GameFont.Tiny;
+            line.Height = MeasureRichHeight(text, width - ReasoningIndent);
+            Text.Font = oldFont;
+            return line;
+        }
         line.Reviewed = kind == LineKind.ToolHeader && ReviewedByDecisionModel(entry);
         line.Height = MeasureRichHeight(text, line.Reviewed ? width - ShieldReserve : width);
         return line;
@@ -590,7 +598,7 @@ public partial class Window_Agent
     private static IEnumerable<(string Text, LineKind Kind)> RenderReasoning(TranscriptEntry entry)
     {
         string agent = string.IsNullOrEmpty(entry.Agent) ? string.Empty : "[" + EscapeRichText(entry.Agent) + "] ";
-        yield return (ColorTagPrefix + ReasoningHex + ">" + agent + "<i>" + EscapeRichText(entry.Text) + "</i>" + ColorTagClose, LineKind.Text);
+        yield return (ColorTagPrefix + ReasoningBodyHex + ">" + agent + "<i>" + EscapeRichText(entry.Text) + "</i>" + ColorTagClose, LineKind.Reasoning);
     }
 
     internal static string ToolCategoryHex(ToolCategory category)
