@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RimAgent benchmark 儀表板</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10); --zero: #242424; --warn-bg: #3a2e10;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: var(--page); color: var(--ink);
+  font: 14px/1.5 system-ui, "Segoe UI", "Microsoft JhengHei", sans-serif; font-variant-numeric: tabular-nums; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+.sub { color: var(--ink-2); font-size: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 16px 0; }
+.filters label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.warn { background: var(--warn-bg); border-radius: 8px; padding: 8px 12px; margin-bottom: 16px; }
+.warn::before { content: "⚠ "; }
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.multiples h3 { font-size: 13px; margin: 0 0 4px; font-weight: 600; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink-2); font-size: 11px; }
+.chart .label { fill: var(--ink); font-size: 12px; }
+.empty { color: var(--ink-2); padding: 24px 0; text-align: center; }
+.scroll { overflow-x: auto; }
+table { border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+th, td { padding: 4px 8px; text-align: right; white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; }
+th.row, td.row { text-align: left; }
+td.cell { min-width: 56px; text-align: center; border-radius: 4px; background: var(--zero); }
+td.none { background: transparent; }
+table.plain { border-spacing: 0; }
+table.plain td, table.plain th { border-bottom: 1px solid var(--grid); }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); display: none; max-width: 420px; z-index: 10; }
+#tip .row { display: flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<h1>RimAgent benchmark 儀表板</h1>
+<div class="sub" id="meta"></div>
+
+<div class="filters">
+  <label>題組範圍
+    <select id="tier">
+      <option value="general">一般（basic＋hard）</option>
+      <option value="basic">basic</option>
+      <option value="hard">hard</option>
+      <option value="endgame">endgame</option>
+      <option value="holdout">holdout</option>
+      <option value="skill">skill</option>
+    </select>
+  </label>
+  <span id="seriesFilter" class="filters" style="margin:0"></span>
+</div>
+<div id="warning"></div>
+
+<div class="card"><h2>通過率趨勢</h2><div class="sub">同一題有多輪結果時，直線為以題目重抽樣的 95% 信賴區間；無效（模型服務錯誤）不計入。</div><div class="chart" id="passChart"></div></div>
+
+<div class="card"><h2>成本與速度</h2>
+  <div class="multiples">
+    <div><h3>每通過一題的輸入 token</h3><div class="chart" id="inChart"></div></div>
+    <div><h3>每通過一題的秒數</h3><div class="chart" id="secChart"></div></div>
+    <div><h3>工具失敗率</h3><div class="chart" id="failChart"></div></div>
+  </div>
+  <div class="sub">以逐題的 token 與秒數加總計算，可依題組範圍篩選；與 summary、compare 的 inPerPass、secondsPerPass 可能略有出入。</div>
+</div>
+
+<div class="card"><h2>逐題未通過率</h2>
+  <label class="sub"><input type="checkbox" id="onlyFailedTasks" checked> 只顯示有未通過或全部無效的題目</label>
+  <div class="scroll" id="taskHeat"></div>
+</div>
+
+<div class="card"><h2>各工具失敗率</h2>
+  <label class="sub"><input type="checkbox" id="onlyFailedTools" checked> 只顯示有失敗的工具</label>
+  <div class="scroll" id="toolHeat"></div>
+</div>
+
+<div class="card"><h2>總表</h2><div class="scroll" id="summary"></div></div>
+
+<div id="tip"></div>
+<script id="data" type="application/json">__BENCHMARK_DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const TIERS = { general: ['basic', 'hard'], basic: ['basic'], hard: ['hard'], endgame: ['endgame'], holdout: ['holdout'], skill: ['skill'] };
+const RAMP = ['#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+const seriesKey = b => [b.model, b.reasoning, b.variant].filter(Boolean).join(' · ');
+const shortModel = s => s.replace(/^[^:]+:/, '').replace(/:free/, '').replace(/^.*\//, '');
+const pct = (x, d = 1) => x == null || isNaN(x) ? '-' : `${(x * 100).toFixed(d)}%`;
+const num = x => x == null || !isFinite(x) ? '-' : Math.round(x).toLocaleString();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const compareVersion = (a, b) => {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+};
+
+// 顏色跟著序列（模型＋推理強度）走，依第一次出現的順序固定，篩選不會重新上色。
+const SERIES = [];
+for (const b of [...D.backups].sort((a, b) => a.run.localeCompare(b.run))) if (!SERIES.includes(seriesKey(b))) SERIES.push(seriesKey(b));
+const colorOf = s => `var(--s${(SERIES.indexOf(s) % 8) + 1})`;
+const enabled = new Set(SERIES);
+
+function mulberry32(seed) {
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+// 與 BenchmarkScoring.RoundsSummary 同法：同一題各輪高度相關，以題目為單位重抽樣。
+function bootstrapCi(tasks, samples = 10000) {
+  const valid = tasks.filter(t => t.v > 0);
+  if (!valid.length) return null;
+  const random = mulberry32(17), rates = new Float64Array(samples);
+  for (let s = 0; s < samples; s++) {
+    let p = 0, v = 0;
+    for (let i = 0; i < valid.length; i++) { const t = valid[Math.floor(random() * valid.length)]; p += t.p; v += t.v; }
+    rates[s] = p / v;
+  }
+  rates.sort();
+  return [rates[Math.floor(samples * 0.025)], rates[Math.floor(samples * 0.975) - 1]];
+}
+
+function buildGroups(tierSel) {
+  const map = new Map();
+  for (const b of D.backups) {
+    const s = seriesKey(b);
+    if (!enabled.has(s)) continue;
+    const entries = Object.entries(b.tasks).filter(([, t]) => TIERS[tierSel].includes(t.tier));
+    if (!entries.length) continue;
+    const key = `${b.modVersion}\u0000${s}`;
+    if (!map.has(key)) map.set(key, { version: b.modVersion, series: s, backups: [], rounds: 0, taskSets: new Set(), tasks: {}, tools: {} });
+    const g = map.get(key);
+    g.backups.push(b.name); g.rounds += b.rounds; g.taskSets.add(b.taskSet);
+    for (const [k, t] of entries) {
+      const a = g.tasks[k] ??= { p: 0, v: 0, inv: 0, tools: 0, fails: 0, sec: 0, in: 0 };
+      for (const f of ['p', 'v', 'inv', 'tools', 'fails', 'sec', 'in']) a[f] += t[f];
+      for (const [tool, [c, f]] of Object.entries(t.toolStats)) {
+        const x = g.tools[tool] ??= [0, 0]; x[0] += c; x[1] += f;
+      }
+    }
+  }
+  const groups = [...map.values()];
+  for (const g of groups) {
+    const ts = Object.values(g.tasks), sum = f => ts.reduce((a, t) => a + t[f], 0);
+    Object.assign(g, { p: sum('p'), v: sum('v'), inv: sum('inv'), toolCalls: sum('tools'), toolFails: sum('fails'), sec: sum('sec'), in: sum('in') });
+    g.rate = g.v ? g.p / g.v : null;
+    g.ci = ts.some(t => t.v >= 2) ? bootstrapCi(ts) : null;
+    g.inPerPass = g.p ? g.in / g.p : null;
+    g.secPerPass = g.p ? g.sec / g.p : null;
+    g.failRate = g.toolCalls ? g.toolFails / g.toolCalls : null;
+    g.label = `${g.version} · ${shortModel(g.series)}`;
+  }
+  return groups.sort((a, b) => compareVersion(a.version, b.version) || SERIES.indexOf(a.series) - SERIES.indexOf(b.series));
+}
+
+const tip = document.getElementById('tip');
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  tip.style.left = `${Math.min(e.clientX + 14, innerWidth - r.width - 8)}px`;
+  tip.style.top = `${Math.min(e.clientY + 14, innerHeight - r.height - 8)}px`;
+}
+const hideTip = () => { tip.style.display = 'none'; };
+
+function niceStep(range) {
+  const raw = range / 4, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+}
+
+// value(g) 回傳數值；ci(g) 可選；fmt 用於刻度與提示。
+function lineChart(el, groups, { value, ci, fmt, domain, height = 260, labels = false }) {
+  const pts = groups.filter(g => value(g) != null);
+  if (!pts.length) { el.innerHTML = '<div class="empty">沒有資料</div>'; return; }
+  const versions = [...new Set(groups.map(g => g.version))].sort(compareVersion);
+  const series = SERIES.filter(s => pts.some(g => g.series === s));
+  const directLabels = labels && series.length <= 4;
+  const labelWidth = Math.max(...series.map(s => shortModel(s).length)) * 7 + 16;
+  const W = el.clientWidth || 600, M = { l: 56, r: directLabels ? labelWidth : 24, t: 12, b: 36 };
+  const iw = Math.max(80, W - M.l - M.r), ih = height - M.t - M.b;
+  let [lo, hi] = domain ? domain(pts) : [0, Math.max(...pts.map(value)) * 1.1 || 1];
+  const step = niceStep(hi - lo);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  if (hi === lo) hi = lo + step;
+  const x = v => M.l + (versions.length === 1 ? iw / 2 : versions.indexOf(v) * iw / (versions.length - 1));
+  const y = v => M.t + ih - (v - lo) / (hi - lo) * ih;
+  let svg = `<svg viewBox="0 0 ${W} ${height}" height="${height}">`;
+  for (let t = lo; t <= hi + step / 2; t += step) {
+    svg += `<line x1="${M.l}" x2="${M.l + iw}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/>`;
+    svg += `<text x="${M.l - 8}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
+  }
+  svg += `<line x1="${M.l}" x2="${M.l + iw}" y1="${M.t + ih}" y2="${M.t + ih}" stroke="var(--axis)"/>`;
+  const every = Math.ceil(versions.length / Math.max(1, Math.floor(iw / 90)));
+  versions.forEach((v, i) => { if (i % every === 0) svg += `<text x="${x(v)}" y="${M.t + ih + 20}" text-anchor="middle">${esc(v)}</text>`; });
+  const ends = [];
+  for (const s of series) {
+    const sp = pts.filter(g => g.series === s);
+    const c = colorOf(s);
+    if (ci) for (const g of sp) { const r = ci(g); if (r) svg += `<line x1="${x(g.version)}" x2="${x(g.version)}" y1="${y(r[0])}" y2="${y(r[1])}" stroke="${c}" stroke-width="2" stroke-linecap="round" opacity="0.45"/>`; }
+    // 中間有版本沒跑時斷開，不畫出不存在的趨勢。
+    const segments = [];
+    sp.forEach((g, i) => {
+      if (i > 0 && versions.indexOf(g.version) === versions.indexOf(sp[i - 1].version) + 1) segments[segments.length - 1].push(g);
+      else segments.push([g]);
+    });
+    for (const seg of segments) if (seg.length > 1) svg += `<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" points="${seg.map(g => `${x(g.version)},${y(value(g))}`).join(' ')}"/>`;
+    for (const g of sp) svg += `<circle cx="${x(g.version)}" cy="${y(value(g))}" r="4.5" fill="${c}" stroke="var(--surface)" stroke-width="2"/>`;
+    const last = sp[sp.length - 1];
+    ends.push({ s, yy: y(value(last)), xx: x(last.version) });
+  }
+  if (directLabels) {
+    ends.sort((a, b) => a.xx - b.xx || a.yy - b.yy);
+    for (let i = 1; i < ends.length; i++) if (ends[i].xx === ends[i - 1].xx) ends[i].yy = Math.max(ends[i].yy, ends[i - 1].yy + 14);
+    for (const e of ends) svg += `<text class="label" x="${e.xx + 10}" y="${e.yy + 4}">${esc(shortModel(e.s))}</text>`;
+  }
+  const band = versions.length === 1 ? iw : iw / (versions.length - 1);
+  versions.forEach(v => svg += `<rect data-v="${esc(v)}" x="${x(v) - band / 2}" y="${M.t}" width="${band}" height="${ih}" fill="transparent"/>`);
+  svg += `<line class="xh" y1="${M.t}" y2="${M.t + ih}" stroke="var(--axis)" visibility="hidden"/></svg>`;
+  el.innerHTML = svg;
+  const xh = el.querySelector(".xh");
+  el.querySelectorAll('rect[data-v]').forEach(r => {
+    r.addEventListener('mousemove', e => {
+      const v = r.dataset.v;
+      xh.setAttribute('x1', x(v)); xh.setAttribute('x2', x(v)); xh.setAttribute('visibility', 'visible');
+      const rows = pts.filter(g => g.version === v).map(g => {
+        const r2 = ci && ci(g);
+        return `<div class="row"><span class="swatch" style="background:${colorOf(g.series)}"></span>${esc(shortModel(g.series))}：<b>${fmt(value(g), true)}</b>${r2 ? `（95% CI ${fmt(r2[0], true)}–${fmt(r2[1], true)}）` : ''}</div>`
+          + `<div class="sub">${g.p}/${g.v} 通過 · ${g.rounds} 輪 · 無效 ${g.inv} · 題組 ${[...g.taskSets].join(', ')}</div>`;
+      });
+      showTip(e, `<b>${esc(v)}</b>${rows.join('') || '<div class="sub">此版本沒有資料</div>'}`);
+    });
+    r.addEventListener('mouseleave', () => { hideTip(); xh.setAttribute('visibility', 'hidden'); });
+  });
+}
+
+function cellStyle(rate) {
+  if (rate === 0) return '';
+  const i = Math.min(RAMP.length - 1, Math.floor(rate * RAMP.length));
+  return `background:${RAMP[i]};color:${i >= 2 ? '#fff' : '#191919'}`;
+}
+
+function heatmap(el, groups, rows, cell) {
+  if (!groups.length || !rows.length) { el.innerHTML = '<div class="empty">沒有資料</div>'; return; }
+  let h = '<table><tr><th class="row"></th>' + groups.map(g =>
+    `<th title="${esc(g.series)}\n${esc(g.backups.join(', '))}"><span class="swatch" style="background:${colorOf(g.series)}"></span> ${esc(g.version)}<br><span class="sub">${esc(shortModel(g.series))}</span></th>`).join('') + '</tr>';
+  for (const r of rows) {
+    h += `<tr><td class="row">${esc(r)}</td>`;
+    for (const g of groups) {
+      const c = cell(g, r);
+      h += c ? `<td class="cell" style="${c.style}" data-tip="${esc(c.tip)}">${esc(c.text)}</td>` : '<td class="cell none"></td>';
+    }
+    h += '</tr>';
+  }
+  el.innerHTML = h + '</table>';
+  el.querySelectorAll('td[data-tip]').forEach(td => {
+    td.addEventListener('mousemove', e => showTip(e, td.dataset.tip));
+    td.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function renderTaskHeat(groups) {
+  const only = document.getElementById('onlyFailedTasks').checked;
+  const keys = [...new Set(groups.flatMap(g => Object.keys(g.tasks)))].sort();
+  const rows = keys.filter(k => !only || groups.some(g => { const t = g.tasks[k]; return t && (t.p < t.v || !t.v); }));
+  heatmap(document.getElementById('taskHeat'), groups, rows, (g, k) => {
+    const t = g.tasks[k];
+    if (!t) return null;
+    if (!t.v) return { style: 'background:repeating-linear-gradient(45deg,var(--zero) 0 4px,var(--axis) 4px 6px)', text: '無效', tip: `${esc(k)}<br>${esc(g.label)}<br>全部 ${t.inv} 次都是模型服務錯誤` };
+    const fail = 1 - t.p / t.v;
+    return { style: cellStyle(fail), text: `${t.p}/${t.v}${t.inv ? '*' : ''}`,
+      tip: `<b>${esc(k)}</b><br>${esc(g.label)}<br>通過 ${t.p}/${t.v}（未通過率 ${pct(fail, 0)}）${t.inv ? `<br>無效 ${t.inv}` : ''}<br>平均工具 ${(t.tools / (t.v + t.inv)).toFixed(1)} · 平均 ${(t.sec / (t.v + t.inv)).toFixed(0)} 秒` };
+  });
+}
+
+function renderToolHeat(groups) {
+  const only = document.getElementById('onlyFailedTools').checked;
+  const tools = [...new Set(groups.flatMap(g => Object.keys(g.tools)))];
+  const rate = t => { let c = 0, f = 0; for (const g of groups) { const x = g.tools[t]; if (x) { c += x[0]; f += x[1]; } } return [f, c]; };
+  const rows = tools.filter(t => !only || rate(t)[0] > 0).sort((a, b) => rate(b)[0] - rate(a)[0] || rate(b)[1] - rate(a)[1]);
+  heatmap(document.getElementById('toolHeat'), groups, rows, (g, t) => {
+    const x = g.tools[t];
+    if (!x) return null;
+    const r = x[1] / x[0];
+    return { style: cellStyle(r), text: `${x[1]}/${x[0]}`, tip: `<b>${esc(t)}</b><br>${esc(g.label)}<br>失敗 ${x[1]} / 呼叫 ${x[0]}（${pct(r)}）` };
+  });
+}
+
+function renderSummary(groups) {
+  const head = ['版本', '模型', '推理', '輪', '通過', '通過率', '95% CI', '無效', '每通過輸入', '每通過秒數', '工具失敗率', '題組', '備份'];
+  let h = '<table class="plain"><tr>' + head.map((c, i) => `<th class="${i < 3 || i > 10 ? 'row' : ''}">${c}</th>`).join('') + '</tr>';
+  for (const g of groups) {
+    const [model, ...rest] = g.series.split(' · '), reasoning = rest.join(' · ');
+    h += `<tr><td class="row">${esc(g.version)}</td><td class="row"><span class="swatch" style="background:${colorOf(g.series)}"></span> ${esc(model)}</td><td class="row">${esc(reasoning)}</td>`
+      + `<td>${g.rounds}</td><td>${g.p}/${g.v}</td><td>${pct(g.rate)}</td><td>${g.ci ? `${pct(g.ci[0])}–${pct(g.ci[1])}` : '-'}</td><td>${g.inv}</td>`
+      + `<td>${num(g.inPerPass)}</td><td>${g.secPerPass == null ? '-' : g.secPerPass.toFixed(1)}</td><td>${pct(g.failRate)}</td>`
+      + `<td class="row">${esc([...g.taskSets].join(', '))}</td><td class="row sub">${esc(g.backups.join(', '))}</td></tr>`;
+  }
+  document.getElementById('summary').innerHTML = h + '</table>';
+}
+
+function render() {
+  const groups = buildGroups(document.getElementById('tier').value);
+  const sets = new Set(groups.flatMap(g => [...g.taskSets]));
+  document.getElementById('warning').innerHTML = sets.size > 1
+    ? `<div class="warn">題組雜湊不同（${esc([...sets].join(', '))}）：題目有增減，不同題組的通過率不能直接比較，請看逐題結果。</div>` : '';
+  lineChart(document.getElementById('passChart'), groups, {
+    value: g => g.rate, ci: g => g.ci, fmt: (v, tip) => pct(v, tip ? 1 : 0),
+    domain: pts => [Math.max(0, Math.min(...pts.map(g => g.ci ? g.ci[0] : g.rate)) - 0.05), 1], height: 300, labels: true });
+  lineChart(document.getElementById('inChart'), groups, { value: g => g.inPerPass, fmt: v => num(v), height: 200 });
+  lineChart(document.getElementById('secChart'), groups, { value: g => g.secPerPass, fmt: (v, tip) => tip ? `${v.toFixed(1)} 秒` : num(v), height: 200 });
+  lineChart(document.getElementById('failChart'), groups, { value: g => g.failRate, fmt: (v, tip) => pct(v, tip ? 1 : 0), height: 200 });
+  renderTaskHeat(groups);
+  renderToolHeat(groups);
+  renderSummary(groups);
+}
+
+document.getElementById('meta').textContent = `${D.backups.length} 份備份 · ${SERIES.length} 種模型設定`
+  + (D.skipped.length ? ` · 略過：${D.skipped.join('、')}` : '');
+document.getElementById('seriesFilter').innerHTML = SERIES.map((s, i) =>
+  `<label title="${esc(s)}"><input type="checkbox" data-i="${i}" checked><span class="swatch" style="background:${colorOf(s)}"></span>${esc(shortModel(s))}</label>`).join('');
+document.querySelectorAll('#seriesFilter input').forEach(cb => cb.addEventListener('change', () => {
+  const s = SERIES[cb.dataset.i];
+  if (cb.checked) enabled.add(s); else enabled.delete(s);
+  render();
+}));
+for (const id of ['tier', 'onlyFailedTasks', 'onlyFailedTools']) document.getElementById(id).addEventListener('change', render);
+addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>

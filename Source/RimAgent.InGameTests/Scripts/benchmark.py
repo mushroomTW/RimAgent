@@ -3,6 +3,7 @@
   python benchmark.py backup <run_id> <備份資料夾>   從 run_test_cycle 的隔離存檔複製 RimAgent/ 與 Player.log
   python benchmark.py report <備份資料夾>            每輪總結、各題結果、各工具失敗率、每次工具失敗的內容與下一步，同時寫成 report.md
   python benchmark.py compare <備份資料夾> ...       多份備份並排比較；題組雜湊不同時警告
+  python benchmark.py dashboard <備份根資料夾>       掃描底下所有備份，依 modVersion 畫成 <備份根資料夾>/dashboard.html
 """
 
 import contextlib
@@ -24,11 +25,15 @@ def read_jsonl(path):
         return [json.loads(line) for line in f if line.strip()]
 
 
-def rimagent_folder(backup):
+def find_rimagent_folder(backup):
     for candidate in (os.path.join(backup, "isolated", "RimAgent"), os.path.join(backup, "RimAgent"), backup):
         if os.path.isfile(os.path.join(candidate, "Benchmark.jsonl")):
             return candidate
-    sys.exit(f"找不到 Benchmark.jsonl：{backup}")
+    return None
+
+
+def rimagent_folder(backup):
+    return find_rimagent_folder(backup) or sys.exit(f"找不到 Benchmark.jsonl：{backup}")
 
 
 def load(backup):
@@ -201,6 +206,86 @@ def compare(backups):
     _print_compare_tasks(backups, data, names)
 
 
+def _dashboard_task(task):
+    tool_stats = defaultdict(lambda: [0, 0])
+    for run_file in task["runFiles"]:
+        for e in tool_events(run_file):
+            tool_stats[e["tool"]][0] += 1
+            if e.get("ok") is False:
+                tool_stats[e["tool"]][1] += 1
+    return {"tier": task["tier"], "p": int(task["ok"] and not task["invalid"]), "v": int(not task["invalid"]),
+            "inv": int(task["invalid"]), "tools": task.get("tools", 0), "fails": task.get("toolFailures", 0),
+            "sec": task.get("seconds", 0), "in": task.get("in", 0), "toolStats": dict(tool_stats)}
+
+
+def _arm(row, default_reasoning):
+    # 比較模式（survey、skills）在同一份備份裡交替跑兩組設定，每一行都帶自己那組的欄位（Benchmark.cs 寫入 surveyTool、skillsHidden）。
+    return row.get("reasoning") or default_reasoning, row.get("surveyTool"), bool(row.get("skillsHidden"))
+
+
+def _arm_variant(survey_tool, skills_hidden):
+    parts = ([f"survey:{survey_tool}"] if survey_tool else []) + (["無技能"] if skills_hidden else [])
+    return " · ".join(parts)
+
+
+def _merge_task_rows(tasks):
+    merged = {}
+    for task in tasks:
+        row = _dashboard_task(task)
+        key = f"{task['tier']}/{task['task']}"
+        if key not in merged:
+            merged[key] = row
+            continue
+        target = merged[key]
+        for field in ("p", "v", "inv", "tools", "fails", "sec", "in"):
+            target[field] += row[field]
+        for tool, (calls, fails) in row["toolStats"].items():
+            stats = target["toolStats"].setdefault(tool, [0, 0])
+            stats[0] += calls
+            stats[1] += fails
+    return merged
+
+
+def _dashboard_backup(path):
+    summaries, tasks = load(path)
+    if not summaries:
+        return []
+    default_reasoning = summaries[0]["reasoning"]
+    arms = list(dict.fromkeys(_arm(s, default_reasoning) for s in summaries))
+    entries = []
+    for arm in arms:
+        arm_summaries = [s for s in summaries if _arm(s, default_reasoning) == arm]
+        first = arm_summaries[0]
+        entries.append({"name": os.path.basename(os.path.normpath(path)), "run": first["run"],
+                        "modVersion": first.get("modVersion") or "?", "model": first["model"], "reasoning": arm[0],
+                        "variant": _arm_variant(arm[1], arm[2]), "taskSet": first["taskSet"], "rounds": len(arm_summaries),
+                        "tasks": _merge_task_rows(t for t in tasks if _arm(t, default_reasoning) == arm)})
+    return entries
+
+
+def dashboard(root):
+    backups, skipped = [], []
+    for name in sorted(os.listdir(root)):
+        path = os.path.join(root, name)
+        if not os.path.isdir(path):
+            continue
+        if find_rimagent_folder(path) is None:
+            skipped.append(f"{name}（沒有 Benchmark.jsonl）")
+            continue
+        entries = _dashboard_backup(path)
+        if not entries:
+            skipped.append(f"{name}（沒有 summary，可能中途停止）")
+        backups.extend(entries)
+    # JSON 裡的 < 只會出現在字串中，換成 < 讓 HTML 剖析器不會在 <script> 內切換狀態（如 <!--、</script>）。
+    data = json.dumps({"backups": backups, "skipped": skipped}, ensure_ascii=False).replace("<", "\\u003c")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard.html"), encoding="utf-8") as f:
+        html = f.read().replace("__BENCHMARK_DATA__", data)
+    out = os.path.join(root, "dashboard.html")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(html)
+    print(os.path.abspath(out))
+
+
 def backup(run_id, dest):
     source = os.path.join(SAVEDATA_ROOT, run_id)
     if not os.path.isdir(source):
@@ -223,6 +308,8 @@ if __name__ == "__main__":
         print(buffer.getvalue(), end="")
     elif len(sys.argv) >= 3 and sys.argv[1] == "compare":
         compare(sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "dashboard":
+        dashboard(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == "backup":
         backup(sys.argv[2], sys.argv[3])
     else:
