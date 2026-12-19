@@ -59,9 +59,8 @@
 | 主動照顧（事件響應、日常維護、定時巡檢） | RimAgent 設定視窗「自動看家」 | `AutonomousTests`、`AutonomousRunnerTests` |
 | 指數退避重試 | 異常狀況持續未化解 | `AutonomousRunnerTests` |
 | 行動預算與冷卻 | RimAgent 設定視窗「自動看家」 | `AutonomousTests` |
-| 自動遊戲速度 | 主動照顧期間 | `AutoTimeSpeedTests` |
 | 決策模型分流與目標審計 | 框架 Decision 分頁設定決策模型；模型選單選「自動」 | `DecisionTests`、`DecisionRoutingTests`、`SystemOneTests`；遊戲內 `SystemOneCheck` |
-| 決策校準紀錄 | 開啟執行紀錄；模組設定「決策模型」分頁的「校準統計」 | `DecisionLedgerTests`、`AutoTimeSpeedTests`；遊戲內 `AgentUiDriverTests.DecisionCalibrationRendersInSettings`（截圖 `decision-calibration`） |
+| 決策校準紀錄 | 開啟執行紀錄；模組設定「決策模型」分頁的「校準統計」 | `DecisionLedgerTests`；遊戲內 `AgentUiDriverTests.DecisionCalibrationRendersInSettings`（截圖 `decision-calibration`） |
 
 ## 工具與擴充
 

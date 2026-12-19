@@ -64,10 +64,6 @@ public partial class RimAgentGameComponent : GameComponent
     private readonly HashSet<string> _seenChoices = [];
     private DateTime _nextChoiceCheckAt;
     private const double ChoiceCheckSeconds = 2;
-    private const double SpeedCheckSeconds = 3;
-    private DateTime _nextSpeedCheckAt;
-    private readonly AutoTimeSpeed _autoSpeed = new(
-        () => DecisionServiceFactory.Create(), Ledger);
     private bool _autoPausedForRaid;
     private DateTime _nextDialogRetryAt;
     private const double DialogRetrySeconds = 60;
@@ -634,7 +630,6 @@ public partial class RimAgentGameComponent : GameComponent
         // 抉擇先於持續目標：暫停遊戲的對話框不處理，目標也推進不了。
         TryStartChoiceRun();
         TryStartGoal();
-        TickAutoTimeSpeed();
     }
 
     /// <summary>放在 Tick：暫停時不該決策；沒有接手中的殖民者時只是一次判斷。</summary>

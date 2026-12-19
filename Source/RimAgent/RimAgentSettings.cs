@@ -98,7 +98,6 @@ public class RimAgentSettings : ModSettings
 
     public int autonomousCooldownMinutes = DefaultCooldownMinutes;
     public bool autonomousCare = false;
-    public bool autoTimeSpeed = false;
     public bool layouts = true;
     /// <summary>框架查不出模型是否支援圖片輸入（<c>RimLLMProvider.SupportsVision</c> 回傳 null）時才採用的手動設定；不支援圖片的模型收到圖片會直接報錯。</summary>
     public bool imageInput = false;
@@ -221,7 +220,6 @@ public class RimAgentSettings : ModSettings
         allowByCategory = fresh.allowByCategory;
         autonomousCooldownMinutes = fresh.autonomousCooldownMinutes;
         autonomousCare = fresh.autonomousCare;
-        autoTimeSpeed = fresh.autoTimeSpeed;
         promptSuggestions = fresh.promptSuggestions;
         runRecap = fresh.runRecap;
         layouts = fresh.layouts;
@@ -331,7 +329,6 @@ public class RimAgentSettings : ModSettings
         Scribe_Values.Look(ref a2aToken, "a2aToken", string.Empty);
         Scribe_Values.Look(ref autonomousCooldownMinutes, "autonomousCooldownMinutes", DefaultCooldownMinutes);
         Scribe_Values.Look(ref autonomousCare, "autonomousCare", defaultValue: false);
-        Scribe_Values.Look(ref autoTimeSpeed, "autoTimeSpeed", defaultValue: false);
         Scribe_Values.Look(ref layouts, "layouts", defaultValue: true);
         Scribe_Values.Look(ref imageInput, "imageInput", defaultValue: false);
         Scribe_Values.Look(ref autoCompact, "autoCompact", defaultValue: true);

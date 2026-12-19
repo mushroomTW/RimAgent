@@ -254,7 +254,7 @@ public partial class RimAgentGameComponent : IGoalStore
         Interlocked.Decrement(ref _activeGoalRuns);
         if (generation == Volatile.Read(ref _goalGeneration))
         {
-            // 每輪之間留出 1 遊戲小時讓遊戲時間前進、AutoTimeSpeed 加速與緊急事件介入；暫停時不空轉。
+            // 每輪之間留出 1 遊戲小時讓遊戲時間前進與緊急事件介入；暫停時不空轉。
             _goalNextRunTick = (CurrentTick() ?? 0) + GoalCooldownTicks;
         }
     }

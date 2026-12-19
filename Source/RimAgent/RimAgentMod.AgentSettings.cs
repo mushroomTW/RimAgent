@@ -248,9 +248,6 @@ public partial class RimAgentMod
         if (careWasEnabled && !settings.autonomousCare) RimAgentGameComponent.Instance?.DisableAutonomousCare();
         if (!settings.autonomousCare) return;
 
-        DrawAgentToggleRow(listing, ref settings.autoTimeSpeed, "RimAgent.Settings.AutoTimeSpeed".Translate(),
-            "RimAgent.Settings.AutoTimeSpeedDesc".Translate(), "RimAgent.Settings.AutoTimeSpeedTip".Translate(), SubIndent);
-
         listing.Gap(6f);
         Rect question = listing.GetRect(24f);
         GUI.color = Window_Agent.TitleColor;

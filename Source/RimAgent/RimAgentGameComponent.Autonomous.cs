@@ -13,29 +13,6 @@ namespace RimAgent;
 
 public partial class RimAgentGameComponent
 {
-    /// <summary>Agent 或目標正在跑時不碰速度，由它們自己管。</summary>
-    private void TickAutoTimeSpeed()
-    {
-        RimAgentSettings? settings = RimAgentMod.Settings;
-        if (settings == null || !settings.autoTimeSpeed || DateTime.UtcNow < _nextSpeedCheckAt) return;
-        _nextSpeedCheckAt = DateTime.UtcNow.AddSeconds(SpeedCheckSeconds);
-        if (!CanRunBackgroundWithoutSession()) return;
-        try
-        {
-            AutonomousSignals signals = GatherSignals();
-            bool safe = AutoTimeSpeed.IsSafe(signals.HostileCount, signals.FireCount, signals.DownedOrBleedingCount)
-                && signals.CriticalAlertCount == 0;
-            string? target = _autoSpeed.Step(
-                _autoWorld.GetTimeSpeed().Current, safe, DateTime.UtcNow,
-                () => Find.CurrentMap != null ? ObserveTools.FormatOverview(_autoWorld) : "World map (caravan travel).");
-            if (target != null) _autoWorld.SetTimeSpeed(target);
-        }
-        catch (Exception ex)
-        {
-            WarnOnce("RimAgent auto time speed failed: " + ex.Message);
-        }
-    }
-
     private static bool HasActivePlayContext()
     {
         return Find.CurrentMap != null
@@ -150,9 +127,9 @@ public partial class RimAgentGameComponent
     private string? TryAutoPauseForRaid(AutonomousTrigger trigger, int attempt, RimAgentSettings settings, string? detail)
     {
         if (trigger != AutonomousTrigger.Raid || attempt != 1) return detail;
-        if (!settings.autoTimeSpeed && settings.mode is not (AgentMode.Execute or AgentMode.Autonomous)) return detail;
+        if (settings.mode is not (AgentMode.Execute or AgentMode.Autonomous)) return detail;
         if (Find.TickManager.Paused) return detail;
-        _autoWorld.SetTimeSpeed(AutoTimeSpeed.Paused);
+        _autoWorld.SetTimeSpeed(nameof(TimeSpeed.Paused));
         _autoPausedForRaid = true;
         const string note = "[Game auto-paused for raid response; unpause with set_time_speed once positions or combat_autopilot are set.]";
         return string.IsNullOrEmpty(detail) ? note : detail + "\n\n" + note;
@@ -163,7 +140,7 @@ public partial class RimAgentGameComponent
         if (trigger != AutonomousTrigger.Raid || !_autoPausedForRaid) return;
         _autoPausedForRaid = false;
         if (Current.Game == null || !Find.TickManager.Paused || Find.WindowStack.WindowsForcePause || session.HasPendingConfirmation) return;
-        _autoWorld.SetTimeSpeed(AutoTimeSpeed.Normal);
+        _autoWorld.SetTimeSpeed(nameof(TimeSpeed.Normal));
     }
 
     private Task RunAutonomousGuardedAsync(ColonyAgentSession session, AutonomousTrigger trigger, int tick, AutonomousConfig config, AutonomousSignals? signals, string? detail = null)

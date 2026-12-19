@@ -71,9 +71,9 @@ public class DecisionLedgerTests
     {
         using var ledger = new DecisionLedger(() => _folder);
         ledger.Record("triage", "needs_action", 0.5, 0.3, acted: true);
-        ledger.Record("auto_speed", "speed", 0.8, 0.5, acted: true);
+        ledger.Record("combat", "action", 0.8, 0.5, acted: true);
 
-        Assert.That(ledger.Summarize().Select(r => r.Site), Is.EqualTo(["auto_speed", "triage"]));
+        Assert.That(ledger.Summarize().Select(r => r.Site), Is.EqualTo(["combat", "triage"]));
     }
 
     [Test]
