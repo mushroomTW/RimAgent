@@ -17,7 +17,7 @@ docs/
 /AGENTS.md
 CLAUDE.md
 CONTEXT.md
-/Documentation/decisions.md
+/Documentation/decisions/
 
 # Local-only workflow files (kept on disk, never committed)
 SteamDescriptions/

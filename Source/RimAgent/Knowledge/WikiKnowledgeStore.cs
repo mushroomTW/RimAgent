@@ -9,7 +9,7 @@ namespace RimAgent.Knowledge;
 
 public sealed class WikiKnowledgeStore : IDisposable
 {
-    public const string DefaultRelativePath = "Knowledge/wiki_knowledge.json.gz";
+    public const string DefaultRelativePath = "Knowledge/wiki_knowledge.json";
     public const string DefaultFolderName = "Knowledge";
 
     private readonly Func<IReadOnlyList<string>> _sourcesProvider;

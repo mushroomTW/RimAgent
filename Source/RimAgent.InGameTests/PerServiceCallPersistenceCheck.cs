@@ -14,7 +14,7 @@ using Verse;
 namespace RimAgent.InGameTests;
 
 /// <summary>
-/// 求證 decisions.md「不用 AF 的逐次保存」：工具執行中途取消後，
+/// 求證 Documentation/decisions/architecture.md「不用 AF 的逐次保存」：工具執行中途取消後，
 /// <c>RequirePerServiceCallChatHistoryPersistence</c> 是否在歷史留下沒有結果的工具呼叫，下一句又是否被供應商拒收。
 /// </summary>
 internal static class PerServiceCallPersistenceCheck

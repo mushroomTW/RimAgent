@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -52,8 +51,8 @@ public class CrossLingualEvalTests
         new("EN", "What is agave in RimWorld and what is its harvest yield?", ["Agave"], "agave plant yield"),
 
         new("ZH-CN", "种植区不能放置在哪些地形上？", ["Growing zone"], "growing zone soil terrain"),
-        new("ZH-CN", "血源放大器的净血源收益如何计算？在什么情况下会成为净损失？", ["Hemogen amplifier"], "hemogen amplifier sanguophage"),
-        new("ZH-CN", "什么是再处理胃，它的主要好处是什么？", ["Reprocessor stomach"], "reprocessor stomach bionic"),
+        new("ZH-CN", "血原增幅器的净血原收益如何计算？在什么情况下会成为净损失？", ["Hemogen amplifier"], "hemogen amplifier sanguophage"),
+        new("ZH-CN", "什么是预处理胃，它的主要好处是什么？", ["Reprocessor stomach"], "reprocessor stomach bionic"),
         new("ZH-CN", "污染刺激状态有什么效果？", ["Pollution stimulus"], "pollution stimulus gene"),
         new("ZH-CN", "如果重力锚被摧毁且地图上没有殖民者会发生什么？", ["Grav anchor"], "grav anchor destroyed"),
         new("ZH-CN", "肉触手的战斗效果和移除风险是什么？", ["Flesh tentacle"], "flesh tentacle mutation"),
@@ -89,7 +88,7 @@ public class CrossLingualEvalTests
     [
         new("What is agave harvest yield and grow days?", "Agave", ["10", "6"]),
         new("風力發電機的最大輸出功率與排除區？", "Wind turbine", ["2300", "tree"]),
-        new("血源放大器對血源的影響是什麼？", "Hemogen amplifier", ["hemogen"]),
+        new("血原增幅器對血原質的影響是什麼？", "Hemogen amplifier", ["hemogen"]),
         new("突擊步槍的連發與射程表現？", "Assault rifle", ["burst"]),
         new("醫療床對免疫增益速度的效果？", "Hospital bed", ["immunity"]),
         new("魔鬼素的成癮與副作用？", "Luciferium", ["addiction"]),
@@ -104,8 +103,7 @@ public class CrossLingualEvalTests
     public void LoadIndexesOnce()
     {
         using FileStream file = File.OpenRead(WikiBm25IndexTests.FindKnowledgeBundlePath());
-        using var gzip = new GZipStream(file, CompressionMode.Decompress);
-        WikiKnowledgeBundle bundle = JsonSerializer.Deserialize<WikiKnowledgeBundle>(gzip);
+        WikiKnowledgeBundle bundle = JsonSerializer.Deserialize<WikiKnowledgeBundle>(file);
         Assert.That(bundle, Is.Not.Null);
 
         _englishOnlyIndex = new WikiBm25Index(bundle.Docs, includeBilingualFields: false);

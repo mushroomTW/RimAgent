@@ -131,6 +131,13 @@ public sealed class WikiKnowledgeTools
         return sb.ToString().TrimEnd();
     }
 
+    private static bool IsBuiltInWikiBundle(string sourcePath)
+    {
+        string fileName = Path.GetFileName(sourcePath);
+        return string.Equals(fileName, "wiki_knowledge.json", StringComparison.OrdinalIgnoreCase)
+            || sourcePath.EndsWith(".json.gz", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string FormatArticleOverview(WikiDocument doc, int maxChars)
     {
         var sb = new StringBuilder();
@@ -139,7 +146,7 @@ public sealed class WikiKnowledgeTools
             sb.Append("Aliases: ").AppendJoin(", ", doc.Aliases).AppendLine();
         if (doc.Categories.Count > 0)
             sb.Append("Categories: ").AppendJoin(", ", doc.Categories).AppendLine();
-        if (!string.IsNullOrWhiteSpace(doc.SourcePath) && !doc.SourcePath.EndsWith(".json.gz", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(doc.SourcePath) && !IsBuiltInWikiBundle(doc.SourcePath))
             sb.Append("Source: ").AppendLine(Path.GetFileName(doc.SourcePath));
 
         if (doc.Infobox.Count > 0)

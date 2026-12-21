@@ -145,18 +145,25 @@ public sealed class WikiBm25Index
     {
         if (blocks == null || blocks.Count == 0 || topK <= 0) return [];
 
-        var bestByTitle = new Dictionary<string, WikiSearchHit>(StringComparer.OrdinalIgnoreCase);
+        // Hop 1 為原始查詢直接命中，Hop 2 為多跳聯想詞展開（分數尺度不同），去重排序時保留 Hop 優先序
+        var bestByTitle = new Dictionary<string, (int Hop, WikiSearchHit Hit)>(StringComparer.OrdinalIgnoreCase);
         foreach (WikiBlockHit hit in blocks)
         {
             string title = hit.Block.Document.Title;
-            if (!bestByTitle.TryGetValue(title, out WikiSearchHit? cur) || hit.Score > cur.Score)
-                bestByTitle[title] = new WikiSearchHit(hit.Block.Document, hit.Score);
+            if (!bestByTitle.TryGetValue(title, out (int Hop, WikiSearchHit Hit) cur)
+                || hit.Hop < cur.Hop
+                || (hit.Hop == cur.Hop && hit.Score > cur.Hit.Score))
+            {
+                bestByTitle[title] = (hit.Hop, new WikiSearchHit(hit.Block.Document, hit.Score));
+            }
         }
 
         return [.. bestByTitle.Values
-            .OrderByDescending(h => h.Score)
-            .ThenBy(h => h.Document.Title, StringComparer.OrdinalIgnoreCase)
-            .Take(topK)];
+            .OrderBy(x => x.Hop)
+            .ThenByDescending(x => x.Hit.Score)
+            .ThenBy(x => x.Hit.Document.Title, StringComparer.OrdinalIgnoreCase)
+            .Take(topK)
+            .Select(x => x.Hit)];
     }
 
     public IReadOnlyList<WikiBlockHit> SearchBlocks(string query, int topK = 5, IReadOnlySet<int>? excludedBlockIds = null)

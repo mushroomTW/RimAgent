@@ -249,14 +249,14 @@ public class WikiBm25IndexTests
 
         Assert.That(index, Is.Not.Null);
         Assert.That(index.DocumentCount, Is.GreaterThanOrEqualTo(2000));
-        Assert.That(store.Version, Is.EqualTo("1.7.5028"));
+        Assert.That(store.Version, Is.EqualTo("1.7.5041"));
 
-        _ = index.Search("血源放大器", topK: 5);
+        _ = index.Search("血原增幅器", topK: 5);
         const int Iterations = 20;
         var querySw = Stopwatch.StartNew();
         IReadOnlyList<WikiSearchHit> hits = [];
         for (int i = 0; i < Iterations; i++)
-            hits = index.Search("血源放大器", topK: 5);
+            hits = index.Search("血原增幅器", topK: 5);
         querySw.Stop();
         double avgQueryMs = querySw.Elapsed.TotalMilliseconds / Iterations;
 
@@ -285,9 +285,9 @@ public class WikiBm25IndexTests
     {
         for (var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory); dir != null; dir = dir.Parent)
         {
-            string candidate = Path.Combine(dir.FullName, "AgentPack", "Knowledge", "wiki_knowledge.json.gz");
+            string candidate = Path.Combine(dir.FullName, "AgentPack", "Knowledge", "wiki_knowledge.json");
             if (File.Exists(candidate)) return candidate;
         }
-        throw new FileNotFoundException("找不到 AgentPack/Knowledge/wiki_knowledge.json.gz");
+        throw new FileNotFoundException("找不到 AgentPack/Knowledge/wiki_knowledge.json");
     }
 }

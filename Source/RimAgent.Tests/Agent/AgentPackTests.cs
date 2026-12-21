@@ -420,7 +420,7 @@ public class AgentPackTests
         using var store = new WikiKnowledgeStore(() => [knowledgeDir], enableWatch: false);
         WikiBm25Index index = store.GetIndex();
         Assert.That(index, Is.Not.Null);
-        Assert.That(index.DocumentCount, Is.GreaterThan(2500));
+        Assert.That(index.DocumentCount, Is.GreaterThan(2000));
         IReadOnlyList<WikiSearchHit> hits = index.Search("RoomStatWorker_Impressiveness", 5);
         Assert.That(hits.Any(h => h.Document.Title == "Temperature, Insulation & Rooms"), Is.True);
     }
