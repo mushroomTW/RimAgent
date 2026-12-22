@@ -76,6 +76,7 @@ internal sealed partial class RimWorldGameWorld
         _agentMapTarget = false;
         _agentExpectsTile = false;
         _agentExpectsTileDeadline = 0;
+        TrackedOrderedJobs.Clear();
     }
 
     private static bool AnyRitualInProgress()

@@ -213,7 +213,7 @@ public sealed class CombatAutopilot
     private bool ApplyMove(int pawnId, CombatOption o, string name)
     {
         bool repeat = _lastMove.TryGetValue(pawnId, out (int X, int Z) prev) && prev == (o.X, o.Z);
-        if (!_world.OrderMoveTo(pawnId, o.X, o.Z).Success) return false;
+        if (!_world.OrderMoveTo(pawnId, o.X, o.Z, queue: false, track: false).Success) return false;
         _lastMove[pawnId] = (o.X, o.Z);
         _ordered.Add(pawnId);
         if (!repeat)
@@ -226,7 +226,7 @@ public sealed class CombatAutopilot
 
     private bool ApplyEngage(int pawnId, CombatOption o, string name)
     {
-        if (!_world.OrderAttack(pawnId, o.TargetId).Success) return false;
+        if (!_world.OrderAttack(pawnId, o.TargetId, queue: false, track: false).Success) return false;
         _lastMove.Remove(pawnId);
         _ordered.Add(pawnId);
         string target = string.IsNullOrWhiteSpace(o.TargetLabel)

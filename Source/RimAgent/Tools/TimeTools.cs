@@ -30,12 +30,13 @@ public sealed class TimeTools
         _transcript = transcript;
     }
 
+    private bool IsMainAgent => _transcript == null || _transcript.CurrentAgent.Length == 0;
+
     /// <summary>
     /// 有插話等著送給「這次呼叫的」Agent。插話只附在主 Agent 的工具結果（見 LoggingAIFunction），
     /// 子代理的等待若也提早結束，話送不到它，只會讓它每次等 0.1 小時就被打斷。
     /// </summary>
-    private bool PlayerMessageWaiting =>
-        _interjections?.HasPending == true && (_transcript == null || _transcript.CurrentAgent.Length == 0);
+    private bool PlayerMessageWaiting => _interjections?.HasPending == true && IsMainAgent;
 
     [AgentTool("set_time_speed", ToolCategory.Time, ToolRisk.Safe, RequiresMap = false)]
     [Description("Pauses or changes the game speed. Pause before a batch of orders that needs a still game; speed up before wait_for_time when safe, then restore. Reports old and new speed.")]
@@ -69,7 +70,7 @@ public sealed class TimeTools
     }
 
     [AgentTool("wait_for_time", ToolCategory.Time, ToolRisk.Safe, RequiresMap = false)]
-    [Description("Lets in-game time pass while colonists carry out orders, then returns the colony overview. Wait briefly, then check list_colonists that work started; if colonists are idle or stuck, fix priorities, zones, materials, or use order_job. Needs an unpaused game. Stops early on pause, map change, new hostiles, a colonist downed or bleeding badly (not from surgery), fire, or a player message.")]
+    [Description("Lets in-game time pass, then returns the colony overview. Needs an unpaused game. Stops early when ordered jobs finish, or on pause, map change, hostiles, downed/bleeding (non-surgery), fire, important letters, or player message.")]
     public async Task<string> WaitForTime(
         [Description("In-game hours to wait, 1-24.")] int hours,
         CancellationToken cancellationToken)
@@ -79,28 +80,39 @@ public sealed class TimeTools
         string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would let {hours} in-game hour(s) pass."));
         if (blocked != null) return blocked;
 
-        // 分段等：每段之間看一次敵人、倒地流血與火災，任一變多就先回來，不讓模型悶著頭等完整段時間。
-        // 等待佔著整句指令，期間排程器也不會起急診或火災任務，只能靠這裡把模型叫回來處理。
-        int hostilesBefore = _world.GetHostileCount();
+        bool isMainAgent = IsMainAgent;
+        // 分段等：等待佔著整句指令，期間排程器也不會起急診或火災任務，只能靠這裡把模型叫回來處理。
         // 急診比對的是人而不是人數：有人恢復的同時另一人倒下，人數不變也要叫回來。
-        // 已知名單跟著縮小，恢復後再次倒下的人也算新的。
-        var knownEmergencies = new HashSet<int>(_world.GetColonistsInMedicalEmergency());
-        int firesBefore = _world.GetFireCount();
+        var state = WaitBaseline.Capture(_world, isMainAgent);
+        if (state.AlreadyFinishedOrders is { } finished)
+        {
+            _world.ClearTrackedOrderedJobs();
+            _world.TakeNewGameErrors();
+            return FormatFinishedEarly(hours, 0, finished) + "\n" + ObserveTools.FormatOverview(_world);
+        }
+
         int total = hours * TicksPerHour;
         int waited = 0;
         string? stopReason = null;
-        while (waited < total)
+        try
         {
-            int chunk = Math.Min(WaitChunkTicks, total - waited);
-            CommandResult result = await _world.WaitTicksAsync(chunk, cancellationToken);
-            if (!result.Success)
+            while (waited < total)
             {
-                stopReason = result.Message;
-                break;
+                int chunk = Math.Min(WaitChunkTicks, total - waited);
+                CommandResult result = await _world.WaitTicksAsync(chunk, cancellationToken);
+                if (!result.Success)
+                {
+                    stopReason = result.Message;
+                    break;
+                }
+                waited += chunk;
+                stopReason = InterruptionReason(state);
+                if (stopReason != null) break;
             }
-            waited += chunk;
-            stopReason = InterruptionReason(hostilesBefore, knownEmergencies, firesBefore);
-            if (stopReason != null) break;
+        }
+        finally
+        {
+            if (isMainAgent) _world.ClearTrackedOrderedJobs();
         }
         // 等待期間遊戲（或其他模組）記下的錯誤不是這次呼叫造成的，丟掉，免得包裝層把它們附在結果後面誤導模型。
         _world.TakeNewGameErrors();
@@ -111,19 +123,69 @@ public sealed class TimeTools
         }
         string head = stopReason == null
             ? string.Create(CultureInfo.InvariantCulture, $"Waited {hours} in-game hour(s).")
-            : string.Create(CultureInfo.InvariantCulture, $"Stopped waiting after about {ToolText.Num(waited / (float)TicksPerHour)} of {hours} in-game hour(s): {stopReason}.");
+            : FormatFinishedEarly(hours, waited, stopReason);
         return head + "\n" + ObserveTools.FormatOverview(_world);
     }
 
-    private string? InterruptionReason(int hostilesBefore, HashSet<int> knownEmergencies, int firesBefore)
+    private sealed record WaitBaseline(
+        int HostilesBefore,
+        HashSet<int> KnownEmergencies,
+        int FiresBefore,
+        HashSet<int> KnownLetters,
+        bool TrackingOrders,
+        string? AlreadyFinishedOrders)
     {
-        if (_world.GetHostileCount() > hostilesBefore) return "new hostiles appeared";
+        public static WaitBaseline Capture(IGameWorld world, bool trackOrders)
+        {
+            OrderedJobWaitStatus? orderStatus = trackOrders ? world.GetOrderedJobWaitStatus() : null;
+            bool hasActiveOrders = orderStatus is { HasTracked: true, ActiveCount: > 0 };
+            string? alreadyDone = orderStatus is { HasTracked: true, ActiveCount: 0 }
+                ? FormatOrdersFinished(orderStatus)
+                : null;
+            return new WaitBaseline(
+                world.GetHostileCount(),
+                new HashSet<int>(world.GetColonistsInMedicalEmergency()),
+                world.GetFireCount(),
+                new HashSet<int>(world.GetImportantLetters().Select(l => l.Id)),
+                hasActiveOrders,
+                alreadyDone);
+        }
+    }
+
+    private static string FormatFinishedEarly(int hours, int waitedTicks, string reason) =>
+        waitedTicks == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"No need to wait (0 of {hours} in-game hour(s)): {reason}.")
+            : string.Create(CultureInfo.InvariantCulture, $"Stopped waiting after about {ToolText.Num(waitedTicks / (float)TicksPerHour)} of {hours} in-game hour(s): {reason}.");
+
+    private static string FormatOrdersFinished(OrderedJobWaitStatus status) =>
+        status.FinishedSummary.Count == 0
+            ? "all ordered jobs finished"
+            : "all ordered jobs finished (" + string.Join("; ", status.FinishedSummary) + ")";
+
+    private string? InterruptionReason(WaitBaseline state)
+    {
+        if (_world.GetHostileCount() > state.HostilesBefore) return "new hostiles appeared";
         IReadOnlyList<int> emergencies = _world.GetColonistsInMedicalEmergency();
-        if (emergencies.Any(id => !knownEmergencies.Contains(id))) return "a colonist went down or started bleeding badly";
-        knownEmergencies.IntersectWith(emergencies);
-        if (_world.GetFireCount() > firesBefore) return "a fire started";
+        if (emergencies.Any(id => !state.KnownEmergencies.Contains(id))) return "a colonist went down or started bleeding badly";
+        state.KnownEmergencies.IntersectWith(emergencies);
+        if (_world.GetFireCount() > state.FiresBefore) return "a fire started";
+        string? newLetter = CheckNewImportantLetters(state.KnownLetters);
+        if (newLetter != null) return newLetter;
+        if (state.TrackingOrders)
+        {
+            OrderedJobWaitStatus status = _world.GetOrderedJobWaitStatus();
+            if (status.ActiveCount == 0) return FormatOrdersFinished(status);
+        }
         // 插話要等工具結束才會附在結果送給模型：長等待不先回來，玩家要等好幾個遊戲小時才有反應。
         return PlayerMessageWaiting ? "the player sent a message" : null;
+    }
+
+    private string? CheckNewImportantLetters(HashSet<int> knownLetters)
+    {
+        List<string> added = [.. _world.GetImportantLetters()
+            .Where(l => !knownLetters.Contains(l.Id))
+            .Select(l => l.Label)];
+        return added.Count == 0 ? null : "new letter: " + string.Join(", ", added);
     }
 
     internal static string NormalizeSpeed(string input)

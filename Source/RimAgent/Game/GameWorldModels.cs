@@ -106,6 +106,19 @@ public sealed class LetterInfo
     public string Label { get; set; } = string.Empty;
 }
 
+public sealed class ImportantLetterInfo
+{
+    public int Id { get; set; }
+    public string Label { get; set; } = string.Empty;
+}
+
+public sealed class OrderedJobWaitStatus
+{
+    public bool HasTracked { get; set; }
+    public int ActiveCount { get; set; }
+    public IReadOnlyList<string> FinishedSummary { get; set; } = [];
+}
+
 public sealed class QuestInfo
 {
     public const string AvailableState = "available";

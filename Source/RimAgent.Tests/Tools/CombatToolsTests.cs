@@ -110,7 +110,7 @@ public class CombatToolsTests
     [Test]
     public void OrderJobRefusesUnknownJobAndReportsWorldFailure()
     {
-        Assert.That(_tools.OrderJob("Ali", "butcher", 900), Does.StartWith("Error:").And.Contain("rescue, capture, tend, strip, equip or enter_casket"));
+        Assert.That(_tools.OrderJob("Ali", "butcher", 900), Does.StartWith("Error:").And.Contain("rescue, capture, tend, strip, equip, wear or enter_casket"));
         Assert.That(_world.Calls, Is.Empty);
 
         Assert.That(_tools.OrderJob("Bob", "rescue", 4242), Is.EqualTo("Error: Bob cannot rescue [4242]: target not found on the map"));
@@ -142,6 +142,34 @@ public class CombatToolsTests
         string text = gated.OrderAttack("Bob", 900);
 
         Assert.That(text, Does.StartWith("Needs confirmation:").And.Contain("grizzly bear"));
+        Assert.That(_world.Calls, Is.Empty);
+    }
+
+    [Test]
+    public void QueueParameterPassesThroughForMoveAttackAndJob()
+    {
+        _world.Colonists[0].Drafted = true;
+        _world.Things.Add(FakeGameWorld.MakeThing(600, "Apparel_FlakVest", "flak vest", ThingKind.Item, 12, 12));
+
+        Assert.That(_tools.OrderMove("Ali", 25, 30, queue: true), Is.EqualTo("Queued Ali to move to (25,30)."));
+        Assert.That(_tools.OrderAttack("Ali", 900, queue: true), Is.EqualTo("Queued Ali to attack grizzly bear [900]."));
+        Assert.That(_tools.OrderJob("Ali", "wear", 600, queue: true), Is.EqualTo("Queued Ali to wear [600]: wear [600]."));
+        Assert.That(_world.Calls, Is.EqualTo([
+            "OrderMoveTo(101,25,30,queue=True)",
+            "OrderAttack(101,900,queue=True)",
+            "OrderJob(101,wear,600,queue=True)"
+        ]));
+    }
+
+    [Test]
+    public void BlockedQueuedOrdersShowQueuePreviewWithoutTouchingWorld()
+    {
+        var gated = new CombatTools(_world, new ConfirmationGate(() => AgentMode.Confirm));
+        _world.Things.Add(FakeGameWorld.MakeThing(600, "Apparel_FlakVest", "flak vest", ThingKind.Item, 12, 12));
+
+        Assert.That(gated.OrderMove("Ali", 25, 30, queue: true), Does.StartWith("Needs confirmation:").And.Contain("would queue Ali to move"));
+        Assert.That(gated.OrderAttack("Ali", 900, queue: true), Does.StartWith("Needs confirmation:").And.Contain("would queue Ali to attack"));
+        Assert.That(gated.OrderJob("Ali", "wear", 600, queue: true), Does.StartWith("Needs confirmation:").And.Contain("would queue Ali to wear"));
         Assert.That(_world.Calls, Is.Empty);
     }
 }

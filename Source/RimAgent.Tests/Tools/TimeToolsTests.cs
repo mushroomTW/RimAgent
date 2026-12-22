@@ -166,6 +166,83 @@ public class TimeToolsTests
     }
 
     [Test]
+    public async Task WaitReturnsImmediatelyWhenTrackedOrdersAlreadyFinished()
+    {
+        _world.OrderedJobStatus = new OrderedJobWaitStatus
+        {
+            HasTracked = true,
+            ActiveCount = 0,
+            FinishedSummary = ["Toe: standing"]
+        };
+
+        string text = await _tools.WaitForTime(2, CancellationToken.None);
+
+        Assert.That(text, Does.StartWith("No need to wait (0 of 2 in-game hour(s)): all ordered jobs finished (Toe: standing)."));
+        Assert.That(_world.TicksGame, Is.Zero);
+        Assert.That(_world.TrackedOrderedJobsCleared, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task WaitStopsEarlyWhenTrackedOrdersFinishMidWait()
+    {
+        _world.OrderedJobStatus = new OrderedJobWaitStatus { HasTracked = true, ActiveCount = 2 };
+        _world.EventAtTick = 1000;
+        _world.OnEvent = () => _world.OrderedJobStatus = new OrderedJobWaitStatus
+        {
+            HasTracked = true,
+            ActiveCount = 0,
+            FinishedSummary = ["Toe: idle", "Fiona: idle"]
+        };
+
+        string text = await _tools.WaitForTime(4, CancellationToken.None);
+
+        Assert.That(text, Does.StartWith("Stopped waiting after about").And.Contain("all ordered jobs finished (Toe: idle; Fiona: idle)"));
+        Assert.That(_world.TicksGame, Is.EqualTo(1000));
+        Assert.That(_world.TrackedOrderedJobsCleared, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task WaitKeepsGoingWhileAnyQueuedOrderIsStillActive()
+    {
+        _world.OrderedJobStatus = new OrderedJobWaitStatus { HasTracked = true, ActiveCount = 2 };
+        _world.EventAtTick = 1000;
+        _world.OnEvent = () => _world.OrderedJobStatus = new OrderedJobWaitStatus { HasTracked = true, ActiveCount = 1 };
+
+        string text = await _tools.WaitForTime(2, CancellationToken.None);
+
+        Assert.That(text, Does.StartWith("Waited 2 in-game hour(s)."));
+        Assert.That(_world.TicksGame, Is.EqualTo(2 * 2500));
+    }
+
+    [Test]
+    public async Task WaitStopsEarlyForNewImportantLetterAndIgnoresExistingOnes()
+    {
+        _world.ImportantLetters.Add(new ImportantLetterInfo { Id = 1, Label = "Old letter" });
+        _world.EventAtTick = 1500;
+        _world.OnEvent = () => _world.ImportantLetters.Add(new ImportantLetterInfo { Id = 2, Label = "Blight" });
+
+        string text = await _tools.WaitForTime(6, CancellationToken.None);
+
+        Assert.That(text, Does.StartWith("Stopped waiting after about").And.Contain("new letter: Blight"));
+        Assert.That(text, Does.Not.Contain("Old letter"));
+        Assert.That(_world.TicksGame, Is.EqualTo(1500));
+    }
+
+    [Test]
+    public async Task SubagentWaitDoesNotClearMainAgentTrackedOrders()
+    {
+        var transcript = new AgentTranscript();
+        var tools = new TimeTools(_world, transcript: transcript);
+        transcript.SwapCurrentAgent("scout");
+        _world.OrderedJobStatus = new OrderedJobWaitStatus { HasTracked = true, ActiveCount = 1 };
+
+        string text = await tools.WaitForTime(1, CancellationToken.None);
+
+        Assert.That(text, Does.StartWith("Waited 1 in-game hour(s)."));
+        Assert.That(_world.TrackedOrderedJobsCleared, Is.Zero);
+    }
+
+    [Test]
     public async Task WaitStopsEarlyWhenTheGameGetsPaused()
     {
         _world.EventAtTick = 5000;

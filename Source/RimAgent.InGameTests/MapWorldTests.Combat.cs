@@ -127,14 +127,14 @@ internal sealed partial class MapWorldTests
         autopilot.ReleaseAll();
     }
 
-    /// <summary>回歸（運行紀錄 2026-12-19 131557158）：模型拿 equip 穿防具，舊錯誤沒指路，多等了兩小時才找到強制穿戴。</summary>
+    /// <summary>回歸（運行紀錄 2026-12-19 131557158）：模型拿 equip 穿防具，錯誤改指向 order_job wear。</summary>
     [Test]
     public void EquipOnApparelPointsToForceWear()
     {
         if (TestHelpers.SkipWithoutMap(nameof(EquipOnApparelPointsToForceWear))) return;
         Map map = Find.CurrentMap;
         Pawn colonist = map.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => !p.Downed);
-        ThingDef def =DefDatabase<ThingDef>.AllDefs.FirstOrDefault(d => d.IsApparel && !d.MadeFromStuff && d.tradeability != Tradeability.None);
+        ThingDef def = DefDatabase<ThingDef>.AllDefs.FirstOrDefault(d => d.IsApparel && !d.MadeFromStuff && d.tradeability != Tradeability.None);
         if (colonist == null || def == null)
         {
             TestHelpers.Skip(nameof(EquipOnApparelPointsToForceWear), "needs a colonist and a non-stuff apparel def");
@@ -146,11 +146,72 @@ internal sealed partial class MapWorldTests
         {
             CommandResult result = _world.OrderJob(colonist.thingIDNumber, "equip", apparel.thingIDNumber);
             Expect.IsFalse(result.Success, "equip on apparel should fail");
-            Expect.IsTrue(result.Message.Contains("list_right_click_menu", StringComparison.Ordinal), "error should point to force-wear: " + result.Message);
+            Expect.IsTrue(result.Message.Contains("job=wear", StringComparison.Ordinal), "error should point to order_job wear: " + result.Message);
         }
         finally
         {
             if (!apparel.Destroyed) apparel.Destroy();
+        }
+    }
+
+    [Test]
+    public void OrderedJobQueueAndWearWorkEndToEnd()
+    {
+        if (TestHelpers.SkipWithoutMap(nameof(OrderedJobQueueAndWearWorkEndToEnd))) return;
+        Map map = Find.CurrentMap;
+        Pawn colonist = map.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => !p.Downed && p.drafter != null && p.apparel != null && !p.WorkTagIsDisabled(WorkTags.Violent));
+        ThingDef apparelDef = DefDatabase<ThingDef>.AllDefs.FirstOrDefault(d =>
+            d.IsApparel && !d.MadeFromStuff && d.tradeability != Tradeability.None && colonist != null && ApparelUtility.HasPartsToWear(colonist, d));
+        ThingDef weaponDef = DefDatabase<ThingDef>.AllDefs.FirstOrDefault(d =>
+            d.IsMeleeWeapon && !d.MadeFromStuff && d.tradeability != Tradeability.None && d.HasComp<CompEquippable>());
+        if (colonist == null || apparelDef == null || weaponDef == null)
+        {
+            TestHelpers.Skip(nameof(OrderedJobQueueAndWearWorkEndToEnd), "needs a colonist, wearable non-stuff apparel, and non-stuff melee weapon");
+            return;
+        }
+
+        bool wasDrafted = colonist.Drafted;
+        Thing apparel = GenSpawn.Spawn(ThingMaker.MakeThing(apparelDef), colonist.Position, map);
+        Thing weapon = GenSpawn.Spawn(ThingMaker.MakeThing(weaponDef), colonist.Position, map);
+        apparel.SetForbidden(value: true, warnOnFail: false);
+        try
+        {
+            _world.ClearTrackedOrderedJobs();
+            CommandResult wrongWear = _world.OrderJob(colonist.thingIDNumber, "wear", weapon.thingIDNumber);
+            Expect.IsFalse(wrongWear.Success, "wear on a weapon should fail");
+
+            colonist.drafter.Drafted = true;
+            IntVec3 dest = CellFinder.StandableCellNear(colonist.Position, map, 3f);
+
+            CommandResult equip = _world.OrderJob(colonist.thingIDNumber, "equip", weapon.thingIDNumber, queue: false);
+            CommandResult wear = _world.OrderJob(colonist.thingIDNumber, "wear", apparel.thingIDNumber, queue: true);
+            CommandResult move = _world.OrderMoveTo(colonist.thingIDNumber, dest.x, dest.z, queue: true);
+
+            Expect.IsTrue(equip.Success, "equip order failed: " + equip.Message);
+            Expect.IsTrue(wear.Success, "wear order failed: " + wear.Message);
+            Expect.IsTrue(move.Success, "queued move failed: " + move.Message);
+            Expect.IsFalse(apparel.IsForbidden(Faction.OfPlayer), "wear order should unforbid apparel");
+            Expect.IsTrue(colonist.CurJob?.def == JobDefOf.Equip || colonist.jobs.jobQueue.Any(q => q.job?.def == JobDefOf.Equip), "equip job should be active or queued");
+            Expect.IsTrue(colonist.CurJob?.def == JobDefOf.Wear || colonist.jobs.jobQueue.Any(q => q.job?.def == JobDefOf.Wear), "wear job should be active or queued");
+            Expect.IsTrue(colonist.jobs.jobQueue.Any(q => q.job?.def == JobDefOf.Goto && q.job.targetA.Cell == dest)
+                          || (colonist.CurJob?.def == JobDefOf.Goto && colonist.CurJob.targetA.Cell == dest),
+                "queued move job should be active or queued");
+
+            OrderedJobWaitStatus status = _world.GetOrderedJobWaitStatus();
+            Expect.IsTrue(status.HasTracked && status.ActiveCount == 1,
+                string.Create(CultureInfo.InvariantCulture, $"expected 1 active tracked colonist, got has={status.HasTracked}, active={status.ActiveCount}"));
+
+            _world.ClearTrackedOrderedJobs();
+            Expect.IsFalse(_world.GetOrderedJobWaitStatus().HasTracked, "tracked jobs should be cleared");
+        }
+        finally
+        {
+            colonist.jobs.ClearQueuedJobs();
+            colonist.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
+            colonist.drafter.Drafted = wasDrafted;
+            _world.ClearTrackedOrderedJobs();
+            if (!apparel.Destroyed) apparel.Destroy();
+            if (!weapon.Destroyed) weapon.Destroy();
         }
     }
 }

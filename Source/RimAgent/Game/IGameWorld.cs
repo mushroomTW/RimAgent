@@ -19,6 +19,9 @@ public interface IGameWorld : IDefLookupWorld
     ResourceSnapshot GetResources();
     IReadOnlyList<AlertInfo> GetAlerts();
     IReadOnlyList<LetterInfo> GetRecentLetters();
+    IReadOnlyList<ImportantLetterInfo> GetImportantLetters();
+    OrderedJobWaitStatus GetOrderedJobWaitStatus();
+    void ClearTrackedOrderedJobs();
     IReadOnlyList<PendingChoiceInfo> GetPendingChoices();
     PowerInfo GetPower();
     IReadOnlyList<ThreatInfo> GetThreats();
@@ -76,8 +79,8 @@ public interface IGameWorld : IDefLookupWorld
     IReadOnlyList<ShipPartInfo> GetShipParts();
     IReadOnlyList<ShipPartRequirement> GetRequiredShipParts();
     CommandResult SetDrafted(int pawnId, bool drafted);
-    CommandResult OrderMoveTo(int pawnId, int x, int z);
-    CommandResult OrderAttack(int pawnId, int targetId);
+    CommandResult OrderMoveTo(int pawnId, int x, int z, bool queue = false, bool track = true);
+    CommandResult OrderAttack(int pawnId, int targetId, bool queue = false, bool track = false);
     /// <summary>結束進行中的強制移動或攻擊，徵召中的人就地待命；沒有這類命令時不做事。</summary>
     CommandResult OrderHold(int pawnId);
     CommandResult ChooseOption(string choiceId, int option, string? input = null);
@@ -105,7 +108,7 @@ public interface IGameWorld : IDefLookupWorld
     /// 成功時 Message 為遊戲回報的訊息（可為空字串）。
     /// </summary>
     CommandResult UseFloatMenuOption(int colonistId, MapTarget target, int optionNumber, string label);
-    CommandResult OrderJob(int pawnId, string job, int targetId);
+    CommandResult OrderJob(int pawnId, string job, int targetId, bool queue = false);
     CommandResult ExecuteTrade(TradeRequest request);
     CommandResult SetMedicalCare(int pawnId, string careDefName);
     CommandResult SetSelfTend(int pawnId, bool enabled);

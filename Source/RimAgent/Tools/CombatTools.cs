@@ -10,7 +10,7 @@ namespace RimAgent.Tools;
 
 public sealed class CombatTools
 {
-    private static readonly string[] Jobs = ["rescue", "capture", "tend", "strip", "equip", "enter_casket"];
+    private static readonly string[] Jobs = ["rescue", "capture", "tend", "strip", "equip", "wear", "enter_casket"];
 
     private readonly IGameWorld _world;
     private readonly ConfirmationGate? _gate;
@@ -58,11 +58,12 @@ public sealed class CombatTools
     }
 
     [AgentTool("order_move", ToolCategory.Combat, ToolRisk.Safe)]
-    [Description("Orders colonists to walk to a cell, drafting them first if needed. Use it for positioning and retreats.")]
+    [Description("Orders colonists to walk to a cell, drafting them first if needed. Set queue=true to append after current job (Shift+right-click).")]
     public string OrderMove(
         [Description("Colonist names or ids separated by commas, or \"all\".")] string colonists,
         [Description("Destination x.")] int x,
-        [Description("Destination z.")] int z)
+        [Description("Destination z.")] int z,
+        [Description("true to queue after the current job (Shift+right-click).")] bool queue = false)
     {
         string? outOfBounds = TargetResolver.CheckCell(x, z, _world.GetMapBounds());
         if (outOfBounds != null) return outOfBounds;
@@ -70,7 +71,7 @@ public sealed class CombatTools
         Result<List<ColonistInfo>> pawns = TargetResolver.ResolveColonists(colonists, _world.GetColonists());
         if (!pawns.Success) return pawns.Error;
 
-        string? blocked = ToolText.Blocked(_gate, $"would order {ToolText.Names(pawns.Value)} to move to {ToolText.Cell(x, z)} (drafted first if needed).");
+        string? blocked = ToolText.Blocked(_gate, $"would {PreviewVerb(queue)} {ToolText.Names(pawns.Value)} to move to {ToolText.Cell(x, z)} (drafted first if needed).");
         if (blocked != null) return blocked;
 
         var moved = new List<ColonistInfo>();
@@ -81,23 +82,24 @@ public sealed class CombatTools
             if (!TryPrepareColonistForCombat(c, failures, out bool newlyDrafted)) continue;
             if (newlyDrafted) draftedNow.Add(c);
 
-            CommandResult r = _world.OrderMoveTo(c.Id, x, z);
+            CommandResult r = _world.OrderMoveTo(c.Id, x, z, queue);
             if (r.Success) moved.Add(c);
             else failures.Add($"{c.Name}: {r.Message}");
         }
         _autopilot?.Release(moved.Select(c => c.Id));
 
         if (moved.Count == 0) return ToolText.Error($"nobody could move to {ToolText.Cell(x, z)}. " + string.Join("; ", failures));
-        string summary = $"Ordered {ToolText.Names(moved)} to move to {ToolText.Cell(x, z)}.";
+        string summary = $"{DoneVerb(queue)} {ToolText.Names(moved)} to move to {ToolText.Cell(x, z)}.";
         if (draftedNow.Count > 0) summary += $" Drafted first: {ToolText.Names(draftedNow)}.";
         return WithSkipped(summary, failures);
     }
 
     [AgentTool("order_attack", ToolCategory.Combat, ToolRisk.Confirm)]
-    [Description("Orders colonists to attack one target by id, drafting them first if needed. Hostiles come from list_threats, wild animals from find_things; colony members, prisoners and friendly-faction pawns are refused.")]
+    [Description("Orders colonists to attack one target by id, drafting them first if needed. Hostiles come from list_threats, wild animals from find_things; colony members, prisoners and friendly-faction pawns are refused. Set queue=true to append after current job.")]
     public string OrderAttack(
         [Description("Colonist names or ids separated by commas, or \"all\".")] string colonists,
-        [Description("Target id from list_threats or find_things.")] int targetId)
+        [Description("Target id from list_threats or find_things.")] int targetId,
+        [Description("true to queue after the current job (Shift+right-click).")] bool queue = false)
     {
         string? targetLabel = ResolveTargetLabel(targetId);
         if (targetLabel == null)
@@ -108,7 +110,7 @@ public sealed class CombatTools
         Result<List<ColonistInfo>> pawns = TargetResolver.ResolveColonists(colonists, _world.GetColonists());
         if (!pawns.Success) return pawns.Error;
 
-        string? attackBlocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would order {ToolText.Names(pawns.Value)} to attack {targetLabel} [{targetId}] (drafted first if needed)."));
+        string? attackBlocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would {PreviewVerb(queue)} {ToolText.Names(pawns.Value)} to attack {targetLabel} [{targetId}] (drafted first if needed)."));
         if (attackBlocked != null) return attackBlocked;
 
         var attacking = new List<ColonistInfo>();
@@ -117,36 +119,37 @@ public sealed class CombatTools
         {
             if (!TryPrepareColonistForCombat(c, failures, out _)) continue;
 
-            CommandResult r = _world.OrderAttack(c.Id, targetId);
+            CommandResult r = _world.OrderAttack(c.Id, targetId, queue);
             if (r.Success) attacking.Add(c);
             else failures.Add($"{c.Name}: {r.Message}");
         }
         _autopilot?.Release(attacking.Select(c => c.Id));
 
         if (attacking.Count == 0) return ToolText.Error(string.Create(CultureInfo.InvariantCulture, $"nobody could attack {targetLabel} [{targetId}]. ") + string.Join("; ", failures));
-        string summary = string.Create(CultureInfo.InvariantCulture, $"Ordered {ToolText.Names(attacking)} to attack {targetLabel} [{targetId}].");
+        string summary = string.Create(CultureInfo.InvariantCulture, $"{DoneVerb(queue)} {ToolText.Names(attacking)} to attack {targetLabel} [{targetId}].");
         return WithSkipped(summary, failures);
     }
 
     [AgentTool("order_job", ToolCategory.Combat, ToolRisk.Safe)]
-    [Description("Orders one colonist to do one job now, like the in-game right-click menu: rescue (carry a downed non-hostile pawn to a bed, or help a stranded refugee who joins once helped), capture (carry a downed hostile to a prisoner bed), tend (treat wounds with the best reachable medicine), strip (take the gear off a corpse or downed hostile), equip (pick up a weapon) or enter_casket (climb into an empty cryptosleep casket; ship launch needs its caskets occupied, and the casket's eject gizmo brings them out). Works drafted or not. Targets come from list_threats, find_things or list_colonists.")]
+    [Description("Orders one colonist to do one job now, like the in-game right-click menu: rescue, capture, tend, strip, equip (weapons), wear (apparel/armor) or enter_casket. Works drafted or not. Set queue=true to append after the current job (Shift+right-click), useful with run_script to chain equip/wear/move. Targets come from list_threats, find_things or list_colonists.")]
     public string OrderJob(
         [Description("Colonist name, nickname or id.")] string colonist,
-        [Description("rescue, capture, tend, strip, equip or enter_casket.")] string job,
-        [Description("Target id from list_threats, find_things or list_colonists.")] int targetId)
+        [Description("rescue, capture, tend, strip, equip, wear or enter_casket.")] string job,
+        [Description("Target id from list_threats, find_things or list_colonists.")] int targetId,
+        [Description("true to queue after the current job (Shift+right-click).")] bool queue = false)
     {
         string kind = job?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (Array.IndexOf(Jobs, kind) < 0) return ToolText.Error($"unknown job \"{job}\". Use rescue, capture, tend, strip, equip or enter_casket.");
+        if (Array.IndexOf(Jobs, kind) < 0) return ToolText.Error($"unknown job \"{job}\". Use rescue, capture, tend, strip, equip, wear or enter_casket.");
         Result<ColonistInfo> pawn = TargetResolver.ResolveColonist(colonist, _world.GetColonists());
         if (!pawn.Success) return pawn.Error;
 
-        string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would order {pawn.Value.Name} to {kind} [{targetId}]."));
+        string? blocked = ToolText.Blocked(_gate, string.Create(CultureInfo.InvariantCulture, $"would {PreviewVerb(queue)} {pawn.Value.Name} to {kind} [{targetId}]."));
         if (blocked != null) return blocked;
 
-        CommandResult r = _world.OrderJob(pawn.Value.Id, kind, targetId);
+        CommandResult r = _world.OrderJob(pawn.Value.Id, kind, targetId, queue);
         if (r.Success) _autopilot?.Release([pawn.Value.Id]);
         if (!r.Success) return ToolText.Error(string.Create(CultureInfo.InvariantCulture, $"{pawn.Value.Name} cannot {kind} [{targetId}]: {r.Message}"));
-        return string.Create(CultureInfo.InvariantCulture, $"Ordered {pawn.Value.Name} to {kind} [{targetId}]: {r.Message}.");
+        return string.Create(CultureInfo.InvariantCulture, $"{DoneVerb(queue)} {pawn.Value.Name} to {kind} [{targetId}]: {r.Message}.");
     }
 
     [AgentTool("combat_autopilot", ToolCategory.Combat, ToolRisk.Confirm)]
@@ -209,6 +212,10 @@ public sealed class CombatTools
         string summary = $"Combat autopilot on for {ToolText.Names(enrolled)}, {area}. It repositions them every few game seconds and ends when no hostiles remain.";
         return WithSkipped(summary, failures);
     }
+
+    private static string PreviewVerb(bool queue) => queue ? "queue" : "order";
+
+    private static string DoneVerb(bool queue) => queue ? "Queued" : "Ordered";
 
     private static string WithSkipped(string summary, List<string> failures) =>
         failures.Count == 0 ? summary : summary + " Skipped: " + string.Join("; ", failures);

@@ -18,9 +18,9 @@ internal sealed partial class FakeGameWorld
         return CommandResult.Ok();
     }
 
-    public CommandResult OrderMoveTo(int pawnId, int x, int z)
+    public CommandResult OrderMoveTo(int pawnId, int x, int z, bool queue = false, bool track = true)
     {
-        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"OrderMoveTo({pawnId},{x},{z})"));
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"OrderMoveTo({pawnId},{x},{z}{(queue ? ",queue=True" : string.Empty)})"));
         if (UnwalkableCells.Contains((x, z))) return CommandResult.Fail("cell is not walkable");
         return Colonists.Exists(c => c.Id == pawnId) ? CommandResult.Ok() : CommandResult.Fail("pawn not found");
     }
@@ -126,9 +126,9 @@ internal sealed partial class FakeGameWorld
         return CommandResult.Ok(FloatMenuResult);
     }
 
-    public CommandResult OrderJob(int pawnId, string job, int targetId)
+    public CommandResult OrderJob(int pawnId, string job, int targetId, bool queue = false)
     {
-        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"OrderJob({pawnId},{job},{targetId})"));
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"OrderJob({pawnId},{job},{targetId}{(queue ? ",queue=True" : string.Empty)})"));
         if (Colonists.TrueForAll(c => c.Id != pawnId)) return CommandResult.Fail("pawn not found");
         bool targetExists = Threats.Exists(t => t.Id == targetId) || Things.Exists(t => t.Id == targetId) || Colonists.Exists(c => c.Id == targetId);
         return targetExists ? CommandResult.Ok(string.Create(CultureInfo.InvariantCulture, $"{job} [{targetId}]")) : CommandResult.Fail("target not found on the map");
@@ -144,9 +144,9 @@ internal sealed partial class FakeGameWorld
         return CommandResult.Ok($"{changed.Count} item(s): {string.Join(", ", changed.Select(t => t.Label))}");
     }
 
-    public CommandResult OrderAttack(int pawnId, int targetId)
+    public CommandResult OrderAttack(int pawnId, int targetId, bool queue = false, bool track = false)
     {
-        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"OrderAttack({pawnId},{targetId})"));
+        Calls.Add(string.Create(CultureInfo.InvariantCulture, $"OrderAttack({pawnId},{targetId}{(queue ? ",queue=True" : string.Empty)})"));
         bool targetExists = Threats.Exists(t => t.Id == targetId) || Things.Exists(t => t.Id == targetId);
         return targetExists ? CommandResult.Ok() : CommandResult.Fail("target not found");
     }

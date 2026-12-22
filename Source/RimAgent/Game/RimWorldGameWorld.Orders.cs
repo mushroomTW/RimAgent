@@ -13,6 +13,8 @@ namespace RimAgent.Game;
 
 internal sealed partial class RimWorldGameWorld
 {
+    private static readonly Dictionary<int, HashSet<int>> TrackedOrderedJobs = [];
+
     public CommandResult SetDrafted(int pawnId, bool drafted)
     {
         Pawn? pawn = FindColonist(pawnId);
@@ -23,7 +25,7 @@ internal sealed partial class RimWorldGameWorld
         return CommandResult.Ok();
     }
 
-    public CommandResult OrderMoveTo(int pawnId, int x, int z)
+    public CommandResult OrderMoveTo(int pawnId, int x, int z, bool queue = false, bool track = true)
     {
         Map map = Map;
         Pawn? pawn = FindColonist(pawnId);
@@ -34,14 +36,10 @@ internal sealed partial class RimWorldGameWorld
         if (!cell.Standable(map)) return CommandResult.Fail("cell is not standable");
         if (!pawn.CanReach(cell, PathEndMode.OnCell, Danger.Deadly)) return CommandResult.Fail($"{pawn.LabelShort} cannot reach that cell");
 
-        Job job = JobMaker.MakeJob(JobDefOf.Goto, cell);
-        job.playerForced = true;
-        return pawn.jobs.TryTakeOrderedJob(job, JobTag.Misc)
-            ? CommandResult.Ok()
-            : CommandResult.Fail($"{pawn.LabelShort} refused the move order");
+        return TakeOrderedJob(pawn, JobMaker.MakeJob(JobDefOf.Goto, cell), string.Empty, queue, track);
     }
 
-    public CommandResult OrderAttack(int pawnId, int targetId)
+    public CommandResult OrderAttack(int pawnId, int targetId, bool queue = false, bool track = false)
     {
         Pawn? pawn = FindColonist(pawnId);
         if (pawn == null) return CommandResult.Fail(ColonistNotFound);
@@ -55,10 +53,7 @@ internal sealed partial class RimWorldGameWorld
 
         bool ranged = pawn.equipment?.Primary?.def.IsRangedWeapon == true;
         Job job = JobMaker.MakeJob(ranged ? JobDefOf.AttackStatic : JobDefOf.AttackMelee, target);
-        job.playerForced = true;
-        return pawn.jobs.TryTakeOrderedJob(job, JobTag.Misc)
-            ? CommandResult.Ok()
-            : CommandResult.Fail($"{pawn.LabelShort} refused the attack order");
+        return TakeOrderedJob(pawn, job, string.Empty, queue, track);
     }
 
     public CommandResult OrderHold(int pawnId)
@@ -74,7 +69,7 @@ internal sealed partial class RimWorldGameWorld
         return CommandResult.Ok();
     }
 
-    public CommandResult OrderJob(int pawnId, string job, int targetId)
+    public CommandResult OrderJob(int pawnId, string job, int targetId, bool queue = false)
     {
         Pawn? pawn = FindColonist(pawnId);
         if (pawn == null) return CommandResult.Fail(ColonistNotFound);
@@ -86,24 +81,25 @@ internal sealed partial class RimWorldGameWorld
 
         return job switch
         {
-            "rescue" => OrderRescue(pawn, target as Pawn),
-            "capture" => OrderCapture(pawn, target as Pawn),
-            "tend" => OrderTend(pawn, target as Pawn),
-            "strip" => OrderStrip(pawn, target),
-            "equip" => OrderEquip(pawn, target),
-            "enter_casket" => OrderEnterCasket(pawn, target),
+            "rescue" => OrderRescue(pawn, target as Pawn, queue),
+            "capture" => OrderCapture(pawn, target as Pawn, queue),
+            "tend" => OrderTend(pawn, target as Pawn, queue),
+            "strip" => OrderStrip(pawn, target, queue),
+            "equip" => OrderEquip(pawn, target, queue),
+            "wear" => OrderWear(pawn, target, queue),
+            "enter_casket" => OrderEnterCasket(pawn, target, queue),
             _ => CommandResult.Fail($"unknown job \"{job}\""),
         };
     }
 
     // 以下檢查照遊戲的右鍵選單（FloatMenuOptionProvider_*），只拒絕會惹惱派系或需要玩家另外確認的情況。
-    private static CommandResult OrderRescue(Pawn pawn, Pawn? patient)
+    private static CommandResult OrderRescue(Pawn pawn, Pawn? patient, bool queue)
     {
         if (patient == null) return CommandResult.Fail("only pawns can be rescued");
         // 任務地圖上等人救的難民走「提供幫助」，救了就加入。
         if (patient.mindState.WillJoinColonyIfRescued)
         {
-            return TakeOrderedJob(pawn, JobMaker.MakeJob(JobDefOf.OfferHelp, patient), $"offering help to {patient.LabelShort}; they join once helped");
+            return TakeOrderedJob(pawn, JobMaker.MakeJob(JobDefOf.OfferHelp, patient), $"offering help to {patient.LabelShort}; they join once helped", queue, track: true);
         }
         if (!patient.Downed) return CommandResult.Fail($"{patient.LabelShort} is not downed");
         if (patient.Faction != null && patient.Faction.HostileTo(Faction.OfPlayer)) return CommandResult.Fail($"{patient.LabelShort} is hostile; use capture to take them prisoner");
@@ -116,10 +112,10 @@ internal sealed partial class RimWorldGameWorld
         if (bed == null) return CommandResult.Fail(patient.RaceProps.Animal ? "no free animal bed" : "no free bed for them; build or free a bed first");
         Job rescue = JobMaker.MakeJob(JobDefOf.Rescue, patient, bed);
         rescue.count = 1;
-        return TakeOrderedJob(pawn, rescue, string.Create(CultureInfo.InvariantCulture, $"carrying {patient.LabelShort} to {bed.LabelShort} at ({bed.Position.x}, {bed.Position.z})"));
+        return TakeOrderedJob(pawn, rescue, string.Create(CultureInfo.InvariantCulture, $"carrying {patient.LabelShort} to {bed.LabelShort} at ({bed.Position.x}, {bed.Position.z})"), queue, track: true);
     }
 
-    private static CommandResult OrderCapture(Pawn pawn, Pawn? prisoner)
+    private static CommandResult OrderCapture(Pawn pawn, Pawn? prisoner, bool queue)
     {
         if (prisoner == null) return CommandResult.Fail("only pawns can be captured");
         if (!prisoner.CanBeCaptured()) return CommandResult.Fail($"{prisoner.LabelShort} cannot be captured (they must be downed and not already the colony's)");
@@ -137,10 +133,10 @@ internal sealed partial class RimWorldGameWorld
         capture.count = 1;
         string note = string.Create(CultureInfo.InvariantCulture, $"taking {prisoner.LabelShort} to {bed.LabelShort} at ({bed.Position.x}, {bed.Position.z})");
         if (!prisoner.guest.Recruitable) note += "; they are unrecruitable";
-        return TakeOrderedJob(pawn, capture, note);
+        return TakeOrderedJob(pawn, capture, note, queue, track: true);
     }
 
-    private static CommandResult OrderTend(Pawn doctor, Pawn? patient)
+    private static CommandResult OrderTend(Pawn doctor, Pawn? patient, bool queue)
     {
         if (!ValidateTendOrder(doctor, patient, out string? failReason))
         {
@@ -152,7 +148,7 @@ internal sealed partial class RimWorldGameWorld
         Job tend = CreateTendJob(patient, medicine);
         tend.count = 1;
         tend.draftedTend = doctor.Drafted;
-        return TakeOrderedJob(doctor, tend, $"tending {patient.LabelShort} " + (medicine == null ? "without medicine" : "with " + medicine.def.label));
+        return TakeOrderedJob(doctor, tend, $"tending {patient.LabelShort} " + (medicine == null ? "without medicine" : "with " + medicine.def.label), queue, track: true);
     }
 
     private static bool ValidateTendOrder(Pawn doctor, [NotNullWhen(true)] Pawn? patient, [NotNullWhen(false)] out string? failReason)
@@ -182,7 +178,7 @@ internal sealed partial class RimWorldGameWorld
         return JobMaker.MakeJob(JobDefOf.TendPatient, patient, medicine);
     }
 
-    private static CommandResult OrderStrip(Pawn pawn, Thing target)
+    private static CommandResult OrderStrip(Pawn pawn, Thing target, bool queue)
     {
         if (!StrippableUtility.CanBeStrippedByColony(target)) return CommandResult.Fail($"{target.LabelShort} cannot be stripped by the colony");
         if (target is Pawn living && living.HasExtraHomeFaction()) return CommandResult.Fail($"{target.LabelShort} is quest-related");
@@ -192,14 +188,14 @@ internal sealed partial class RimWorldGameWorld
             return CommandResult.Fail($"stripping {target.LabelShort} would hurt relations with {owner.Faction.Name}; refused");
         }
         return TakeOrderedJobUnforbiddingTarget(pawn, JobMaker.MakeJob(JobDefOf.Strip, target), target,
-            $"stripping {target.LabelShort}");
+            $"stripping {target.LabelShort}", queue);
     }
 
-    private static CommandResult OrderEquip(Pawn pawn, Thing item)
+    private static CommandResult OrderEquip(Pawn pawn, Thing item, bool queue)
     {
         if (item is Apparel)
         {
-            return CommandResult.Fail($"{item.LabelShort} is apparel; equip only picks up weapons. To wear it, load the interact tool pack if needed, then call list_right_click_menu for {pawn.LabelShort} on it and use the force-wear option");
+            return CommandResult.Fail($"{item.LabelShort} is apparel; equip only picks up weapons. Use order_job with job=wear instead");
         }
         if (pawn.equipment == null || !item.HasComp<CompEquippable>()) return CommandResult.Fail($"{item.LabelShort} is not a weapon or equipment");
         if (item.def.IsWeapon && pawn.WorkTagIsDisabled(WorkTags.Violent)) return CommandResult.Fail($"{pawn.LabelShort} is incapable of violence");
@@ -213,10 +209,31 @@ internal sealed partial class RimWorldGameWorld
             return CommandResult.Fail($"{item.LabelShort} is a persona weapon; bonding needs the player's confirmation in-game");
         }
         return TakeOrderedJobUnforbiddingTarget(pawn, JobMaker.MakeJob(JobDefOf.Equip, item), item,
-            $"equipping {item.LabelShort}");
+            $"equipping {item.LabelShort}", queue);
     }
 
-    private static CommandResult OrderEnterCasket(Pawn pawn, Thing target)
+    private static CommandResult OrderWear(Pawn pawn, Thing item, bool queue)
+    {
+        if (item is not Apparel apparel) return CommandResult.Fail($"{item.LabelShort} is not apparel; use equip for weapons");
+        if (pawn.apparel == null) return CommandResult.Fail($"{pawn.LabelShort} cannot wear apparel");
+        if (apparel.IsBurning()) return CommandResult.Fail($"{apparel.LabelShort} is burning");
+        if (pawn.apparel.WouldReplaceLockedApparel(apparel)) return CommandResult.Fail($"{pawn.LabelShort} cannot replace locked apparel");
+        if (pawn.IsMutant && pawn.mutant.Def.disableApparel) return CommandResult.Fail($"{pawn.LabelShort} cannot wear apparel ({pawn.mutant.Def.LabelCap})");
+        if (!ApparelUtility.HasPartsToWear(pawn, apparel.def)) return CommandResult.Fail($"{pawn.LabelShort} lacks the body parts to wear {apparel.LabelShort}");
+        if (!EquipmentUtility.CanEquip(apparel, pawn, out string reason)) return CommandResult.Fail(reason);
+        // 替換裝備會損失機兵頻寬時原版會跳確認框，不代答。
+        Apparel? replaced = ApparelUtility.GetApparelReplacedByNewApparel(pawn, apparel);
+        if (replaced != null && ModsConfig.BiotechActive
+            && MechanitorUtility.IsMechanitor(pawn) && pawn.apparel.Wearing(replaced)
+            && MechanitorUtility.TryGetMechsLostFromDroppingThing(pawn, replaced, out _, out _))
+        {
+            return CommandResult.Fail($"wearing {apparel.LabelShort} would replace {replaced.LabelShort} and lose mech bandwidth; that needs the player's confirmation in-game");
+        }
+        return TakeOrderedJobUnforbiddingTarget(pawn, JobMaker.MakeJob(JobDefOf.Wear, apparel), apparel,
+            $"wearing {apparel.LabelShort}", queue);
+    }
+
+    private static CommandResult OrderEnterCasket(Pawn pawn, Thing target, bool queue)
     {
         if (target is not Building_CryptosleepCasket casket) return CommandResult.Fail($"{target.LabelShort} is not a cryptosleep casket");
         if (pawn.IsQuestLodger()) return CommandResult.Fail("guests cannot use cryptosleep caskets");
@@ -230,17 +247,17 @@ internal sealed partial class RimWorldGameWorld
             return CommandResult.Fail($"entering would separate {pawn.LabelShort} from their psychic bond partner; that needs the player's confirmation in-game");
         }
         return TakeOrderedJob(pawn, JobMaker.MakeJob(JobDefOf.EnterCryptosleepCasket, casket),
-            string.Create(CultureInfo.InvariantCulture, $"entering {casket.LabelShort} at ({casket.Position.x}, {casket.Position.z})"));
+            string.Create(CultureInfo.InvariantCulture, $"entering {casket.LabelShort} at ({casket.Position.x}, {casket.Position.z})"), queue, track: true);
     }
 
-    private static CommandResult TakeOrderedJobUnforbiddingTarget(Pawn pawn, Job job, Thing target, string note)
+    private static CommandResult TakeOrderedJobUnforbiddingTarget(Pawn pawn, Job job, Thing target, string note, bool queue)
     {
         bool wasForbidden = target.IsForbidden(Faction.OfPlayer);
         target.SetForbidden(value: false, warnOnFail: false);
         bool accepted = false;
         try
         {
-            CommandResult result = TakeOrderedJob(pawn, job, note);
+            CommandResult result = TakeOrderedJob(pawn, job, note, queue, track: true);
             accepted = result.Success;
             return result;
         }
@@ -250,13 +267,106 @@ internal sealed partial class RimWorldGameWorld
         }
     }
 
-    private static CommandResult TakeOrderedJob(Pawn pawn, Job job, string note)
+    private static CommandResult TakeOrderedJob(Pawn pawn, Job job, string note, bool queue, bool track)
     {
         job.playerForced = true;
-        return pawn.jobs.TryTakeOrderedJob(job, JobTag.Misc)
-            ? CommandResult.Ok(note)
-            : CommandResult.Fail($"{pawn.LabelShort} refused the order");
+        if (!pawn.jobs.TryTakeOrderedJob(job, JobTag.Misc, requestQueueing: queue))
+        {
+            return CommandResult.Fail($"{pawn.LabelShort} refused the order");
+        }
+        if (track) TrackOrderedJob(pawn, job, queue);
+        return CommandResult.Ok(note);
     }
+
+    private static void TrackOrderedJob(Pawn pawn, Job job, bool queue)
+    {
+        int trackedId;
+        if (pawn.CurJob == job || pawn.jobs.jobQueue.Contains(job))
+        {
+            trackedId = job.loadID;
+        }
+        else if (pawn.CurJob != null)
+        {
+            trackedId = pawn.CurJob.loadID;
+        }
+        else
+        {
+            return;
+        }
+        RecordTrackedJobId(pawn.thingIDNumber, trackedId, replaceExisting: !queue);
+    }
+
+    private static void RecordTrackedJobId(int pawnId, int jobLoadId, bool replaceExisting)
+    {
+        if (replaceExisting || !TrackedOrderedJobs.TryGetValue(pawnId, out HashSet<int>? ids))
+        {
+            TrackedOrderedJobs[pawnId] = [jobLoadId];
+            return;
+        }
+        ids.Add(jobLoadId);
+    }
+
+    private static IEnumerable<int> EnumeratePawnJobIds(Pawn pawn)
+    {
+        if (pawn.CurJob != null) yield return pawn.CurJob.loadID;
+        foreach (QueuedJob queued in pawn.jobs.jobQueue)
+        {
+            if (queued?.job != null) yield return queued.job.loadID;
+        }
+    }
+
+    private static HashSet<int> CapturePawnJobIds(Pawn pawn) => [.. EnumeratePawnJobIds(pawn)];
+
+    private static void TrackNewFloatMenuJobs(Pawn pawn, HashSet<int> before)
+    {
+        HashSet<int> current = CapturePawnJobIds(pawn);
+        List<int> added = [.. current.Where(id => !before.Contains(id))];
+        if (added.Count == 0) return;
+        // 只保留仍在執行的舊追蹤 ID，不依賴鍵盤狀態判斷是否排隊。
+        if (!TrackedOrderedJobs.TryGetValue(pawn.thingIDNumber, out HashSet<int>? tracked))
+        {
+            tracked = [];
+            TrackedOrderedJobs[pawn.thingIDNumber] = tracked;
+        }
+        tracked.IntersectWith(current);
+        foreach (int id in added) tracked.Add(id);
+    }
+
+    public void ClearTrackedOrderedJobs() => TrackedOrderedJobs.Clear();
+
+    public OrderedJobWaitStatus GetOrderedJobWaitStatus()
+    {
+        if (TrackedOrderedJobs.Count == 0) return new OrderedJobWaitStatus();
+        int active = 0;
+        var summary = new List<string>();
+        foreach (KeyValuePair<int, HashSet<int>> entry in TrackedOrderedJobs)
+        {
+            Pawn? pawn = FindColonist(entry.Key);
+            if (pawn == null || !pawn.Spawned || pawn.Dead || pawn.Downed)
+            {
+                if (pawn != null) summary.Add($"{pawn.LabelShort}: {(pawn.Downed ? "downed" : "unavailable")}");
+                continue;
+            }
+            if (HasAnyTrackedJob(pawn, entry.Value))
+            {
+                active++;
+            }
+            else
+            {
+                string activity = pawn.CurJob?.GetReport(pawn) ?? "idle";
+                summary.Add($"{pawn.LabelShort}: {activity}");
+            }
+        }
+        return new OrderedJobWaitStatus
+        {
+            HasTracked = true,
+            ActiveCount = active,
+            FinishedSummary = summary
+        };
+    }
+
+    private static bool HasAnyTrackedJob(Pawn pawn, HashSet<int> trackedIds) =>
+        EnumeratePawnJobIds(pawn).Any(trackedIds.Contains);
 
     public CommandResult SetForbidden(CellRectSpec? area, string labelContains, bool forbidden)
     {

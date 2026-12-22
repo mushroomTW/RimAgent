@@ -248,6 +248,7 @@ public sealed partial class ColonyAgentSession
         {
             // 指令開始前的遊戲錯誤與這句無關，先丟掉；之後每次工具呼叫只回報這段期間新增的。
             _world.TakeNewGameErrors();
+            _world.ClearTrackedOrderedJobs();
             // 趁尚未 await 切離主線程前先取快照：_world.GetOverview() 需在主線程讀取 map.mapPawns。
             (string? snapshot, string? snapshotStamp) = ColdStartSnapshot();
             if (Volatile.Read(ref _session) == null)

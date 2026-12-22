@@ -251,6 +251,22 @@ internal sealed partial class FakeGameWorld
     /// <summary>下一次 TakeNewGameErrors 會取走的錯誤（測試塞進來模擬遊戲噴錯）。</summary>
     public List<string> PendingGameErrors { get; } = [];
 
+    public List<ImportantLetterInfo> ImportantLetters { get; set; } = [];
+
+    public IReadOnlyList<ImportantLetterInfo> GetImportantLetters() => ImportantLetters;
+
+    public OrderedJobWaitStatus OrderedJobStatus { get; set; } = new();
+
+    public int TrackedOrderedJobsCleared { get; private set; }
+
+    public OrderedJobWaitStatus GetOrderedJobWaitStatus() => OrderedJobStatus;
+
+    public void ClearTrackedOrderedJobs()
+    {
+        TrackedOrderedJobsCleared++;
+        OrderedJobStatus = new OrderedJobWaitStatus();
+    }
+
     public IReadOnlyList<string> TakeNewGameErrors()
     {
         var taken = PendingGameErrors.ToList();

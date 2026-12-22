@@ -47,6 +47,7 @@ internal sealed partial class RimWorldGameWorld
 
         StopAllTargeting();
         var before = new HashSet<Window>(Find.WindowStack.Windows);
+        HashSet<int> beforeJobs = CapturePawnJobIds(pawn);
         var watch = new MessageWatch();
         try
         {
@@ -57,6 +58,8 @@ internal sealed partial class RimWorldGameWorld
             Log.Warning("RimAgent: right-click option \"" + label + "\" threw: " + ex);
             return CommandResult.Fail($"\"{label}\" failed in the game: {ex.Message}");
         }
+
+        TrackNewFloatMenuJobs(pawn, beforeJobs);
 
         // 選項若接著要再選目標就留著，由 choose_option 回應；回答不了的視窗才收掉並回報。
         SetTargetingState(Find.Targeter.IsTargeting, Find.WorldTargeter.IsTargeting);

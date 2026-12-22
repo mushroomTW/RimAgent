@@ -315,6 +315,24 @@ internal sealed partial class RimWorldGameWorld
             .Select(l => new LetterInfo { Label = l.Label.ToString() })];
     }
 
+    public IReadOnlyList<ImportantLetterInfo> GetImportantLetters()
+    {
+        return [.. Find.LetterStack.LettersListForReading
+            .Where(IsImportantLetter)
+            .Select(l => new ImportantLetterInfo { Id = l.ID, Label = l.Label.ToString() })];
+    }
+
+    private static bool IsImportantLetter(Letter? letter)
+    {
+        if (letter == null) return false;
+        if (letter is ChoiceLetter choice && IsDecisionLetter(choice)) return true;
+        LetterDef? def = letter.def;
+        return def == LetterDefOf.ThreatBig
+               || def == LetterDefOf.ThreatSmall
+               || def == LetterDefOf.NegativeEvent
+               || def == LetterDefOf.Death;
+    }
+
     public PowerInfo GetPower()
     {
         List<PowerNet> nets = [.. Map.powerNetManager.AllNetsListForReading];
