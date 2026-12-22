@@ -119,11 +119,17 @@ public sealed class DefLookupTools
     private string OtherKindHint(string name, string wanted)
     {
         var kindOf = new Dictionary<DefInfo, string>();
-        List<DefInfo> others = [.. CollectLookupCandidates(string.Empty, kindOf).Concat(CollectLookupCandidates(DefLookupKind.Recipe, kindOf)).Where(d => kindOf[d] != wanted)];
-        Result<DefInfo> def = DefResolver.Resolve(name, others, "def", string.Empty, out IReadOnlyList<DefInfo> ambiguous, abbreviations: true);
-        List<DefInfo> found = def.Success ? [def.Value] : [.. ambiguous.Take(MaxAmbiguousShown)];
+        // 配方分開比對：同名 hediff 的精確命中會把「安裝它的手術」擠出結果。
+        List<DefInfo> found = [.. MatchesOutsideKind(name, string.Empty, wanted, kindOf), .. MatchesOutsideKind(name, DefLookupKind.Recipe, wanted, kindOf)];
         if (found.Count == 0) return string.Empty;
         return " Found under another kind: " + string.Join(", ", found.Select(d => $"{d.DefName} ({d.Label}), {kindOf[d]}")) + ". Look it up with that kind or leave kind empty.";
+    }
+
+    private IEnumerable<DefInfo> MatchesOutsideKind(string name, string catalog, string excludedKind, Dictionary<DefInfo, string> kindOf)
+    {
+        List<DefInfo> others = [.. CollectLookupCandidates(catalog, kindOf).Where(d => kindOf[d] != excludedKind)];
+        Result<DefInfo> def = DefResolver.Resolve(name, others, "def", string.Empty, out IReadOnlyList<DefInfo> ambiguous, abbreviations: true);
+        return def.Success ? [def.Value] : ambiguous.Take(MaxAmbiguousShown);
     }
 
     private List<DefInfo> CollectLookupCandidates(string wanted, Dictionary<DefInfo, string> kindOf)

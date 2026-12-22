@@ -15,7 +15,7 @@ import statistics
 import sys
 from collections import Counter, defaultdict
 
-SAVEDATA_ROOT = os.path.join(os.environ.get("LOCALAPPDATA", ""), "RimWorldModMcp", "test-savedata")
+SAVEDATA_ROOT = os.path.join(os.environ.get("LOCALAPPDATA", ""), "RimWorldModCli", "test-savedata")
 # 錯誤後面常接補充提示，截太短會看不到模型實際讀到的線索。
 RESULT_CHARS = 500
 

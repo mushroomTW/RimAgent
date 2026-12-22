@@ -663,6 +663,17 @@ public class BuildToolsTests
     }
 
     [Test]
+    public void LookupWithWrongKindAlsoNamesTheSurgeryBesideAnExactHediff()
+    {
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Hediff, DefName = "PegLeg", Label = "木腿" });
+        _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Recipe, DefName = "InstallPegLeg", Label = "安装木腿" });
+
+        string text = _lookup.LookupDef("peg leg", DefLookupKind.Thing);
+
+        Assert.That(text, Does.Contain("PegLeg (木腿), hediff").And.Contain("InstallPegLeg (安装木腿), recipe"));
+    }
+
+    [Test]
     public void SurgeriesAndBillsAreLookedUpAsRecipesAfterOtherKinds()
     {
         _world.AddLookup(new DefLookupInfo { Kind = DefLookupKind.Recipe, DefName = "InstallPegLeg", Label = "安装木腿", Facts = ["Surgery: schedule it on a colonist with schedule_surgery."] });

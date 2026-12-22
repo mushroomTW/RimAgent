@@ -106,6 +106,7 @@ internal sealed partial class RimWorldGameWorld
             ThickRoof = thickRoof,
             Rooms = indoor,
             Zones = [.. map.zoneManager.AllZones.Select(ToZoneWithExtents)],
+            AllowedAreas = AllowedAreas,
             HomeArea = homeRect,
             HomeAreaCells = homeCells,
             Colonists = map.mapPawns.FreeColonistsSpawned.Select(p => (p.Position.x, p.Position.z)).ToList(),

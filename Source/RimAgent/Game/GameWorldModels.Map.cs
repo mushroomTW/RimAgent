@@ -179,6 +179,7 @@ public sealed class MapSurvey
     public bool[] ThickRoof { get; set; } = [];
     public IReadOnlyList<RoomInfo> Rooms { get; set; } = [];
     public IReadOnlyList<ZoneInfo> Zones { get; set; } = [];
+    public IReadOnlyList<AllowedAreaInfo> AllowedAreas { get; set; } = [];
     public CellRectSpec? HomeArea { get; set; }
     public int HomeAreaCells { get; set; }
     public IReadOnlyList<(int X, int Z)> Colonists { get; set; } = [];

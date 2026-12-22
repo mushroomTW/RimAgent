@@ -76,6 +76,18 @@ public class MapOverviewToolsTests
     }
 
     [Test]
+    public void ListsAllowedAreasEvenWithoutZones()
+    {
+        MapSurvey survey = MakeSurvey();
+        survey.Zones = [];
+        survey.AllowedAreas = [new AllowedAreaInfo { Label = "畜欄區", CellCount = 25, Extents = new CellRectSpec(5, 5, 9, 9) }];
+
+        string text = MapOverviewTools.Format(survey);
+
+        Assert.That(text, Does.Contain("Zones (0): none.").And.Contain("Allowed areas (1): \"畜欄區\" "));
+    }
+
+    [Test]
     public void SummarisesCompositionBaseRoomsZonesAndClusters()
     {
         var world = new FakeGameWorld { MapSurvey = MakeSurvey() };

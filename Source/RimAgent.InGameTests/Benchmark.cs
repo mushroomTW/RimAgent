@@ -152,6 +152,8 @@ public sealed partial class BenchmarkComponent : GameComponent
         {
             Id = "cut_trees",
             Instruction = "標記砍伐殖民者附近的 5 棵樹。",
+            Setup = EnsureTreesNearColonists,
+            Cleanup = _ => RemoveSpawnedTrees(),
             Measure = map => new() { ["marked"] = map.designationManager.SpawnedDesignationsOfDef(DesignationDefOf.CutPlant).Count() },
             Check = (before, after, _) => Delta(before, after, "marked") >= 5 ? null : string.Create(CultureInfo.InvariantCulture, $"cut designations +{Delta(before, after, "marked")}, need +5")
         };

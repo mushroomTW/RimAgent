@@ -40,7 +40,7 @@ public sealed class MapOverviewTools
     }
 
     [AgentTool("get_map_overview", ToolCategory.Observe, ToolRisk.Query)]
-    [Description("Summarises the whole current map in one call: size and biome, how much is explored, the share of rock, soil, rich soil, water and built-up ground, the home area and where colonists and visible hostiles are, every indoor room (role, extents, size, temperature), zones, ore veins, water bodies, rich soil patches and large rock masses, each with its extents and compass direction (north is high z). Only explored cells count; fog is not revealed. Use it first to orient yourself, then take_screenshot with a rectangle to look at an area, and inspect_area or find_things for exact details.")]
+    [Description("Summarises the whole current map in one call: size and biome, how much is explored, the share of rock, soil, rich soil, water and built-up ground, the home area and where colonists and visible hostiles are, every indoor room (role, extents, size, temperature), zones, allowed areas, ore veins, water bodies, rich soil patches and large rock masses, each with its extents and compass direction (north is high z). Only explored cells count; fog is not revealed. Use it first to orient yourself, then take_screenshot with a rectangle to look at an area, and inspect_area or find_things for exact details.")]
     public string GetMapOverview()
     {
         return Format(_world.GetMapSurvey());
@@ -72,6 +72,7 @@ public sealed class MapOverviewTools
         AppendBase(sb, survey);
         AppendRooms(sb, survey);
         AppendZones(sb, survey);
+        AppendAllowedAreas(sb, survey);
 
         AppendTerrainClusters(sb, survey);
 
@@ -185,6 +186,14 @@ public sealed class MapOverviewTools
         }
         if (survey.Zones.Count > MaxZones) sb.Append("- ...and ").Append(survey.Zones.Count - MaxZones).Append(" more.").AppendLine();
         sb.AppendLine();
+    }
+
+    private static void AppendAllowedAreas(StringBuilder sb, MapSurvey survey)
+    {
+        if (survey.AllowedAreas.Count == 0) return;
+        sb.Append("Allowed areas (").Append(survey.AllowedAreas.Count).Append("): ")
+          .AppendJoin("; ", survey.AllowedAreas.Select(a => $"\"{a.Label}\" {a.Extents}, {CellCount(a.CellCount)}"))
+          .Append('.').AppendLine().AppendLine();
     }
 
     private static void AppendClusters(StringBuilder sb, MapSurvey survey, string title, List<Cluster> clusters, int max, Func<Cluster, string> label)

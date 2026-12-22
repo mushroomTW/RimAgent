@@ -15,6 +15,7 @@ public sealed partial class BenchmarkComponent
 
     private static readonly List<Thing> _spawned = [];
     private static readonly List<Plant> _markedTrees = [];
+    private static readonly List<Plant> _spawnedTrees = [];
     private static Area_Allowed _pen;
     private static Pawn _tameAnimal;
     private static Pawn _mover;
@@ -82,6 +83,30 @@ public sealed partial class BenchmarkComponent
                 return world.SetForbidden(new CellRectSpec(wood.x, wood.z, wood.x, wood.z), labelContains: null, forbidden: false);
             }
         };
+
+    /// <summary>沙漠地圖整張可能不到 5 棵樹，題目會無解；仙人掌的 IsTree 也是 true，但玩家不當它是樹，所以固定補 5 棵。</summary>
+    private static string EnsureTreesNearColonists(Map map)
+    {
+        ThingDef tree = DefDatabase<ThingDef>.GetNamedSilentFail("Plant_TreeOak");
+        if (tree == null) return "missing plant Plant_TreeOak";
+        IntVec3 center = map.mapPawns.FreeColonistsSpawned.FirstOrDefault()?.Position ?? map.Center;
+        _spawnedTrees.Clear();
+        foreach (IntVec3 cell in GenRadial.RadialCellsAround(center, 25f, useCenter: false))
+        {
+            if (_spawnedTrees.Count == 5) return null;
+            if (!cell.InBounds(map) || cell.Fogged(map) || !cell.Standable(map) || cell.GetThingList(map).Count > 0) continue;
+            var plant = (Plant)GenSpawn.Spawn(tree, cell, map);
+            plant.Growth = 1f;
+            _spawnedTrees.Add(plant);
+        }
+        return _spawnedTrees.Count == 5 ? null : "no room for 5 trees";
+    }
+
+    private static void RemoveSpawnedTrees()
+    {
+        foreach (Plant tree in _spawnedTrees.Where(t => !t.Destroyed)) tree.Destroy();
+        _spawnedTrees.Clear();
+    }
 
     private static BenchTask CancelCutTask() =>
         new()
