@@ -24,6 +24,8 @@ public interface IGameWorld : IDefLookupWorld
     void ClearTrackedOrderedJobs();
     IReadOnlyList<PendingChoiceInfo> GetPendingChoices();
     PowerInfo GetPower();
+    /// <summary>開始記錄當前地圖上被毀的玩家建築，直到 Dispose；拆除、取消與搬移不算。</summary>
+    IBuildingLossWatch WatchBuildingLosses();
     IReadOnlyList<ThreatInfo> GetThreats();
     CombatSituation GetCombatSituation(IReadOnlyList<CombatPost> posts);
     ResearchInfo GetResearch();

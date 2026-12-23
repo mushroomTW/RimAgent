@@ -159,7 +159,24 @@ public sealed class PowerInfo
     public int NetworkCount { get; set; }
     public float NetWatts { get; set; }
     public float StoredEnergy { get; set; }
+    public IReadOnlyList<PowerNetInfo> Networks { get; set; } = [];
+    /// <summary>想開機卻沒接到任何電網的用電設備。</summary>
+    public IReadOnlyList<PlacedBuilding> Disconnected { get; set; } = [];
 }
+
+public sealed class PowerNetInfo
+{
+    public float ProducedWatts { get; set; }
+    /// <summary>想開機的設備合計需求，含目前斷電的；玩家關掉或故障的不算。</summary>
+    public float NeededWatts { get; set; }
+    public float StoredEnergy { get; set; }
+    public IReadOnlyList<PlacedBuilding> Generators { get; set; } = [];
+    public int ConsumerCount { get; set; }
+    /// <summary>想開機卻沒有電的用電設備。</summary>
+    public IReadOnlyList<PlacedBuilding> Unpowered { get; set; } = [];
+}
+
+public sealed record PlacedBuilding(string Label, int X, int Z);
 
 public sealed class ThreatInfo
 {

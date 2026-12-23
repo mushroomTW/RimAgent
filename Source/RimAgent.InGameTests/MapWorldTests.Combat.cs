@@ -172,7 +172,10 @@ internal sealed partial class MapWorldTests
 
         bool wasDrafted = colonist.Drafted;
         Thing apparel = GenSpawn.Spawn(ThingMaker.MakeThing(apparelDef), colonist.Position, map);
-        Thing weapon = GenSpawn.Spawn(ThingMaker.MakeThing(weaponDef), colonist.Position, map);
+        // 放在腳下會在下令當下就裝備完，留不下可檢查的工作。
+        IntVec3 weaponCell = GenRadial.RadialCellsAround(colonist.Position, 12f, useCenter: false)
+            .Last(c => c.InBounds(map) && c.Standable(map) && colonist.CanReach(c, PathEndMode.OnCell, Danger.Deadly));
+        Thing weapon = GenSpawn.Spawn(ThingMaker.MakeThing(weaponDef), weaponCell, map);
         apparel.SetForbidden(value: true, warnOnFail: false);
         try
         {
@@ -211,6 +214,45 @@ internal sealed partial class MapWorldTests
             colonist.drafter.Drafted = wasDrafted;
             _world.ClearTrackedOrderedJobs();
             if (!apparel.Destroyed) apparel.Destroy();
+            if (!weapon.Destroyed) weapon.Destroy();
+        }
+    }
+
+    [Test]
+    public void InstantlyFinishedOrderIsNotTrackedAsActive()
+    {
+        if (TestHelpers.SkipWithoutMap(nameof(InstantlyFinishedOrderIsNotTrackedAsActive))) return;
+        Map map = Find.CurrentMap;
+        Pawn colonist = map.mapPawns.FreeColonistsSpawned.FirstOrDefault(p => !p.Downed && p.drafter != null && !p.WorkTagIsDisabled(WorkTags.Violent));
+        ThingDef weaponDef = DefDatabase<ThingDef>.AllDefs.FirstOrDefault(d =>
+            d.IsMeleeWeapon && !d.MadeFromStuff && d.tradeability != Tradeability.None && d.HasComp<CompEquippable>());
+        if (colonist == null || weaponDef == null)
+        {
+            TestHelpers.Skip(nameof(InstantlyFinishedOrderIsNotTrackedAsActive), "needs a colonist and a non-stuff melee weapon");
+            return;
+        }
+
+        bool wasDrafted = colonist.Drafted;
+        Thing weapon = GenSpawn.Spawn(ThingMaker.MakeThing(weaponDef), colonist.Position, map);
+        try
+        {
+            _world.ClearTrackedOrderedJobs();
+            colonist.drafter.Drafted = true;
+
+            CommandResult equip = _world.OrderJob(colonist.thingIDNumber, "equip", weapon.thingIDNumber, queue: false);
+
+            Expect.IsTrue(equip.Success, "equip order failed: " + equip.Message);
+            Expect.IsTrue(colonist.equipment.Primary == weapon, "a weapon underfoot should be equipped at once");
+            OrderedJobWaitStatus status = _world.GetOrderedJobWaitStatus();
+            Expect.IsTrue(status.HasTracked && status.ActiveCount == 0,
+                string.Create(CultureInfo.InvariantCulture, $"finished order should not stay active, got has={status.HasTracked}, active={status.ActiveCount}"));
+        }
+        finally
+        {
+            colonist.jobs.ClearQueuedJobs();
+            colonist.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
+            colonist.drafter.Drafted = wasDrafted;
+            _world.ClearTrackedOrderedJobs();
             if (!weapon.Destroyed) weapon.Destroy();
         }
     }

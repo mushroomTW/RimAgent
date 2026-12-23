@@ -60,6 +60,22 @@ internal static class ToolText
         return value.ToString("0.#", CultureInfo.InvariantCulture);
     }
 
+    private const int MaxCellsPerLabel = 5;
+
+    /// <summary>同名建築併成一項並限制座標數，整面牆被炸掉時才不會洗版。</summary>
+    public static string Buildings(IEnumerable<PlacedBuilding> buildings)
+    {
+        return string.Join("; ", buildings.GroupBy(b => b.Label, StringComparer.Ordinal).Select(BuildingGroup));
+    }
+
+    private static string BuildingGroup(IGrouping<string, PlacedBuilding> group)
+    {
+        int count = group.Count();
+        string times = count == 1 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" x{count}");
+        string more = count <= MaxCellsPerLabel ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" +{count - MaxCellsPerLabel} more");
+        return group.Key + times + " " + string.Join(' ', group.Take(MaxCellsPerLabel).Select(b => Cell(b.X, b.Z))) + more;
+    }
+
     public static string Cell(int x, int z)
     {
         return "(" + x.ToString(CultureInfo.InvariantCulture) + "," + z.ToString(CultureInfo.InvariantCulture) + ")";

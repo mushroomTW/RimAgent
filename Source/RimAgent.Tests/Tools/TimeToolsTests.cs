@@ -33,6 +33,46 @@ public class TimeToolsTests
         Assert.That(_world.TicksGame, Is.EqualTo(6 * 2500));
     }
 
+    /// <summary>回歸：發電機與冷氣被砸毀，遊戲沒有信件或警示，將近六天才發現。</summary>
+    [Test]
+    public async Task WaitListsBuildingsLostMeanwhile()
+    {
+        _world.LostBuildings.Add(new PlacedBuilding("old door", 1, 1));
+        _world.EventAtTick = 3000;
+        _world.OnEvent = () =>
+        {
+            _world.LostBuildings.Add(new PlacedBuilding("cooler", 7, 8));
+            for (int x = 0; x < 9; x++) _world.LostBuildings.Add(new PlacedBuilding("wall", x, 5));
+        };
+
+        string text = await _tools.WaitForTime(2, CancellationToken.None);
+
+        Assert.That(text, Does.Contain("Buildings destroyed while waiting: cooler (7,8); wall x9 (0,5) (1,5) (2,5) (3,5) (4,5) +4 more\n"));
+        Assert.That(text, Does.Not.Contain("old door"));
+    }
+
+    /// <summary>襲擊信件常讓遊戲在第一段等待裡就自動暫停，這段期間的損失也要說。</summary>
+    [Test]
+    public async Task WaitInterruptedInTheFirstChunkStillListsLosses()
+    {
+        _world.EventAtTick = 100;
+        _world.OnEvent = () =>
+        {
+            _world.LostBuildings.Add(new PlacedBuilding("cooler", 7, 8));
+            _world.Paused = true;
+        };
+
+        string text = await _tools.WaitForTime(2, CancellationToken.None);
+
+        Assert.That(text, Does.StartWith("Error:").And.Contain("Buildings destroyed while waiting: cooler (7,8)"));
+    }
+
+    [Test]
+    public async Task WaitWithoutLossesDoesNotMentionBuildings()
+    {
+        Assert.That(await _tools.WaitForTime(1, CancellationToken.None), Does.Not.Contain("destroyed"));
+    }
+
     [TestCase(0)]
     [TestCase(25)]
     public async Task WaitRejectsHoursOutOfRange(int hours)

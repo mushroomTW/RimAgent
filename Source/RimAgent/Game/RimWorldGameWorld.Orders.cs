@@ -285,12 +285,14 @@ internal sealed partial class RimWorldGameWorld
         {
             trackedId = job.loadID;
         }
-        else if (pawn.CurJob != null)
+        else if (pawn.CurJob?.JobIsSameAs(pawn, job) == true)
         {
             trackedId = pawn.CurJob.loadID;
         }
         else
         {
+            // 目標就在腳下時，工作在 TryTakeOrderedJob 內就做完：留空集合表示已完成，不能改追蹤當下無關的工作。
+            if (!queue || !TrackedOrderedJobs.ContainsKey(pawn.thingIDNumber)) TrackedOrderedJobs[pawn.thingIDNumber] = [];
             return;
         }
         RecordTrackedJobId(pawn.thingIDNumber, trackedId, replaceExisting: !queue);

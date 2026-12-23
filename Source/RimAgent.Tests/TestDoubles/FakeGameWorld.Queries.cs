@@ -104,6 +104,22 @@ internal sealed partial class FakeGameWorld
 
     public PowerInfo GetPower() => Power;
 
+    /// <summary>監看期間才加入的建築才會被回報，和正式實作一樣。</summary>
+    public List<PlacedBuilding> LostBuildings { get; } = [];
+
+    public IBuildingLossWatch WatchBuildingLosses() => new FakeLossWatch(LostBuildings);
+
+    private sealed class FakeLossWatch(List<PlacedBuilding> all) : IBuildingLossWatch
+    {
+        private readonly int _before = all.Count;
+
+        public IReadOnlyList<PlacedBuilding> Lost => all.GetRange(_before, all.Count - _before);
+
+        public void Dispose()
+        {
+        }
+    }
+
     public IReadOnlyList<ThreatInfo> GetThreats() => Threats;
 
     public CombatSituation GetCombatSituation(IReadOnlyList<CombatPost> posts) => CombatSituationFor(posts);

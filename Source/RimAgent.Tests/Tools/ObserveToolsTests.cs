@@ -43,6 +43,60 @@ public partial class ObserveToolsTests
     }
 
     [Test]
+    public void OverviewStaysOneLineForASingleHealthyPowerNet()
+    {
+        _world.Power = new PowerInfo { NetworkCount = 1, NetWatts = 700f, StoredEnergy = 400f, Networks = [HealthyNet()] };
+
+        Assert.That(_tools.GetColonyOverview(), Does.Contain("Power: 1 network(s), net watts 700, stored battery energy 400\nAlerts:"));
+    }
+
+    /// <summary>回歸：孤立的太陽能板讓加總看起來正常，空接三天沒人發現。</summary>
+    [Test]
+    public void OverviewSeparatesPowerNetsAndNamesTheBrokenOnes()
+    {
+        _world.Power = new PowerInfo
+        {
+            NetworkCount = 3,
+            NetWatts = 2400f,
+            Networks =
+            [
+                HealthyNet(),
+                new PowerNetInfo { ProducedWatts = 1700f, Generators = [new PlacedBuilding("solar generator", 50, 60)] },
+                new PowerNetInfo { NeededWatts = 200f, ConsumerCount = 2, Unpowered = [new PlacedBuilding("cooler", 7, 8)] },
+            ],
+            Disconnected = [new PlacedBuilding("heater", 9, 9)],
+        };
+
+        string text = _tools.GetColonyOverview();
+
+        Assert.That(text, Does.Contain("makes 1700 W, needs 0 W, stored 0; NOTHING TO POWER, not wired to any device: solar generator (50,60)"));
+        Assert.That(text, Does.Contain("makes 0 W, needs 200 W, stored 0; 1 of 2 devices WITHOUT POWER: cooler (7,8)"));
+        Assert.That(text, Does.Contain("makes 1000 W, needs 300 W, stored 400"));
+        Assert.That(text, Does.Contain("Not connected to any network: heater (9,9)"));
+    }
+
+    [Test]
+    public void OverviewExplainsASingleNetThatIsShortOfPower()
+    {
+        _world.Power = new PowerInfo
+        {
+            NetworkCount = 1,
+            Networks = [new PowerNetInfo { NeededWatts = 200f, ConsumerCount = 1, Unpowered = [new PlacedBuilding("cooler", 7, 8)] }],
+        };
+
+        Assert.That(_tools.GetColonyOverview(), Does.Contain("1 of 1 devices WITHOUT POWER: cooler (7,8)"));
+    }
+
+    private static PowerNetInfo HealthyNet() => new()
+    {
+        ProducedWatts = 1000f,
+        NeededWatts = 300f,
+        StoredEnergy = 400f,
+        ConsumerCount = 3,
+        Generators = [new PlacedBuilding("wood-fired generator", 1, 1)],
+    };
+
+    [Test]
     public void ColonistsListIdsPositionsAndPassions()
     {
         string text = _tools.ListColonists();

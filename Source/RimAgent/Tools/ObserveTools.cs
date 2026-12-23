@@ -22,7 +22,7 @@ public sealed class ObserveTools
     }
 
     [AgentTool("get_colony_overview", ToolCategory.Observe, ToolRisk.Query)]
-    [Description("Colony summary: population, date and time, time speed, weather, outdoor temperature, wealth, hostiles on the map, colonists close to a mental break, power (networks, net watts, stored battery energy) and the game's active alerts (food, rescue, bedroom, power and so on). Start here for any general question and on every routine inspection.")]
+    [Description("Colony summary: population, date and time, time speed, weather, outdoor temperature, wealth, hostiles on the map, colonists close to a mental break, power (net watts, stored battery energy, and each network when there are several or one has idle generators or unpowered devices) and the game's active alerts (food, rescue, bedroom, power and so on). Start here for any general question and on every routine inspection.")]
     public string GetColonyOverview()
     {
         return FormatOverview(_world);
@@ -39,6 +39,7 @@ public sealed class ObserveTools
                $" | Time speed: {speed} | Weather: {o.Weather} | Outdoor temp: {ToolText.Num(o.OutdoorTemperatureC)}°C | Wealth: {ToolText.Num(o.Wealth)}" +
                string.Create(CultureInfo.InvariantCulture, $" | Hostiles on map: {o.HostileCount} | Colonists near mental break: {o.ColonistsNearMentalBreak}\n") +
                string.Create(CultureInfo.InvariantCulture, $"Power: {power.NetworkCount} network(s), net watts {ToolText.Num(power.NetWatts)}, stored battery energy {ToolText.Num(power.StoredEnergy)}\n") +
+               FormatNetworks(power) +
                (o.Factions.Count == 0 ? string.Empty : "Factions: " + string.Join("; ", o.Factions) + "\n") +
                "Alerts: " + (alerts.Count == 0 ? "none" : string.Join("; ", alerts.Select(a => "[" + a.Priority + "] " + a.Label)));
     }
@@ -74,6 +75,37 @@ public sealed class ObserveTools
         if (!string.IsNullOrEmpty(c.Equipment)) sb.Append(", equipped: ").Append(c.Equipment);
         sb.Append(ToolText.Unreadable(c)).AppendLine();
         sb.Append("  skills: ").AppendJoin(", ", c.Skills.Select(ToolText.Skill)).AppendLine();
+    }
+
+    private const int MaxHealthyNetsListed = 5;
+
+    private static string FormatNetworks(PowerInfo power)
+    {
+        var sb = new StringBuilder();
+        foreach (PowerNetInfo net in power.Networks.Where(HasProblem)) AppendNetwork(sb, net);
+        List<PowerNetInfo> healthy = [.. power.Networks.Where(n => !HasProblem(n))];
+        if (power.Networks.Count > 1)
+        {
+            foreach (PowerNetInfo net in healthy.Take(MaxHealthyNetsListed)) AppendNetwork(sb, net);
+            if (healthy.Count > MaxHealthyNetsListed)
+                sb.Append(CultureInfo.InvariantCulture, $"  +{healthy.Count - MaxHealthyNetsListed} more network(s) without problems\n");
+        }
+        if (power.Disconnected.Count > 0) sb.Append("  Not connected to any network: ").Append(ToolText.Buildings(power.Disconnected)).Append('\n');
+        return sb.ToString();
+    }
+
+    private static bool HasProblem(PowerNetInfo net) => IsIdleGeneration(net) || net.Unpowered.Count > 0;
+
+    private static bool IsIdleGeneration(PowerNetInfo net) => net.Generators.Count > 0 && net.ConsumerCount == 0;
+
+    private static void AppendNetwork(StringBuilder sb, PowerNetInfo net)
+    {
+        sb.Append("  Network: makes ").Append(ToolText.Num(net.ProducedWatts)).Append(" W, needs ").Append(ToolText.Num(net.NeededWatts))
+          .Append(" W, stored ").Append(ToolText.Num(net.StoredEnergy));
+        if (IsIdleGeneration(net)) sb.Append("; NOTHING TO POWER, not wired to any device: ").Append(ToolText.Buildings(net.Generators));
+        if (net.Unpowered.Count > 0)
+            sb.Append(CultureInfo.InvariantCulture, $"; {net.Unpowered.Count} of {net.ConsumerCount} devices WITHOUT POWER: ").Append(ToolText.Buildings(net.Unpowered));
+        sb.Append('\n');
     }
 
     [AgentTool("get_colonist_wellbeing", ToolCategory.Observe, ToolRisk.Query)]

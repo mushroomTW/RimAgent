@@ -335,14 +335,47 @@ internal sealed partial class RimWorldGameWorld
 
     public PowerInfo GetPower()
     {
-        List<PowerNet> nets = [.. Map.powerNetManager.AllNetsListForReading];
+        // 只有導線的殘段沒有狀態可言；遺跡與其他派系的電網不是殖民地的問題。
+        List<PowerNet> nets = [.. Map.powerNetManager.AllNetsListForReading
+            .Where(n => n.powerComps.Any(IsPlayerOwned) || n.batteryComps.Any(IsPlayerOwned))];
         return new PowerInfo
         {
             NetworkCount = nets.Count,
-            NetWatts = nets.Sum(n => n.CurrentEnergyGainRate()),
-            StoredEnergy = nets.Sum(n => n.CurrentStoredEnergy())
+            // PowerNet.CurrentEnergyGainRate 的單位是每 tick 的瓦日，不是瓦。
+            NetWatts = nets.Sum(n => n.powerComps.Where(c => c.PowerOn).Sum(c => c.PowerOutput)),
+            StoredEnergy = nets.Sum(n => n.CurrentStoredEnergy()),
+            Networks = [.. nets.Select(DescribeNet)],
+            Disconnected = [.. Map.listerBuildings.allBuildingsColonist
+                .Select(b => b.GetComp<CompPowerTrader>())
+                .Where(c => c != null && c.PowerNet == null && IsConsumer(c) && WantsPower(c))
+                .Select(Placed)]
         };
     }
+
+    private static PowerNetInfo DescribeNet(PowerNet net)
+    {
+        List<CompPowerTrader> consumers = [.. net.powerComps.Where(IsConsumer)];
+        List<CompPowerTrader> wanting = [.. consumers.Where(WantsPower)];
+        return new PowerNetInfo
+        {
+            ProducedWatts = net.powerComps.Where(c => c.PowerOn).Sum(c => Math.Max(0f, c.PowerOutput)),
+            NeededWatts = wanting.Sum(c => Math.Max(0f, -c.PowerOutput)),
+            StoredEnergy = net.CurrentStoredEnergy(),
+            Generators = [.. net.powerComps.Where(c => c.Props.PowerConsumption < 0f).Select(Placed)],
+            ConsumerCount = consumers.Count,
+            Unpowered = [.. wanting.Where(c => !c.PowerOn).Select(Placed)]
+        };
+    }
+
+    private static bool IsPlayerOwned(CompPower comp) => comp.parent.Faction == Faction.OfPlayer;
+
+    private static bool IsConsumer(CompPowerTrader comp) => comp.Props.PowerConsumption > 0f;
+
+    private static bool WantsPower(CompPowerTrader comp) => FlickUtility.WantsToBeOn(comp.parent) && !comp.parent.IsBrokenDown();
+
+    private static PlacedBuilding Placed(CompPower comp) => new(comp.parent.Label, comp.parent.Position.x, comp.parent.Position.z);
+
+    public IBuildingLossWatch WatchBuildingLosses() => new BuildingLossWatch(Find.CurrentMap);
 
     public IReadOnlyList<ThreatInfo> GetThreats()
     {

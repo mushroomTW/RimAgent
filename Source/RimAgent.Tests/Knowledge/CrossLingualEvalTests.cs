@@ -133,9 +133,9 @@ public class CrossLingualEvalTests
         Task<string> SimulatedExpander(string q, CancellationToken _) =>
             Task.FromResult(expansionLookup.TryGetValue(q, out string exp) ? exp : q);
 
-        EvalMetrics schemeA = await EvaluateSchemeAsync("Scheme A (Query-side Expansion)", _englishOnlyIndex, WikiRetrievalMode.QueryExpansionOnly, SimulatedExpander, threshold: 0);
-        EvalMetrics schemeB = await EvaluateSchemeAsync("Scheme B (Bilingual Index Offline)", _bilingualIndex, WikiRetrievalMode.BilingualIndexOnly, expander: null, threshold: 0);
-        EvalMetrics schemeC = await EvaluateSchemeAsync("Scheme C (Hybrid: B primary + A fallback)", _bilingualIndex, WikiRetrievalMode.Hybrid, SimulatedExpander, threshold: WikiSag2Retriever.DefaultConfidenceThreshold);
+        EvalMetrics schemeA = await EvaluateWarmMedianAsync("Scheme A (Query-side Expansion)", _englishOnlyIndex, WikiRetrievalMode.QueryExpansionOnly, SimulatedExpander, threshold: 0);
+        EvalMetrics schemeB = await EvaluateWarmMedianAsync("Scheme B (Bilingual Index Offline)", _bilingualIndex, WikiRetrievalMode.BilingualIndexOnly, expander: null, threshold: 0);
+        EvalMetrics schemeC = await EvaluateWarmMedianAsync("Scheme C (Hybrid: B primary + A fallback)", _bilingualIndex, WikiRetrievalMode.Hybrid, SimulatedExpander, threshold: WikiSag2Retriever.DefaultConfidenceThreshold);
 
         await TestContext.Out.WriteLineAsync("=== 40-Question Cross-Lingual Retrieval Benchmark (Multi-Hop requires ALL targets via Judge-Expand) ===");
         foreach (EvalMetrics m in new[] { schemeA, schemeB, schemeC })
@@ -271,6 +271,22 @@ public class CrossLingualEvalTests
         }
         int rank = FindRank(docs, tc.ExpectedTitles[0]);
         return rank is > 0 and <= 5 ? (true, 1.0 / rank) : (false, 0.0);
+    }
+
+    /// <summary>單輪耗時含 JIT 與系統抖動，會在門檻上下浮動：先暖機一輪，再取五輪中耗時居中的那輪。</summary>
+    private static async Task<EvalMetrics> EvaluateWarmMedianAsync(
+        string label,
+        WikiBm25Index index,
+        WikiRetrievalMode mode,
+        Func<string, CancellationToken, Task<string>> expander,
+        double threshold)
+    {
+        const int Rounds = 5;
+        _ = await EvaluateSchemeAsync(label, index, mode, expander, threshold);
+        var rounds = new List<EvalMetrics>(Rounds);
+        for (int i = 0; i < Rounds; i++)
+            rounds.Add(await EvaluateSchemeAsync(label, index, mode, expander, threshold));
+        return rounds.OrderBy(m => m.AvgBm25Ms).ElementAt(Rounds / 2);
     }
 
     private static async Task<EvalMetrics> EvaluateSchemeAsync(

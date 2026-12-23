@@ -70,7 +70,7 @@ public sealed class TimeTools
     }
 
     [AgentTool("wait_for_time", ToolCategory.Time, ToolRisk.Safe, RequiresMap = false)]
-    [Description("Lets in-game time pass, then returns the colony overview. Needs an unpaused game. Stops early when ordered jobs finish, or on pause, map change, hostiles, downed/bleeding (non-surgery), fire, important letters, or player message.")]
+    [Description("Lets in-game time pass, then returns the colony overview and any player buildings destroyed meanwhile. Needs an unpaused game. Stops early when ordered jobs finish, or on pause, map change, hostiles, downed/bleeding (non-surgery), fire, important letters, or player message.")]
     public async Task<string> WaitForTime(
         [Description("In-game hours to wait, 1-24.")] int hours,
         CancellationToken cancellationToken)
@@ -91,6 +91,7 @@ public sealed class TimeTools
             return FormatFinishedEarly(hours, 0, finished) + "\n" + ObserveTools.FormatOverview(_world);
         }
 
+        using IBuildingLossWatch losses = _world.WatchBuildingLosses();
         int total = hours * TicksPerHour;
         int waited = 0;
         string? stopReason = null;
@@ -119,13 +120,16 @@ public sealed class TimeTools
 
         if (stopReason != null && waited == 0)
         {
-            return ToolText.Error($"cannot wait: {stopReason}. Unpause with set_time_speed first, or tell the player.");
+            return ToolText.Error($"cannot wait: {stopReason}. Unpause with set_time_speed first, or tell the player.") + FormatLosses(losses.Lost);
         }
         string head = stopReason == null
             ? string.Create(CultureInfo.InvariantCulture, $"Waited {hours} in-game hour(s).")
             : FormatFinishedEarly(hours, waited, stopReason);
-        return head + "\n" + ObserveTools.FormatOverview(_world);
+        return head + FormatLosses(losses.Lost) + "\n" + ObserveTools.FormatOverview(_world);
     }
+
+    private static string FormatLosses(IReadOnlyList<PlacedBuilding> lost) =>
+        lost.Count == 0 ? string.Empty : "\nBuildings destroyed while waiting: " + ToolText.Buildings(lost);
 
     private sealed record WaitBaseline(
         int HostilesBefore,
