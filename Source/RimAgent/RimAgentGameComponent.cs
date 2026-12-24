@@ -748,7 +748,8 @@ public partial class RimAgentGameComponent : GameComponent
     private static readonly Knowledge.WikiKnowledgeStore SharedWikiKnowledge = new(
         ResolveKnowledgeDirectories,
         enableWatch: true,
-        warn: message => Log.Warning("[RimAgent] " + message));
+        warn: message => Log.Warning("[RimAgent] " + message),
+        generated: ModKnowledgeSource.Knowledge);
 
     private static List<string> ResolveKnowledgeDirectories()
     {

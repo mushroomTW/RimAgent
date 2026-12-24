@@ -35,7 +35,7 @@ public sealed class WikiKnowledgeTools
     }
 
     [AgentTool("wiki_search", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
-    [Description("Search offline RimWorld Wiki & custom notes (EN/ZH) with SAG2 multi-hop retrieval.")]
+    [Description("Search offline RimWorld Wiki, custom notes and active mods' content (what modded things, factions, quests and mechanics are) with SAG2 multi-hop retrieval (EN/ZH). Stats and costs: lookup_def.")]
     public async Task<string> WikiSearchAsync(
         [Description("Query.")] string query,
         [Description("Max results (1-10).")] int topK = DefaultTopK,
@@ -57,7 +57,7 @@ public sealed class WikiKnowledgeTools
     }
 
     [AgentTool("wiki_read", ToolCategory.Observe, ToolRisk.Query, RequiresMap = false)]
-    [Description("Read a Wiki article or section by title/alias.")]
+    [Description("Read a Wiki article, mod entry or section by title/alias/defName.")]
     public string WikiRead(
         [Description("Title or alias.")] string title,
         [Description("Section heading.")] string section = "")
@@ -88,10 +88,10 @@ public sealed class WikiKnowledgeTools
 
     private WikiSag2Retriever? GetRetriever()
     {
-        if (_retriever != null) return _retriever;
+        // 每次都經過 GetIndex：切換語言後它會重建模組內容，索引實例不變。
         WikiBm25Index? index = _store?.GetIndex();
         if (index == null) return null;
-        _retriever = new WikiSag2Retriever(index, _chatClient, evidenceJudgeFactory: _judgeFactory);
+        _retriever ??= new WikiSag2Retriever(index, _chatClient, evidenceJudgeFactory: _judgeFactory);
         return _retriever;
     }
 

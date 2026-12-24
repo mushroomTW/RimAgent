@@ -41,6 +41,9 @@ public sealed class WikiDocument
 
     [JsonIgnore]
     public string SourcePath { get; init; } = string.Empty;
+
+    [JsonIgnore]
+    public bool IsModContent { get; init; }
 }
 
 public sealed class WikiKnowledgeBundle

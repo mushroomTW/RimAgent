@@ -11,10 +11,12 @@ public sealed class WikiKnowledgeStore : IDisposable
 {
     public const string DefaultRelativePath = "Knowledge/wiki_knowledge.json";
     public const string DefaultFolderName = "Knowledge";
+    private const string GeneratedSourceKey = "__generated__";
 
     private readonly Func<IReadOnlyList<string>> _sourcesProvider;
     private readonly bool _enableWatch;
     private readonly Action<string>? _warn;
+    private readonly GeneratedKnowledge? _generated;
     private readonly Lock _gate = new();
     private readonly HashSet<string> _indexedFiles = new(StringComparer.OrdinalIgnoreCase);
 
@@ -23,6 +25,7 @@ public sealed class WikiKnowledgeStore : IDisposable
     private WikiBm25Index? _index;
     private KnowledgeDirectoryWatcher? _watcher;
     private string _version = string.Empty;
+    private string? _generatedStamp;
 
     public WikiKnowledgeStore(Func<string?> pathProvider, Action<string>? warn = null)
         : this(() =>
@@ -42,11 +45,13 @@ public sealed class WikiKnowledgeStore : IDisposable
     public WikiKnowledgeStore(
         Func<IReadOnlyList<string>> sourcesProvider,
         bool enableWatch = true,
-        Action<string>? warn = null)
+        Action<string>? warn = null,
+        GeneratedKnowledge? generated = null)
     {
         _sourcesProvider = sourcesProvider ?? throw new ArgumentNullException(nameof(sourcesProvider));
         _enableWatch = enableWatch;
         _warn = warn;
+        _generated = generated;
     }
 
     public string Version
@@ -60,14 +65,9 @@ public sealed class WikiKnowledgeStore : IDisposable
 
     public WikiBm25Index? GetIndex()
     {
-        if (_loaded) return _index;
-        lock (_gate)
-        {
-            if (_loaded) return _index;
-            _index = LoadCore();
-            _loaded = true;
-            return _index;
-        }
+        EnsureLoaded();
+        RefreshGenerated();
+        return _index;
     }
 
     public void Dispose()
@@ -78,6 +78,43 @@ public sealed class WikiKnowledgeStore : IDisposable
             _disposed = true;
             _watcher?.Dispose();
             _watcher = null;
+        }
+    }
+
+    private void EnsureLoaded()
+    {
+        if (_loaded) return;
+        lock (_gate)
+        {
+            if (_loaded) return;
+            _index = LoadCore();
+            _loaded = true;
+        }
+    }
+
+    private void RefreshGenerated()
+    {
+        if (_generated == null) return;
+        string stamp = _generated.Stamp();
+        lock (_gate)
+        {
+            if (string.Equals(stamp, _generatedStamp, StringComparison.Ordinal)) return;
+            _index ??= new WikiBm25Index(includeBilingualFields: true);
+            _index.UpsertSource(GeneratedSourceKey, BuildGenerated(_generated));
+            _generatedStamp = stamp;
+        }
+    }
+
+    private IReadOnlyList<WikiDocument> BuildGenerated(GeneratedKnowledge generated)
+    {
+        try
+        {
+            return generated.Build();
+        }
+        catch (Exception ex)
+        {
+            _warn?.Invoke($"Mod content could not be indexed: {ex.GetType().Name}: {ex.Message}");
+            return [];
         }
     }
 

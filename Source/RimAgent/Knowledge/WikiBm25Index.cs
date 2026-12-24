@@ -36,7 +36,7 @@ public sealed class WikiBm25Index
     };
 
     private readonly record struct Posting(int BlockId, float WeightedTf);
-    private readonly record struct PhraseTarget(string Phrase, string CanonicalTitle);
+    private readonly record struct PhraseTarget(string Phrase, string CanonicalTitle, bool IsModContent);
 
     private readonly bool _includeBilingualFields;
     private readonly ReaderWriterLockSlim _lock = new(LockRecursionPolicy.NoRecursion);
@@ -283,9 +283,9 @@ public sealed class WikiBm25Index
     private Dictionary<string, int> CollectPhraseTitleHits(IReadOnlyList<WikiBlockHit> seedBlocks, HashSet<string> seedTitles)
     {
         var titleHits = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (WikiBlockHit hit in seedBlocks)
+        foreach (WikiBlock block in seedBlocks.Select(hit => hit.Block))
         {
-            string blockText = hit.Block.Text;
+            string blockText = block.Text;
             if (string.IsNullOrWhiteSpace(blockText)) continue;
             string foldedLowerText = " " + (ContainsCjk(blockText) ? ChineseScript.Fold(blockText) : blockText).ToLowerInvariant() + " ";
             var blockTokens = new HashSet<string>(Tokenize(blockText), StringComparer.Ordinal);
@@ -293,18 +293,20 @@ public sealed class WikiBm25Index
             foreach (string tok in blockTokens)
             {
                 if (!_phrasesByFirstToken.TryGetValue(tok, out List<PhraseTarget>? candidates)) continue;
-                CountMatchingPhrases(foldedLowerText, candidates, seedTitles, titleHits);
+                CountMatchingPhrases(foldedLowerText, candidates, linkToMods: block.Document.IsModContent, seedTitles, titleHits);
             }
         }
         return titleHits;
     }
 
     private static void CountMatchingPhrases(
-        string foldedLowerText, List<PhraseTarget> candidates,
+        string foldedLowerText, List<PhraseTarget> candidates, bool linkToMods,
         HashSet<string> seedTitles, Dictionary<string, int> titleHits)
     {
         foreach (PhraseTarget target in candidates)
         {
+            // 模組常用 charge、guard 這類通用詞當名稱；原版內文碰巧出現不代表在說那個模組。
+            if (target.IsModContent && !linkToMods) continue;
             if (seedTitles.Contains(target.CanonicalTitle)) continue;
             if (!ContainsWholePhrase(foldedLowerText, target.Phrase)) continue;
             ref int cnt = ref CollectionsMarshal.GetValueRefOrAddDefault(titleHits, target.CanonicalTitle, out _);
@@ -499,18 +501,18 @@ public sealed class WikiBm25Index
     private void RegisterDocumentKeysCore(WikiDocument doc, int overviewBlockId)
     {
         RegisterExactKeyCore(doc.Title, doc, overviewBlockId);
-        RegisterPhraseTargetCore(doc.Title, doc.Title);
+        RegisterPhraseTargetCore(doc.Title, doc);
         if (_includeBilingualFields)
         {
             foreach (string alias in doc.Aliases)
             {
                 RegisterExactKeyCore(alias, doc, overviewBlockId);
-                RegisterPhraseTargetCore(alias, doc.Title);
+                RegisterPhraseTargetCore(alias, doc);
             }
         }
     }
 
-    private void RegisterPhraseTargetCore(string phrase, string canonicalTitle)
+    private void RegisterPhraseTargetCore(string phrase, WikiDocument doc)
     {
         if (string.IsNullOrWhiteSpace(phrase)) return;
         bool isCjk = ContainsCjk(phrase);
@@ -525,7 +527,7 @@ public sealed class WikiBm25Index
 
         ref List<PhraseTarget>? list = ref CollectionsMarshal.GetValueRefOrAddDefault(_phrasesByFirstToken, tokens[0], out _);
         list ??= [];
-        var target = new PhraseTarget(foldedLower, canonicalTitle);
+        var target = new PhraseTarget(foldedLower, doc.Title, doc.IsModContent);
         if (!list.Contains(target))
             list.Add(target);
     }
@@ -534,6 +536,7 @@ public sealed class WikiBm25Index
     {
         string key = NormalizeExactKey(raw);
         if (key.Length == 0) return;
+        if (doc.IsModContent && _docByExactKey.TryGetValue(key, out WikiDocument? existing) && !existing.IsModContent) return;
         _docByExactKey[key] = doc;
         _overviewBlockByExactKey[key] = overviewBlockId;
     }
@@ -642,7 +645,7 @@ public sealed class WikiBm25Index
             char before = idx > 0 ? lowerPaddedText[idx - 1] : ' ';
             int afterIdx = idx + lowerPhrase.Length;
             char after = afterIdx < lowerPaddedText.Length ? lowerPaddedText[afterIdx] : ' ';
-            if (!IsAsciiAlphaNum(before) && !IsAsciiAlphaNum(after))
+            if (!IsWordChar(before) && !IsWordChar(after))
                 return true;
             idx = lowerPaddedText.IndexOf(lowerPhrase, idx + 1, StringComparison.Ordinal);
         }
@@ -654,7 +657,7 @@ public sealed class WikiBm25Index
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
         string folded = ChineseScript.Fold(raw).ToLowerInvariant();
         var sb = new StringBuilder(folded.Length);
-        foreach (char c in folded.Where(c => IsAsciiAlphaNum(c) || IsCjk(c)))
+        foreach (char c in folded.Where(c => IsWordChar(c) || IsUnspacedScript(c)))
             sb.Append(c);
         return sb.ToString();
     }
@@ -677,19 +680,19 @@ public sealed class WikiBm25Index
         while (i < len)
         {
             char c = folded[i];
-            if (IsAsciiAlphaNum(c))
-                ConsumeAsciiToken(folded, ref i, emit);
-            else if (IsCjk(c))
-                ConsumeCjkTokens(folded, ref i, emit);
+            if (IsWordChar(c))
+                ConsumeWordToken(folded, ref i, emit);
+            else if (IsUnspacedScript(c))
+                ConsumeBigramTokens(folded, ref i, emit);
             else
                 i++;
         }
     }
 
-    private static void ConsumeAsciiToken(string folded, ref int i, Action<string> emit)
+    private static void ConsumeWordToken(string folded, ref int i, Action<string> emit)
     {
         int start = i;
-        while (i < folded.Length && IsAsciiAlphaNum(folded[i])) i++;
+        while (i < folded.Length && IsWordChar(folded[i])) i++;
         int wordLen = i - start;
         if (wordLen < 2 && !char.IsDigit(folded[start])) return;
         string word = folded.Substring(start, wordLen).ToLowerInvariant();
@@ -698,10 +701,10 @@ public sealed class WikiBm25Index
             emit(word[..^1]);
     }
 
-    private static void ConsumeCjkTokens(string folded, ref int i, Action<string> emit)
+    private static void ConsumeBigramTokens(string folded, ref int i, Action<string> emit)
     {
         int start = i;
-        while (i < folded.Length && IsCjk(folded[i])) i++;
+        while (i < folded.Length && IsUnspacedScript(folded[i])) i++;
         if (i - start == 1)
         {
             emit(folded.Substring(start, 1));
@@ -711,8 +714,12 @@ public sealed class WikiBm25Index
             emit(folded.Substring(j, 2));
     }
 
-    private static bool IsAsciiAlphaNum(char c) =>
-        (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    private static bool IsWordChar(char c) =>
+        char.IsAsciiLetterOrDigit(c) || (c > '\u007F' && char.IsLetter(c) && !IsUnspacedScript(c));
+
+    /// <summary>漢字、假名與韓文以雙字切詞：前兩者沒有空格，韓文名詞後面會黏助詞。</summary>
+    private static bool IsUnspacedScript(char c) =>
+        IsCjk(c) || (c >= '\u3041' && c <= '\u30FF' && c != '\u30FB') || (c >= '\uAC00' && c <= '\uD7A3');
 
     private static bool IsCjk(char c) => c >= '\u4E00' && c <= '\u9FFF';
 }
