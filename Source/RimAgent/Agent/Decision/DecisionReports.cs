@@ -3,7 +3,7 @@ using System.Text;
 
 namespace RimAgent.Agent;
 
-/// <summary>System One 自己動手做過的事，下一句指令開頭交給主 LLM 一次讀完；只收改變世界的操作，分流、預載工具包、自主任務篩選這類只影響輸入的判斷不放進來。遊戲主線程寫入、會話送指令時讀取，所以上鎖。</summary>
+/// <summary>System One 自己動手做過的事，下一句指令開頭交給主 LLM 一次讀完；只收改變世界的操作，分流、自主任務篩選這類只影響輸入的判斷不放進來。遊戲主線程寫入、會話送指令時讀取，所以上鎖。</summary>
 public sealed class DecisionReports
 {
     /// <summary>最多留幾則；太久沒有指令時只留最新的。</summary>

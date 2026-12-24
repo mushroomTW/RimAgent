@@ -508,7 +508,6 @@ public sealed partial class ColonyAgentSession
             }
             Volatile.Write(ref _session, await _agent.CreateSessionAsync(cancellationToken).ConfigureAwait(false));
             _tokenUsage.Reset();
-            UnloadToolPacks();
             await RefreshTodosAsync(cancellationToken).ConfigureAwait(false);
             options = await BuildRunOptionsAsync(text, reasoningOverride, cancellationToken).ConfigureAwait(false);
             AgentResponse cleared = await RetryAsync("cleared").ConfigureAwait(false);
@@ -666,7 +665,7 @@ public sealed partial class ColonyAgentSession
         if (stats == null) return;
         try
         {
-            stats.Record(Transcript.Snapshot().Where(e => e.InstructionId == instructionId), ToolPacks.PackOf);
+            stats.Record(Transcript.Snapshot().Where(e => e.InstructionId == instructionId));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -715,7 +714,6 @@ public sealed partial class ColonyAgentSession
             _lastSnapshotStamp = null;
             ResetInstructionCaches();
             _registry.Outputs.Clear();
-            UnloadToolPacks();
             Transcript.Clear();
             Undo.Clear();
         }

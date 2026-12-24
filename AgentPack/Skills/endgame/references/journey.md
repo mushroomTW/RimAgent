@@ -1,7 +1,5 @@
 # Journey offer ending
 
-Gizmo and right-click tools: load_toolpack interact first.
-
 The offer arrives as a quest about 20 days into the game and is accepted on its own. Unlike the starship ending (`references/ship.md`), the ship already exists and nothing has to be researched.
 
 1. list_quests for the details; list_world_objects for the ship's tile.

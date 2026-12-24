@@ -101,16 +101,13 @@ public sealed partial class ColonyAgentSession
         public readonly int Count;
         /// <summary>數字由供應商回報的用量推回；否則為字元數估算。</summary>
         public readonly bool Exact;
-        /// <summary>還沒載入的工具包：不在這一輪送出的上下文裡，只顯示載入後會佔多少。</summary>
-        public readonly bool Deferred;
 
-        public ContextPart(string key, long tokens, int count = 0, bool exact = false, bool deferred = false)
+        public ContextPart(string key, long tokens, int count = 0, bool exact = false)
         {
             Key = key;
             Tokens = tokens;
             Count = count;
             Exact = exact;
-            Deferred = deferred;
         }
     }
 
@@ -118,18 +115,16 @@ public sealed partial class ColonyAgentSession
     public IReadOnlyList<ContextPart> GetContextBreakdown()
     {
         ToolPermissions permissions = _permissions();
-        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
         IReadOnlyList<AgentSubagent> subagents = permissions.Allows(ToolCategory.Agents)
             ? _subagents.Available(permissions)
             : [];
-        List<AITool> toolsList = BuildMainToolsList(selected, subagents);
+        List<AITool> toolsList = BuildMainToolsList(permissions, subagents);
 
         string? core = null;
         if (_instructions != null) core = _instructions();
         if (string.IsNullOrWhiteSpace(core)) core = AgentPromptComposer.FallbackPreamble;
         string? lessons = ToolUsage?.LessonsPrompt();
         if (!string.IsNullOrWhiteSpace(lessons)) core = core + "\n\n" + lessons;
-        string? packIndex = selected.Packs.Count > 0 ? ToolPackTools.Index(selected.Packs) : null;
         string? subagentText = subagents.Count > 0 ? SubagentTools.Instructions(subagents) : null;
         int subagentCount = subagents.Count;
         // 唯讀子代理經 AF 背景提供者送出工具與說明，另建一份來估算，不動進行中那句的提供者。
@@ -152,33 +147,26 @@ public sealed partial class ColonyAgentSession
         string? memory = permissions.Allows(ToolCategory.Memory) ? MemoryTools.FormatPrompt(_memory.Index) : null;
 
         long toolTokens = toolsList.Sum(EstimateToolTokens);
-        (long deferredTokens, int deferredPacks) = CountDeferredPacks(toolsList, selected);
         (HistoryTally user, HistoryTally assistant, HistoryTally calls, HistoryTally results, int userCount) = TryCountHistory();
 
         return
         [
             new ContextPart("SystemPrompt", EstimateTokens(core)),
             new ContextPart("Tools", toolTokens, toolsList.Count),
-            new ContextPart("ToolPacks", EstimateTokens(packIndex), selected.Packs.Count),
             new ContextPart("Subagents", EstimateTokens(subagentText), subagentCount),
             new ContextPart("Memory", EstimateTokens(memory)),
             user.ToPart("UserMessages", userCount),
             assistant.ToPart("AssistantMessages", 0),
             calls.ToPart("ToolCalls", calls.Items),
-            results.ToPart("ToolResults", 0),
-            new ContextPart("DeferredPacks", deferredTokens, deferredPacks, deferred: true)
+            results.ToPart("ToolResults", 0)
         ];
     }
 
-    private List<AITool> BuildMainToolsList(AgentToolRegistry.MainAgentTools selected, IReadOnlyList<AgentSubagent> subagents)
+    private List<AITool> BuildMainToolsList(ToolPermissions permissions, IReadOnlyList<AgentSubagent> subagents)
     {
-        // CA1859：宣告為 IEnumerable，僅供列舉；可變操作改用 toolsList。
-        IEnumerable<AITool> tools = selected.Advertised;
-        List<AITool> toolsList = new(tools);
+        var toolsList = new List<AITool>(_registry.Select(permissions));
         if (toolsList.Count > 0 && !_mainMenu) toolsList.Add(_scriptRunner);
-        if (selected.Packs.Count > 0) toolsList.Add(_toolPackLoader);
         if (subagents.Count > 0) toolsList.Add(_subagents.Function);
-        AppendLoadedPackTools(toolsList, selected, LoadedPacks());
         return toolsList;
     }
 
@@ -198,24 +186,6 @@ public sealed partial class ColonyAgentSession
         }
     }
 
-    private static (long Tokens, int Packs) CountDeferredPacks(List<AITool> tools, AgentToolRegistry.MainAgentTools selected)
-    {
-        var loaded = new HashSet<AITool>(tools);
-        var deferred = new HashSet<AITool>();
-        int deferredPacks = 0;
-        foreach (var pack in selected.PackTools.Values)
-        {
-            bool unloaded = false;
-            foreach (AITool tool in pack.Where(t => !loaded.Contains(t)))
-            {
-                unloaded = true;
-                deferred.Add(tool);
-            }
-            if (unloaded) deferredPacks++;
-        }
-        return (deferred.Sum(EstimateToolTokens), deferredPacks);
-    }
-
     private static long EstimateToolTokens(AITool tool)
     {
         long tokens = EstimateTokens(tool.Name) + EstimateTokens(tool.Description);
@@ -227,11 +197,11 @@ public sealed partial class ColonyAgentSession
     internal static IReadOnlyList<ContextPart> ReconcileParts(IReadOnlyList<ContextPart> parts, long? realTotal)
     {
         if (!realTotal.HasValue) return parts;
-        long exact = parts.Where(p => p.Exact && !p.Deferred).Sum(p => p.Tokens);
-        long estimated = parts.Where(p => !p.Exact && !p.Deferred).Sum(p => p.Tokens);
+        long exact = parts.Where(p => p.Exact).Sum(p => p.Tokens);
+        long estimated = parts.Where(p => !p.Exact).Sum(p => p.Tokens);
         if (estimated <= 0) return parts;
         double scale = Math.Max(0, realTotal.Value - exact) / (double)estimated;
-        return [.. parts.Select(p => p.Exact || p.Deferred ? p : new ContextPart(p.Key, (long)Math.Round(p.Tokens * scale, MidpointRounding.ToEven), p.Count))];
+        return [.. parts.Select(p => p.Exact ? p : new ContextPart(p.Key, (long)Math.Round(p.Tokens * scale, MidpointRounding.ToEven), p.Count))];
     }
 
     private sealed class HistoryTally
@@ -498,8 +468,6 @@ public sealed partial class ColonyAgentSession
             }
             provider.SetMessages(session, [.. after]);
             _tokenUsage.Reset();
-            // 展開紀錄多半已被摘要掉，包跟著收回，工具清單回到精簡狀態。
-            UnloadToolPacks();
             string summary = $"Context compacted: model history {before.Count} -> {after.Count} messages. Visible log kept.";
             AddNotice(summary);
             return summary;

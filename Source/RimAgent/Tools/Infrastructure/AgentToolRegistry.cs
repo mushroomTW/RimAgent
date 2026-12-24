@@ -63,7 +63,6 @@ public sealed class AgentToolRegistry
         public ToolCategory Category;
         public ToolRisk Risk;
         public required AITool Tool;
-        public string? Pack;
     }
 
     private readonly List<Entry> _tools = [];
@@ -96,11 +95,11 @@ public sealed class AgentToolRegistry
         _loopGuard = loopGuard;
         _activity = activity;
 
-        // 主選單工具少，開讀檔與畫面選項（list_pending_choices / choose_option）又是主選單的主要用途，不必先載入工具包。
+        // 主選單工具少，開讀檔與畫面選項（list_pending_choices / choose_option）又是主選單的主要用途。
         if (mainMenu)
         {
-            Register(new MainMenuSaveTools(world, gate), transcript, packable: false);
-            Register(new ChoiceTools(world, gate), transcript, packable: false);
+            Register(new MainMenuSaveTools(world, gate), transcript);
+            Register(new ChoiceTools(world, gate), transcript);
         }
         else
         {
@@ -109,7 +108,7 @@ public sealed class AgentToolRegistry
         }
         Register(new McpTools(mcp ?? new Mcp.McpManager(configPath: null), gate), transcript);
         Register(new WebSearchTools(useLocalSearch: useLocalSearch, searxngUrl: searxngUrl, gate: gate), transcript);
-        Register(wikiTools ?? new WikiKnowledgeTools(store: null), transcript, packable: false);
+        Register(wikiTools ?? new WikiKnowledgeTools(store: null), transcript);
         foreach (AIFunction function in MemoryTools.Create(memory ?? new AgentMemoryStore(), gate))
             Add(function, ToolCategory.Memory, MemoryTools.RiskOf(function.Name), transcript, requiresMap: false);
         if (skills != null)
@@ -167,34 +166,6 @@ public sealed class AgentToolRegistry
     public IList<AITool> Select(ToolPermissions permissions)
     {
         return [.. WithOutputReader(Allowed(permissions)).Select(t => t.Tool)];
-    }
-
-    internal sealed class MainAgentTools
-    {
-        public readonly List<AITool> Advertised = [];
-        public readonly Dictionary<string, List<AITool>> PackTools = new(StringComparer.Ordinal);
-        public IReadOnlyList<ToolPacks.Pack> Packs = [];
-    }
-
-    internal MainAgentTools SelectForMainAgent(ToolPermissions permissions)
-    {
-        var result = new MainAgentTools();
-        foreach (Entry t in WithOutputReader(Allowed(permissions)))
-        {
-            if (t.Pack != null)
-            {
-                if (!result.PackTools.TryGetValue(t.Pack, out List<AITool>? tools))
-                {
-                    tools = [];
-                    result.PackTools[t.Pack] = tools;
-                }
-                tools.Add(t.Tool);
-                continue;
-            }
-            result.Advertised.Add(t.Tool);
-        }
-        result.Packs = [.. ToolPacks.All.Where(p => result.PackTools.ContainsKey(p.Id))];
-        return result;
     }
 
     /// <summary>
@@ -288,7 +259,7 @@ public sealed class AgentToolRegistry
         return entry.Risk;
     }
 
-    private void Register(object target, AgentTranscript transcript, bool packable = true)
+    private void Register(object target, AgentTranscript transcript)
     {
         foreach (MethodInfo method in target.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance))
         {
@@ -299,18 +270,17 @@ public sealed class AgentToolRegistry
             // 建造工具在房型開關關掉時另給一段不提 layout 的說明。
             string? description = (target as BuildTools)?.DescriptionOverride(attribute.Name);
             AIFunction function = AIFunctionFactory.Create(method, target, attribute.Name, description, serializerOptions: null);
-            Add(function, attribute.Category, attribute.Risk, transcript, attribute.RequiresMap, packable);
+            Add(function, attribute.Category, attribute.Risk, transcript, attribute.RequiresMap);
         }
     }
 
-    private void Add(AIFunction function, ToolCategory category, ToolRisk risk, AgentTranscript transcript, bool requiresMap = true, bool packable = true)
+    private void Add(AIFunction function, ToolCategory category, ToolRisk risk, AgentTranscript transcript, bool requiresMap = true)
     {
         _tools.Add(new Entry
         {
             Name = function.Name,
             Category = category,
             Risk = risk,
-            Pack = packable ? ToolPacks.PackOf(function.Name, category) : null,
             Tool = new LoggingAIFunction(function, transcript, _world, category, risk, _gate, _classifier, Outputs, _interjections, activity: _activity, loopGuard: _loopGuard, requiresMap: requiresMap)
         });
     }

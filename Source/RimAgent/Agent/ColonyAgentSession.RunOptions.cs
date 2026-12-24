@@ -22,7 +22,6 @@ public sealed partial class ColonyAgentSession
         ReasoningLevel? effectiveReasoning = reasoningOverride;
         _tokenUsage.ResetModel();
 
-        PreloadFrequentToolPacks();
         DecisionRoute? route = null;
         if (ReasoningRouting && !reasoningOverride.HasValue)
         {
@@ -37,36 +36,6 @@ public sealed partial class ColonyAgentSession
         return CreateRunOptions(effectiveReasoning, PreferredModel);
     }
 
-    /// <summary>最近常用的工具包只在新會話／清除／壓縮／讀檔後的首句預載一次，避免對話中途改動工具清單打穿前綴快取。</summary>
-    private void PreloadFrequentToolPacks()
-    {
-        lock (_loadedPacks)
-        {
-            if (_packsPreloaded) return;
-            _packsPreloaded = true;
-        }
-        IReadOnlyList<string> frequent = ToolUsage?.FrequentPacks() ?? [];
-        if (frequent.Count == 0) return;
-        List<string> loaded = LoadedPacks();
-        List<string> added = [.. _registry.SelectForMainAgent(_permissions()).Packs
-            .Select(p => p.Id)
-            .Where(id => frequent.Contains(id, StringComparer.Ordinal) && !loaded.Contains(id, StringComparer.Ordinal))];
-        if (added.Count == 0) return;
-        lock (_loadedPacks)
-        {
-            foreach (string id in added.Where(id => !_loadedPacks.Contains(id, StringComparer.Ordinal)))
-            {
-                _loadedPacks.Add(id);
-            }
-        }
-        Transcript.Add(new TranscriptEntry
-        {
-            Kind = TranscriptKind.Notice,
-            Text = "Preloaded frequently used tool packs: " + string.Join(", ", added) + ".",
-            InstructionId = Transcript.CurrentInstructionId
-        });
-    }
-
     internal RimLLMChatOptions CreateRunOptions(ReasoningLevel? reasoningOverride = null)
     {
         return CreateRunOptions(reasoningOverride, PreferredModel);
@@ -75,23 +44,12 @@ public sealed partial class ColonyAgentSession
     internal RimLLMChatOptions CreateRunOptions(ReasoningLevel? reasoningOverride, string? modelToUse)
     {
         ToolPermissions permissions = _permissions();
-        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
-        // CA1859：宣告為 IEnumerable，僅供列舉；可變操作改用 toolsList。
-        IEnumerable<AITool> tools = selected.Advertised;
-        var toolsList = new List<AITool>(tools);
+        var toolsList = new List<AITool>(_registry.Select(permissions));
         if (toolsList.Count > 0 && !_mainMenu) toolsList.Add(_scriptRunner);
-        IReadOnlyList<ToolPacks.Pack> packs = selected.Packs;
-        if (packs.Count > 0) toolsList.Add(_toolPackLoader);
-        // 包內工具照常可執行、只是不公告；同樣受權限與模式過濾，每輪依當下設定重設。
-        _invoking?.AdditionalTools = [.. selected.PackTools.Values.SelectMany(t => t)];
         IReadOnlyList<AgentSubagent> subagents = permissions.Allows(ToolCategory.Agents)
             ? _subagents.Available(permissions)
             : [];
         if (subagents.Count > 0) toolsList.Add(_subagents.Function);
-        // 已展開的工具包交由 RunOptionsCapture 在 AF 提供者（todos、技能、背景代理）之後統一附加，確保與當輪 AddTools 順序一致。
-        List<AITool> loadedTools = [];
-        AppendLoadedPackTools(loadedTools, selected, LoadedPacks());
-        _runOptions.SetTrailingTools(loadedTools);
         _background = permissions.Allows(ToolCategory.Agents) ? _subagents.CreateBackgroundProvider(permissions) : null;
         int outputBudget = MaxOutputFor(modelToUse);
         var options = new RimLLMChatOptions
@@ -105,69 +63,16 @@ public sealed partial class ColonyAgentSession
         // 思考下限不能蓋過模型上限或視窗預留量，超過會被拒絕或擠爆視窗。
         options.MaxOutputTokens = Math.Min(options.MaxOutputTokens ?? outputBudget, outputBudget);
         ModelSlots.ApplyModel(options, modelToUse);
-        options.Instructions = ComposeRunInstructions(permissions, subagents, packs);
+        options.Instructions = ComposeRunInstructions(permissions, subagents);
         return options;
     }
 
-    private string LoadToolPack(string? pack)
-    {
-        ToolPermissions permissions = _permissions();
-        AgentToolRegistry.MainAgentTools selected = _registry.SelectForMainAgent(permissions);
-        IReadOnlyList<ToolPacks.Pack> available = selected.Packs;
-        string wanted = (pack ?? string.Empty).Trim();
-        ToolPacks.Pack? match = available.FirstOrDefault(p => string.Equals(p.Id, wanted, StringComparison.OrdinalIgnoreCase));
-        if (match == null)
-        {
-            return ToolText.Error("unknown or unavailable tool pack \"" + wanted + "\". Available: " +
-                (available.Count == 0 ? "none" : string.Join(", ", available.Select(p => p.Id))) + ".");
-        }
-        List<AITool> tools = selected.PackTools[match.Id];
-        lock (_loadedPacks)
-        {
-            if (!_loadedPacks.Contains(match.Id, StringComparer.Ordinal)) _loadedPacks.Add(match.Id);
-        }
-        _runOptions.AddTools(tools);
-        return "Loaded tool pack " + match.Id + ": " + string.Join(", ", tools.Select(t => t.Name)) +
-               ". These tools are available from your next step.";
-    }
-
-    private static void AppendLoadedPackTools(List<AITool> tools, AgentToolRegistry.MainAgentTools selected, IReadOnlyList<string> loadedPacks)
-    {
-        foreach (string id in loadedPacks)
-        {
-            if (!selected.PackTools.TryGetValue(id, out List<AITool>? packTools)) continue;
-            foreach (AITool tool in packTools.Where(t => !tools.Contains(t)))
-            {
-                tools.Add(tool);
-            }
-        }
-    }
-
-    private List<string> LoadedPacks()
-    {
-        lock (_loadedPacks) return [.. _loadedPacks];
-    }
-
-    private void UnloadToolPacks()
-    {
-        lock (_loadedPacks)
-        {
-            _loadedPacks.Clear();
-            _packsPreloaded = false;
-        }
-    }
-
-    private string ComposeRunInstructions(ToolPermissions permissions, IReadOnlyList<AgentSubagent> subagents, IReadOnlyList<ToolPacks.Pack> packs)
+    private string ComposeRunInstructions(ToolPermissions permissions, IReadOnlyList<AgentSubagent> subagents)
     {
         // 提示詞每句現組（agent 層不放 Instructions）：擴充包內容變更後下一句立即生效，不必重建會話。
         string? composed = _instructions?.Invoke();
         // 檔遺失時以一行保底代替，不拿空提示詞燒 API。
         string instructions = AppendRecapRule(string.IsNullOrWhiteSpace(composed) ? AgentPromptComposer.FallbackPreamble : composed);
-        if (packs.Count > 0)
-        {
-            // 包索引只隨權限與模式改變，展開與否不影響，放在易變的記憶索引之前。
-            instructions += "\n\n" + ToolPackTools.Index(packs);
-        }
         if (subagents.Count > 0)
         {
             // 子代理清單只在擴充包變更時改變，放在易變的記憶索引之前，保住前綴快取。

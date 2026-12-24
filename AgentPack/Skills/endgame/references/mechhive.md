@@ -1,7 +1,5 @@
 # Mechhive ending
 
-Gizmo and right-click tools: load_toolpack interact first.
-
 ## 1. Build a gravship
 
 - A grav engine comes from a quest (list_quests). A colonist inspects it first (its button in list_gizmos, targetId = the colonist); that unlocks the research and substructure. To move it, use its install or reinstall button with targetX and targetZ. Research BasicGravtech, then StandardGravtech and AdvancedGravtech (get_research_status).

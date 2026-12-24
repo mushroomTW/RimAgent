@@ -287,10 +287,8 @@
   <RimAgent.ContextPanel.NoteScaled>The total is the real count reported by the provider. Categories without ~ are exact, derived from provider usage; those with ~ are character-based estimates scaled to the remaining real total.</RimAgent.ContextPanel.NoteScaled>
   <RimAgent.ContextPanel.NoteEstimated>The provider has not reported tokens yet; categories marked ~ are character-based estimates.</RimAgent.ContextPanel.NoteEstimated>
   <RimAgent.ContextPanel.Part.Messages>Messages</RimAgent.ContextPanel.Part.Messages>
-  <RimAgent.ContextPanel.Part.DeferredPacks>Unloaded tool packs</RimAgent.ContextPanel.Part.DeferredPacks>
   <RimAgent.ContextPanel.Part.SystemPrompt>System prompt</RimAgent.ContextPanel.Part.SystemPrompt>
   <RimAgent.ContextPanel.Part.Tools>Tool definitions</RimAgent.ContextPanel.Part.Tools>
-  <RimAgent.ContextPanel.Part.ToolPacks>Tool pack index</RimAgent.ContextPanel.Part.ToolPacks>
   <RimAgent.ContextPanel.Part.Subagents>Subagents</RimAgent.ContextPanel.Part.Subagents>
   <RimAgent.ContextPanel.Part.Memory>Memory</RimAgent.ContextPanel.Part.Memory>
   <RimAgent.ContextPanel.Part.UserMessages>Player messages</RimAgent.ContextPanel.Part.UserMessages>

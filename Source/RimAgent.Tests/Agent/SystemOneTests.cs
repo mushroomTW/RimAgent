@@ -113,7 +113,7 @@ public class SystemOneTests
     }
 
     [Test]
-    public async Task ToolPacksAreNeverChosenByTheDecisionModel()
+    public async Task ToolListIsNeverChosenByTheDecisionModel()
     {
         var fake = new FakeDecisionService().ReplyAnswers(Answers(("combat", new DecisionAnswer { Probability = 0.9 })));
         var session = new ColonyAgentSession(new ScriptedChatClient(), new FakeGameWorld(),
@@ -121,7 +121,7 @@ public class SystemOneTests
 
         var options = await session.BuildRunOptionsAsync("draft everyone and fight the raiders");
 
-        Assert.That(fake.EvaluateCount, Is.EqualTo(0), "工具包由主模型用 load_toolpack 自己決定");
-        Assert.That(options.Tools.Select(t => t.Name), Does.Not.Contain("draft"));
+        Assert.That(fake.EvaluateCount, Is.EqualTo(0), "工具清單只看權限");
+        Assert.That(options.Tools.Select(t => t.Name), Does.Contain("draft"));
     }
 }

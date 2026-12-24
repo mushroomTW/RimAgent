@@ -5,7 +5,7 @@ description: RimWorld endings and victory paths (starship launch, journey to the
 
 # Endgame Victory Paths
 
-Use `read_skill_resource` with `skillName="endgame"` and the path for the matching ending below. All endings use gizmos or right-click menus, so call `load_toolpack interact` before interacting with ending buildings or quests.
+Use `read_skill_resource` with `skillName="endgame"` and the path for the matching ending below.
 
 | Resource | Expansion | When to read |
 | --- | --- | --- |

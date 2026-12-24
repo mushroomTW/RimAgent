@@ -287,10 +287,8 @@
   <RimAgent.ContextPanel.NoteScaled>總量是供應商回報的真實值。不帶 ~ 的類別是由供應商用量推回的精確值；帶 ~ 的依字元估算，再分攤剩餘的真實總量。</RimAgent.ContextPanel.NoteScaled>
   <RimAgent.ContextPanel.NoteEstimated>供應商尚未回報 token；帶 ~ 的類別是依字元估算的近似值。</RimAgent.ContextPanel.NoteEstimated>
   <RimAgent.ContextPanel.Part.Messages>訊息</RimAgent.ContextPanel.Part.Messages>
-  <RimAgent.ContextPanel.Part.DeferredPacks>未載入的工具包</RimAgent.ContextPanel.Part.DeferredPacks>
   <RimAgent.ContextPanel.Part.SystemPrompt>系統提示</RimAgent.ContextPanel.Part.SystemPrompt>
   <RimAgent.ContextPanel.Part.Tools>工具定義</RimAgent.ContextPanel.Part.Tools>
-  <RimAgent.ContextPanel.Part.ToolPacks>工具包索引</RimAgent.ContextPanel.Part.ToolPacks>
   <RimAgent.ContextPanel.Part.Subagents>子代理說明</RimAgent.ContextPanel.Part.Subagents>
   <RimAgent.ContextPanel.Part.Memory>記憶</RimAgent.ContextPanel.Part.Memory>
   <RimAgent.ContextPanel.Part.UserMessages>玩家訊息</RimAgent.ContextPanel.Part.UserMessages>

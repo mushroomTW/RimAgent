@@ -86,7 +86,7 @@ internal sealed class ScriptTools
                  "steps is a JSON array; each item is {\"tool\": name, \"args\": {...}} and may add \"for_each\": [{...}, ...] " +
                  "to repeat the tool once per object, each merged over args. Example: " +
                  Example + ". " +
-                 "Any tool you can call works, including tool pack tools. Stops at the first error unless continueOnError is true, " +
+                 "Any tool you can call works. Stops at the first error unless continueOnError is true, " +
                  "and always stops when an action needs the player's confirmation or the player sends a message. Max 30 calls. " +
                  "Use it for steps whose arguments you already know; check results before scripting steps that depend on them.")]
     public async Task<string> RunScript(
@@ -116,7 +116,25 @@ internal sealed class ScriptTools
         {
             sb.Append(" Stopped because ").Append(stopReason).Append("; ").Append(calls.Count - ran).Append(" not run.");
         }
+        // 單一步驟的結果已由工具自己截斷並存好原文；再截一次會切掉那段註記，還把殘缺版當成完整輸出存起來。
+        if (outcomes.Count == 1 && outcomes[0].Call.Function is LoggingAIFunction) return sb.ToString();
         return ToolOutputLimit.Apply(sb.ToString(), store: _outputs);
+    }
+
+    /// <summary>steps 的 schema 維持字串，但模型常直接送 JSON 陣列；MEAI 預設會丟 JsonException，整批都不執行。</summary>
+    public AIFunction CreateFunction() => AIFunctionFactory.Create(RunScript, new AIFunctionFactoryOptions
+    {
+        Name = ToolName,
+        ConfigureParameterBinding = parameter => string.Equals(parameter.Name, "steps", StringComparison.Ordinal)
+            ? new AIFunctionFactoryOptions.ParameterBindingOptions { BindParameter = (_, arguments) => StepsText(arguments) }
+            : default
+    });
+
+    private static string StepsText(AIFunctionArguments arguments)
+    {
+        if (!arguments.TryGetValue("steps", out object? value)) return string.Empty;
+        if (value is JsonElement { ValueKind: not JsonValueKind.String } json) return json.GetRawText();
+        return value?.ToString() ?? string.Empty;
     }
 
     private async Task<(List<StepOutcome> Outcomes, int Ok, int Failed, int Ran, string? StopReason)> ExecuteCallsAsync(
@@ -412,8 +430,25 @@ internal sealed class ScriptTools
             error = string.Create(CultureInfo.InvariantCulture, $"step {stepIndex}: {detail}");
             return false;
         }
+        // MEAI 會默默略過 schema 沒有的參數；拼錯的選填參數必須說出來。
+        if (UnknownArguments(function, arguments) is { Count: > 0 } unknown)
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"step {stepIndex}: unknown argument(s): {string.Join(", ", unknown)}. {function.Name} accepts: {AcceptedArguments(function)}.");
+            return false;
+        }
         error = null;
         return true;
+    }
+
+    private static string AcceptedArguments(AIFunction function) =>
+        function.JsonSchema.TryGetProperty("properties", out JsonElement properties)
+            ? string.Join(", ", properties.EnumerateObject().Select(p => p.Name))
+            : "no arguments";
+
+    private static List<string> UnknownArguments(AIFunction function, Dictionary<string, object?> arguments)
+    {
+        bool hasProperties = function.JsonSchema.TryGetProperty("properties", out JsonElement properties);
+        return [.. arguments.Keys.Where(name => !hasProperties || !properties.TryGetProperty(name, out _))];
     }
 
     /// <summary>引數保留 JsonElement（與模型直接呼叫時相同），交給 AIFunctionFactory 依參數型別轉換。</summary>

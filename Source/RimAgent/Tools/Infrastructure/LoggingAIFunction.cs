@@ -139,6 +139,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     {
         NormalizeRectangleStart(arguments);
         NormalizeNumberArguments(arguments);
+        NormalizeTextArguments(JsonSchema, arguments);
         var entry = new TranscriptEntry
         {
             Kind = TranscriptKind.Tool,
@@ -180,12 +181,15 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
         }
     }
 
+    private const string PropertiesKey = "properties";
+
     internal static string? ValidateArguments(AIFunction function, IDictionary<string, object?> arguments)
     {
         JsonElement schema = function.JsonSchema;
         NormalizeRectangleStart(schema, arguments);
         NormalizeNumberArguments(schema, arguments);
-        return MissingArguments(function.Name, schema, arguments) ?? TextForNumberArgument(schema, arguments);
+        NormalizeTextArguments(schema, arguments);
+        return MissingArguments(function.Name, schema, arguments) ?? TextForNumberArgument(schema, arguments) ?? StructureForTextArgument(schema, arguments);
     }
 
     /// <summary>有的工具矩形起點叫 x1、z1，有的叫 x、z，模型常混用；改成這個工具的名字。</summary>
@@ -193,7 +197,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
 
     private static void NormalizeRectangleStart(JsonElement schema, IDictionary<string, object?> arguments)
     {
-        if (!schema.TryGetProperty("properties", out JsonElement properties)) return;
+        if (!schema.TryGetProperty(PropertiesKey, out JsonElement properties)) return;
         foreach ((string name, string alias) in new[] { ("x", "x1"), ("z", "z1"), ("x1", "x"), ("z1", "z") })
         {
             if (!properties.TryGetProperty(name, out _) || properties.TryGetProperty(alias, out _) || arguments.ContainsKey(name)) continue;
@@ -217,7 +221,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
 
     private static void NormalizeNumberArguments(JsonElement schema, IDictionary<string, object?> arguments)
     {
-        if (!schema.TryGetProperty("properties", out JsonElement properties)) return;
+        if (!schema.TryGetProperty(PropertiesKey, out JsonElement properties)) return;
         foreach (string name in arguments.Keys.ToList())
         {
             if (!properties.TryGetProperty(name, out JsonElement property) || NumberType(property) is not { } type) continue;
@@ -232,7 +236,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
 
     private static string? TextForNumberArgument(JsonElement schema, IDictionary<string, object?> arguments)
     {
-        if (!schema.TryGetProperty("properties", out JsonElement properties)) return null;
+        if (!schema.TryGetProperty(PropertiesKey, out JsonElement properties)) return null;
         foreach ((string name, object? value) in arguments)
         {
             if (properties.TryGetProperty(name, out JsonElement property) && NumberType(property) != null && ArgumentText(value) is { } text)
@@ -241,6 +245,46 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
             }
         }
         return null;
+    }
+
+    /// <summary>模型常把 id 或名單直接寫成數字、陣列；MEAI 轉不成 string 時丟的 JsonException 不說是哪個參數。</summary>
+    private static void NormalizeTextArguments(JsonElement schema, IDictionary<string, object?> arguments)
+    {
+        if (!schema.TryGetProperty(PropertiesKey, out JsonElement properties)) return;
+        foreach (string name in arguments.Keys.ToList())
+        {
+            if (!properties.TryGetProperty(name, out JsonElement property) || !IsText(property)) continue;
+            if (arguments[name] is not JsonElement value) continue;
+            if (value.ValueKind == JsonValueKind.Number) arguments[name] = value.GetRawText();
+            else if (value.ValueKind is JsonValueKind.Array or JsonValueKind.Object && StructureAsText(property, value) is { } text) arguments[name] = text;
+        }
+    }
+
+    /// <summary>只在說明寫明格式時轉換：JSON 文字照原樣，清單用說明指定的分隔符；其餘回 null，交給後面回報錯誤。</summary>
+    private static string? StructureAsText(JsonElement property, JsonElement value)
+    {
+        string description = property.TryGetProperty("description", out JsonElement d) ? d.GetString() ?? string.Empty : string.Empty;
+        if (description.Contains('{', StringComparison.Ordinal)) return value.GetRawText();
+        if (value.ValueKind != JsonValueKind.Array || !value.EnumerateArray().All(IsScalar)) return null;
+        IEnumerable<string> values = value.EnumerateArray().Select(v => v.ToString());
+        if (description.Contains("semicolon", StringComparison.OrdinalIgnoreCase)) return string.Join("; ", values);
+        return description.Contains("comma", StringComparison.OrdinalIgnoreCase) ? string.Join(", ", values) : null;
+    }
+
+    private static string? StructureForTextArgument(JsonElement schema, IDictionary<string, object?> arguments)
+    {
+        if (!schema.TryGetProperty(PropertiesKey, out JsonElement properties)) return null;
+        string? name = arguments.Keys.FirstOrDefault(n => arguments[n] is JsonElement { ValueKind: JsonValueKind.Array or JsonValueKind.Object }
+            && properties.TryGetProperty(n, out JsonElement property) && IsText(property));
+        return name == null ? null : ToolText.Error($"{name} must be plain text, not a JSON array or object.");
+    }
+
+    private static bool IsScalar(JsonElement value) => value.ValueKind is JsonValueKind.String or JsonValueKind.Number;
+
+    private static bool IsText(JsonElement property)
+    {
+        if (!property.TryGetProperty("type", out JsonElement type)) return false;
+        return type.ValueKind == JsonValueKind.Array ? type.EnumerateArray().All(t => t.GetString() is "string" or "null") : type.ValueEquals("string");
     }
 
     private static string? NumberType(JsonElement property)
@@ -261,6 +305,7 @@ internal sealed partial class LoggingAIFunction : DelegatingAIFunction
     {
         if (MissingArguments(arguments) is { } missing) return missing;
         if (TextForNumberArgument(arguments) is { } mistyped) return mistyped;
+        if (StructureForTextArgument(JsonSchema, arguments) is { } structured) return structured;
         GateAction action = _gate?.Decide(_risk, Name, callKey, arguments, _classifier != null) ?? GateAction.Run;
         object? result = await ExecuteGateActionAsync(action, arguments, entry, callKey, batchVerdict, cancellationToken);
         return await ResolveInteractiveIfNeededAsync(arguments, entry, callKey, result, cancellationToken);

@@ -127,9 +127,8 @@ public class TradeToolsTests
         permissions.Set(ToolCategory.Trade, value: true);
         await session.SendAsync("two");
 
-        // 交易工具收在包裡：看包索引是否出現。
-        Assert.That(client.ReceivedOptions[0].Instructions ?? string.Empty, Does.Not.Contain("- trade:"));
-        Assert.That(client.ReceivedOptions[1].Instructions, Does.Contain("- trade:"));
+        Assert.That(client.ReceivedOptions[0].Tools.Select(t => t.Name), Does.Not.Contain("execute_trade"));
+        Assert.That(client.ReceivedOptions[1].Tools.Select(t => t.Name), Does.Contain("execute_trade"));
     }
 
     [Test]

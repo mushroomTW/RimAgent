@@ -1117,7 +1117,7 @@ public sealed partial class BenchmarkComponent : GameComponent
         try
         {
             session.Clear();
-            // 統計會跨題累積，後面的題目會多出預載的工具包與經驗提示，各題就不能比。
+            // 統計會跨題累積，後面的題目會多出經驗提示，各題就不能比。
             session.ToolUsage = new ToolUsageStats(path: null);
             Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
             snapshot = new BenchmarkSnapshot(map);

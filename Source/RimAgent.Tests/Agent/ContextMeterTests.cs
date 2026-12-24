@@ -89,44 +89,11 @@ public class ContextMeterTests
     }
 
     [Test]
-    public void ReconcileLeavesDeferredToolPacksOutOfTheTotal()
-    {
-        IReadOnlyList<ColonyAgentSession.ContextPart> parts =
-        [
-            new("SystemPrompt", 500),
-            new("DeferredPacks", 2000, count: 3, deferred: true)
-        ];
-        IReadOnlyList<ColonyAgentSession.ContextPart> shown = ColonyAgentSession.ReconcileParts(parts, 1000);
-        Assert.That(shown[0].Tokens, Is.EqualTo(1000));
-        Assert.That(shown[1].Tokens, Is.EqualTo(2000));
-    }
-
-    [Test]
-    public void BreakdownReportsUnloadedToolPacksSeparately()
-    {
-        ColonyAgentSession session = new(new ScriptedChatClient(), new FakeGameWorld(), () => ToolPermissions.All, 8) { PreferredModel = "Test:model" };
-        ColonyAgentSession.ContextPart deferred = session.GetContextBreakdown().Single(p => p.Key == "DeferredPacks");
-        Assert.That(deferred.Deferred, Is.True);
-        Assert.That(deferred.Count, Is.GreaterThan(0));
-        Assert.That(deferred.Tokens, Is.GreaterThan(0));
-    }
-
-    [Test]
-    public void AlwaysLoadedToolsStayWithinBudget()
+    public void ToolListStaysWithinBudget()
     {
         ColonyAgentSession session = new(new ScriptedChatClient(), new FakeGameWorld(), () => ToolPermissions.All, 8) { PreferredModel = "Test:model" };
         ColonyAgentSession.ContextPart tools = session.GetContextBreakdown().Single(p => p.Key == "Tools");
-        Assert.That(tools.Tokens, Is.LessThanOrEqualTo(5300), "常駐工具（含 TodoProvider）每次呼叫都要重送；低頻工具放進工具包、描述保持精簡");
-    }
-
-    [TestCase("set_work_priorities", ToolCategory.Work, "work")]
-    [TestCase("load_save", ToolCategory.Save, "save")]
-    [TestCase("accept_quest", ToolCategory.Observe, "progress")]
-    [TestCase("set_research", ToolCategory.Observe, "progress")]
-    [TestCase("check_ship_layout", ToolCategory.Observe, "progress")]
-    public void LowFrequencyToolsAreInPacks(string tool, ToolCategory category, string pack)
-    {
-        Assert.That(ToolPacks.PackOf(tool, category), Is.EqualTo(pack));
+        Assert.That(tools.Tokens, Is.LessThanOrEqualTo(14500), "全部工具（含 TodoProvider）每次呼叫都要重送，描述保持精簡");
     }
 
     [Test]

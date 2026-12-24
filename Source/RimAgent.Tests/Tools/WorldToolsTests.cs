@@ -492,7 +492,7 @@ public class WorldToolsTests
     }
 
     [Test]
-    public void RegistryPutsTheWorldToolsInTheTradeCategoryAndTradePack()
+    public void RegistryPutsTheWorldToolsInTheTradeCategory()
     {
         var registry = new AgentToolRegistry(_world, new AgentTranscript());
         var expected = new Dictionary<string, ToolRisk>
@@ -509,7 +509,6 @@ public class WorldToolsTests
             Assert.That(registry.RiskOf(pair.Key), Is.EqualTo(pair.Value), pair.Key);
             AgentToolDescriptor descriptor = registry.Descriptors.Single(d => d.Name == pair.Key);
             Assert.That(descriptor.Category, Is.EqualTo(ToolCategory.Trade), pair.Key);
-            Assert.That(ToolPacks.PackOf(pair.Key, descriptor.Category), Is.EqualTo("trade"), pair.Key);
         }
     }
 

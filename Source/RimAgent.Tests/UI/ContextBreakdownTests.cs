@@ -15,8 +15,8 @@ public class ContextBreakdownTests
 {
     private static readonly string[] _contextParts =
     [
-        "SystemPrompt", "Tools", "ToolPacks", "Subagents", "Memory",
-        "UserMessages", "AssistantMessages", "ToolCalls", "ToolResults", "DeferredPacks"
+        "SystemPrompt", "Tools", "Subagents", "Memory",
+        "UserMessages", "AssistantMessages", "ToolCalls", "ToolResults"
     ];
 
     [Test]

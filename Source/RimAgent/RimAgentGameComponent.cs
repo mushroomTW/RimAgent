@@ -824,7 +824,7 @@ public partial class RimAgentGameComponent : GameComponent
         session.SubagentExpansions = _expansions;
         session.SyncAutoCompact(settings.autoCompact, settings.autoCompactThreshold);
         session.InstructionTokenBudget = () => settings.instructionTokenLimitK * 1000L;
-        // 主選單的指令只碰得到少數工具，算進統計會扭曲遊戲中預載工具包的比例。
+        // 主選單的指令只碰得到少數工具，算進統計會扭曲遊戲中的工具使用比例。
         if (!_mainMenu) session.ToolUsage = SharedToolUsage.Value;
         session.RunLoggingEnabled = () => settings.recordRuns;
         session.RunLogs = SharedRunLogs.Value;

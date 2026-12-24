@@ -24,15 +24,13 @@ public partial class Window_Agent
         {
             ["SystemPrompt"] = new Color(0.90f, 0.55f, 0.20f),
             ["Tools"] = new Color(0.15f, 0.70f, 0.55f),
-            ["ToolPacks"] = new Color(0.55f, 0.80f, 0.35f),
             ["Subagents"] = new Color(0.75f, 0.50f, 0.90f),
             ["Memory"] = new Color(0.85f, 0.75f, 0.30f),
             ["UserMessages"] = new Color(0.35f, 0.60f, 0.95f),
             ["AssistantMessages"] = new Color(0.55f, 0.78f, 1f),
             ["ToolCalls"] = new Color(0.65f, 0.68f, 0.72f),
             ["ToolResults"] = new Color(0.45f, 0.48f, 0.52f),
-            ["Messages"] = new Color(0.35f, 0.60f, 0.95f),
-            ["DeferredPacks"] = new Color(0.32f, 0.34f, 0.38f)
+            ["Messages"] = new Color(0.35f, 0.60f, 0.95f)
         };
         private static readonly Color FreeColor = new(0.20f, 0.23f, 0.27f);
         internal static IEnumerable<string> PartKeys => PartColors.Keys;
@@ -48,7 +46,6 @@ public partial class Window_Agent
         private long _viewUsed;
         private List<ColonyAgentSession.ContextPart> _viewGrouped = [];
         private List<ColonyAgentSession.ContextPart> _viewMessages = [];
-        private List<ColonyAgentSession.ContextPart> _viewDeferred = [];
 
         // IMGUI 每幀會呼叫好幾次；只在明細或真實總數變了才重算。
         private void RefreshView(long? total)
@@ -56,12 +53,10 @@ public partial class Window_Agent
             if (ReferenceEquals(_viewSource, _parts) && _viewTotal == total) return;
             _viewSource = _parts;
             _viewTotal = total;
-            IReadOnlyList<ColonyAgentSession.ContextPart> all = ColonyAgentSession.ReconcileParts(_parts, total);
-            List<ColonyAgentSession.ContextPart> parts = [.. all.Where(p => !p.Deferred)];
+            List<ColonyAgentSession.ContextPart> parts = [.. ColonyAgentSession.ReconcileParts(_parts, total)];
             _viewUsed = parts.Sum(p => p.Tokens);
             _viewMessages = [.. parts.Where(p => MessageKeys.Contains(p.Key))];
             _viewGrouped = GroupMessages(parts, _viewMessages);
-            _viewDeferred = [.. all.Where(p => p.Deferred && p.Count > 0)];
         }
 
         public override Vector2 InitialSize => new(PanelWidth, 420f);
@@ -103,10 +98,6 @@ public partial class Window_Agent
             y = DrawUsageBar(y, width, _viewGrouped, used, window, status);
 
             y = DrawPartsDetail(y, width, _viewGrouped, _viewMessages, used, window);
-            foreach (ColonyAgentSession.ContextPart deferred in _viewDeferred)
-            {
-                y = DrawRow(RowRect(y, width), PartColors[deferred.Key], PartLabel(deferred), deferred.Tokens, window: null, exact: false);
-            }
 
             y = DrawTelemetrySection(y, width, status.Telemetry);
 

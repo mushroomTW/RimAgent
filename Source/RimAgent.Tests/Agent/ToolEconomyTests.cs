@@ -34,7 +34,7 @@ public class ToolUsageStatsTests
     {
         var stats = new ToolUsageStats(path: null);
 
-        stats.Record([Tool("lookup_def"), Tool("lookup_def", failed: true), Tool("build", cancelled: true)], ToolPacks.PackOf);
+        stats.Record([Tool("lookup_def"), Tool("lookup_def", failed: true), Tool("build", cancelled: true)]);
 
         Assert.That(stats.Instructions, Is.EqualTo(1));
         Assert.That(stats.Counter("lookup_def").Calls, Is.EqualTo(2));
@@ -48,7 +48,7 @@ public class ToolUsageStatsTests
         string path = Path.Combine(Path.GetTempPath(), "rimagent-usage-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            new ToolUsageStats(path).Record([Tool("build", failed: true, result: "木牆+門放不下"), Tool("build", args: "{\"x\":1}")], ToolPacks.PackOf);
+            new ToolUsageStats(path).Record([Tool("build", failed: true, result: "木牆+門放不下"), Tool("build", args: "{\"x\":1}")]);
             string json = File.ReadAllText(path);
             Assert.That(json, Does.Contain("木牆+門放不下").And.Not.Contain("\\u"));
         }
@@ -64,47 +64,13 @@ public class ToolUsageStatsTests
         string path = Path.Combine(Path.GetTempPath(), "rimagent-usage-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            new ToolUsageStats(path).Record([Tool("get_colonists")], ToolPacks.PackOf);
+            new ToolUsageStats(path).Record([Tool("get_colonists")]);
             Assert.That(new ToolUsageStats(path).Counter("get_colonists").Calls, Is.EqualTo(1));
         }
         finally
         {
             File.Delete(path);
         }
-    }
-
-    [Test]
-    public void PacksUsedInHalfOfRecentInstructionsArePreloaded()
-    {
-        var stats = new ToolUsageStats(path: null);
-        for (int i = 0; i < ToolUsageStats.MinRecentForPreload - 1; i++)
-        {
-            stats.Record(i % 2 == 0 ? [Tool("set_medical_care", category: ToolCategory.Medical)] : [Tool("get_colonists")], ToolPacks.PackOf);
-        }
-        Assert.That(stats.FrequentPacks(), Is.Empty, "too few instructions to judge");
-
-        stats.Record([Tool("get_colonists", category: ToolCategory.Combat)], ToolPacks.PackOf);
-
-        Assert.That(stats.FrequentPacks(), Is.EqualTo((string[])["medical"]));
-    }
-
-    [Test]
-    public void SubagentToolsAndToolFreeInstructionsDoNotDrivePreload()
-    {
-        var stats = new ToolUsageStats(path: null);
-        for (int i = 0; i < ToolUsageStats.RecentWindow; i++)
-        {
-            stats.Record([Tool("set_medical_care", category: ToolCategory.Medical, agent: "medic"), Tool("get_colonists")], ToolPacks.PackOf);
-        }
-        Assert.That(stats.FrequentPacks(), Is.Empty, "packs only apply to the main agent");
-
-        var chatty = new ToolUsageStats(path: null);
-        for (int i = 0; i < ToolUsageStats.MinRecentForPreload; i++)
-        {
-            chatty.Record([Tool("set_medical_care", category: ToolCategory.Medical)], ToolPacks.PackOf);
-            chatty.Record([], ToolPacks.PackOf);
-        }
-        Assert.That(chatty.FrequentPacks(), Is.EqualTo((string[])["medical"]), "instructions without tool calls do not dilute the share");
     }
 
     [Test]
@@ -116,10 +82,10 @@ public class ToolUsageStatsTests
             Tool("lookup_def", failed: true, result: "no def named 'Wall 3'", args: "{\"name\":\"Wall\"}"),
             Tool("lookup_def", args: "{\"name\":\"Wall\",\"type\":\"ThingDef\"}"),
         ];
-        for (int i = 0; i < ToolUsageStats.LessonConfirmations - 1; i++) stats.Record(instruction, ToolPacks.PackOf);
+        for (int i = 0; i < ToolUsageStats.LessonConfirmations - 1; i++) stats.Record(instruction);
         Assert.That(stats.LessonsPrompt(), Is.Null);
 
-        stats.Record(instruction, ToolPacks.PackOf);
+        stats.Record(instruction);
 
         string prompt = stats.LessonsPrompt();
         Assert.That(prompt, Does.Contain("lookup_def"));
@@ -131,7 +97,7 @@ public class ToolUsageStatsTests
     public void FailureWithoutLaterSuccessIsNotALesson()
     {
         var stats = new ToolUsageStats(path: null);
-        for (int i = 0; i < 5; i++) stats.Record([Tool("build", failed: true, result: "blocked")], ToolPacks.PackOf);
+        for (int i = 0; i < 5; i++) stats.Record([Tool("build", failed: true, result: "blocked")]);
         Assert.That(stats.LessonsPrompt(), Is.Null);
     }
 
@@ -140,12 +106,31 @@ public class ToolUsageStatsTests
     {
         var stats = new ToolUsageStats(path: null);
         TranscriptEntry[] learned = [Tool("lookup_def", failed: true, result: "bad"), Tool("lookup_def")];
-        for (int i = 0; i < ToolUsageStats.LessonConfirmations; i++) stats.Record(learned, ToolPacks.PackOf);
+        for (int i = 0; i < ToolUsageStats.LessonConfirmations; i++) stats.Record(learned);
         Assert.That(stats.LessonsPrompt(), Is.Not.Null);
 
-        for (int i = 0; i < ToolUsageStats.LessonRetireRecurrences; i++) stats.Record([Tool("lookup_def", failed: true, result: "bad")], ToolPacks.PackOf);
+        for (int i = 0; i < ToolUsageStats.LessonRetireRecurrences; i++) stats.Record([Tool("lookup_def", failed: true, result: "bad")]);
 
         Assert.That(stats.LessonsPrompt(), Is.Null);
+    }
+
+    [Test]
+    public void LessonsAboutTheRemovedPackLoaderAreDroppedOnLoad()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "rimagent-usage-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var old = new ToolUsageStats(path);
+            TranscriptEntry[] loader = [Tool("load_toolpack", failed: true, result: "unknown pack"), Tool("load_toolpack")];
+            TranscriptEntry[] lookup = [Tool("lookup_def", failed: true, result: "bad"), Tool("lookup_def")];
+            for (int i = 0; i < ToolUsageStats.LessonConfirmations; i++) old.Record([.. loader, .. lookup]);
+
+            Assert.That(new ToolUsageStats(path).LessonsPrompt(), Does.Contain("lookup_def").And.Not.Contain("load_toolpack"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Test]
@@ -153,7 +138,7 @@ public class ToolUsageStatsTests
     {
         var stats = new ToolUsageStats(path: null);
         TranscriptEntry[] sub = [Tool("lookup_def", failed: true, result: "bad", agent: "scout"), Tool("lookup_def", agent: "scout")];
-        for (int i = 0; i < 4; i++) stats.Record(sub, ToolPacks.PackOf);
+        for (int i = 0; i < 4; i++) stats.Record(sub);
         Assert.That(stats.LessonsPrompt(), Is.Null);
     }
 }
@@ -241,13 +226,6 @@ public class FailureLoopGuardTests
     }
 
     [Test]
-    public void InteractToolsAreInAPack()
-    {
-        foreach (string name in new[] { "list_gizmos", "use_gizmo", "list_right_click_menu", "use_right_click_option" })
-            Assert.That(ToolPacks.PackOf(name, ToolCategory.Build), Is.EqualTo("interact"), name);
-    }
-
-    [Test]
     public async Task MissingArgumentsAreAllNamedInsteadOfThrowing()
     {
         AIFunction inner = AIFunctionFactory.Create((string caravan, string option, string note = "") => caravan + option + note, "send_caravan");
@@ -255,6 +233,21 @@ public class FailureLoopGuardTests
         object result = await tool.InvokeAsync(new AIFunctionArguments());
         Assert.That(result.ToString(), Does.StartWith("Error: missing argument(s): caravan, option."));
     }
+    [Test]
+    public async Task StructureForPlainTextIsNamedBeforeAskingForConfirmation()
+    {
+        bool ran = false;
+        AIFunction inner = AIFunctionFactory.Create((string content) => { ran = true; return content; }, "write_note");
+        var gate = new ConfirmationGate(() => AgentMode.Confirm);
+        var tool = new LoggingAIFunction(inner, new AgentTranscript(), new FakeGameWorld(), ToolCategory.Observe, ToolRisk.Confirm, gate);
+        System.Text.Json.JsonElement list = System.Text.Json.JsonDocument.Parse("[\"a\",\"b\"]").RootElement;
+
+        object result = await tool.InvokeAsync(new AIFunctionArguments { ["content"] = list });
+
+        Assert.That(result.ToString(), Does.StartWith("Error: content must be plain text"));
+        Assert.That(ran, Is.False);
+    }
+
     [Test]
     public async Task IdArgumentWrittenAsListedTextIsReadAsANumber()
     {

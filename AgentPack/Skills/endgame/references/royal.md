@@ -1,7 +1,5 @@
 # Royal ascent ending
 
-Gizmo and right-click tools: load_toolpack interact first.
-
 ## 1. Title first
 
 The offer comes from about day 35 and repeats about every 22 days, but needs a colonist titled Count or higher.

@@ -366,7 +366,7 @@ public partial class SubagentTests
     }
 
     [Test]
-    public void HiddenToolsAreGoneForMainAgentScriptsAndSubagents()
+    public void HiddenToolsAreGoneForMainAgentAndSubagents()
     {
         var registry = new AgentToolRegistry(_world, new AgentTranscript());
         var permissions = new ToolPermissions { Hidden = new HashSet<string>(System.StringComparer.Ordinal) { "inspect_area" } };
@@ -374,7 +374,6 @@ public partial class SubagentTests
 
         IEnumerable<AITool>[] lists =
         [
-            registry.SelectForMainAgent(permissions).Advertised,
             registry.Select(permissions),
             registry.SelectForSubagent(permissions, [ToolCategory.Observe], readOnly: true)
         ];

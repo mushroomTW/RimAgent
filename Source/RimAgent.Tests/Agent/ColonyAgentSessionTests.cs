@@ -123,9 +123,8 @@ public class ColonyAgentSessionTests
         ChatOptions options = _client.ReceivedOptions[0];
         List<string> names = [.. options.Tools.OfType<AIFunction>().Select(t => t.Name)];
         Assert.That(names, Does.Contain("get_colony_overview"));
-        Assert.That(options.Instructions, Does.Contain("- work:"), "工作類放在工具包，由索引提供");
+        Assert.That(names, Does.Contain("set_work_priorities"));
         Assert.That(names, Does.Not.Contain("designate_area").And.Not.Contain("draft"));
-        Assert.That(options.Instructions, Does.Not.Contain("- combat:"));
         Assert.That(names, Does.Contain(ScriptTools.ToolName), "主 Agent 有可用工具時一併提供 run_script");
         Assert.That(options.ToolMode, Is.EqualTo(ChatToolMode.Auto));
     }

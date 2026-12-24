@@ -137,13 +137,12 @@ public sealed partial class ColonyAgentSession
 
     private sealed record ModelExchange(IReadOnlyList<ChatMessage> Sent, ChatOptions? Options, ChatResponse Response);
 
-    /// <summary>記下工具迴圈最近一步實際使用的 ChatOptions；掛在迴圈內側，因為迴圈可能中途換成複本（ConversationId 改變、最後一輪剝除工具）。load_toolpack 靠它改 options.Tools，迴圈下一步重讀（或複製）後新清單才生效。</summary>
+    /// <summary>記下工具迴圈最近一步實際使用的 ChatOptions；掛在迴圈內側，因為迴圈可能中途換成複本（ConversationId 改變、最後一輪剝除工具）。</summary>
     private sealed class RunOptionsCapture : DelegatingChatClient
     {
         private readonly Action<int, ChatResponse> _responseObserved;
         private readonly ConcurrentDictionary<string, object?> _results = new(StringComparer.Ordinal);
         private ChatResponse? _lastResponse;
-        private ChatOptions? _current;
         private List<ChatMessage>? _lastRequest;
         private int _steps;
 
@@ -201,8 +200,6 @@ public sealed partial class ColonyAgentSession
             CancellationToken cancellationToken = default)
         {
             List<ChatMessage> sent = [.. messages];
-            AppendTrailingTools(options);
-            Volatile.Write(ref _current, options);
             Volatile.Write(ref _lastRequest, sent);
             Volatile.Write(ref _lastResponse, null);
             _results.Clear();
@@ -210,38 +207,6 @@ public sealed partial class ColonyAgentSession
             Volatile.Write(ref _lastResponse, response);
             _responseObserved(Interlocked.Increment(ref _steps), response);
             return response;
-        }
-
-        private readonly Lock _toolsLock = new();
-        private IReadOnlyList<AITool> _trailingTools = [];
-
-        public void SetTrailingTools(IReadOnlyList<AITool> tools)
-        {
-            lock (_toolsLock) _trailingTools = tools;
-        }
-
-        private void AppendTrailingTools(ChatOptions? options)
-        {
-            if (options?.Tools is not { Count: > 0 }) return;
-            lock (_toolsLock)
-            {
-                if (_trailingTools.Count == 0) return;
-                var list = new List<AITool>(options.Tools);
-                list.AddRange(_trailingTools.Except(list));
-                options.Tools = list;
-            }
-        }
-
-        public void AddTools(IEnumerable<AITool> tools)
-        {
-            lock (_toolsLock)
-            {
-                ChatOptions? options = Volatile.Read(ref _current);
-                if (options == null) return;
-                var list = new List<AITool>(options.Tools ?? Array.Empty<AITool>());
-                list.AddRange(tools.Except(list));
-                options.Tools = list;
-            }
         }
     }
 

@@ -353,21 +353,6 @@ public class RunReliabilityTests
     }
 
     [Test]
-    public async Task LoadToolpackExposesNewToolsInNextStepOfSameInstruction()
-    {
-        _client.CallTool(ToolPackTools.ToolName, new { pack = "combat" })
-               .Reply("Combat pack loaded.");
-        var session = new ColonyAgentSession(_client, _world, () => ToolPermissions.All, 8, () => AgentMode.Autonomous);
-
-        await session.SendAsync("prepare for raid");
-
-        List<string> step0 = [.. _client.ReceivedOptions[0].Tools.OfType<AIFunction>().Select(t => t.Name)];
-        List<string> step1 = [.. _client.ReceivedOptions[1].Tools.OfType<AIFunction>().Select(t => t.Name)];
-        Assert.That(step0, Does.Not.Contain("draft"));
-        Assert.That(step1, Does.Contain("draft"), "RunOptionsCapture 須位於工具迴圈內側，讓動態載入的工具在同句下一步立即生效");
-    }
-
-    [Test]
     public async Task ToolScreenshotAttachesOnNextStepWithoutMutatingStoredHistory()
     {
         byte[] image = [1, 2, 3];

@@ -141,10 +141,9 @@ public class MapOverviewToolsTests
     }
 
     [Test]
-    public void ToolIsAResidentQueryInTheObserveCategory()
+    public void ToolIsAQuery()
     {
         var registry = new AgentToolRegistry(new FakeGameWorld(), new AgentTranscript());
         Assert.That(registry.RiskOf("get_map_overview"), Is.EqualTo(ToolRisk.Query));
-        Assert.That(ToolPacks.PackOf("get_map_overview", ToolCategory.Observe), Is.Null, "觀察類工具常駐，不放進工具包");
     }
 }

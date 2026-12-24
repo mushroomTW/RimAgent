@@ -742,13 +742,12 @@ public class BuildToolsTests
     }
 
     [Test]
-    public void LookupIsAnAlwaysLoadedQueryTool()
+    public void LookupIsAQueryTool()
     {
         var registry = new AgentToolRegistry(_world, new AgentTranscript());
 
         Assert.That(registry.RiskOf("lookup_def"), Is.EqualTo(ToolRisk.Query));
         Assert.That(registry.Descriptors.Single(d => d.Name == "lookup_def").Category, Is.EqualTo(ToolCategory.Observe));
-        Assert.That(ToolPacks.PackOf("lookup_def", ToolCategory.Observe), Is.Null);
         Assert.That(registry.Descriptors.Any(d => d.Name == "get_building_info"), Is.False);
     }
 

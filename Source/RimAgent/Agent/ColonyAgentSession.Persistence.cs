@@ -44,7 +44,6 @@ public sealed partial class ColonyAgentSession
         Volatile.Write(ref _saveSnapshot, normalized);
         Volatile.Write(ref _session, null);
         _registry.Outputs.Clear();
-        UnloadToolPacks();
         Volatile.Write(ref _todoSnapshot, ReadSavedTodos(normalized));
     }
 

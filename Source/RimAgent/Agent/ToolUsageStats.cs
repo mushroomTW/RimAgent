@@ -11,9 +11,9 @@ using RimAgent.Tools;
 namespace RimAgent.Agent;
 
 /// <summary>
-/// 跨存檔的工具使用統計，存在 <c>SaveData/RimAgent/tool-usage.json</c>：每個工具的呼叫與失敗次數、最近幾句用到的工具包，
-/// 以及從「同一句裡先失敗、後成功」學到的經驗。經驗與預載的門檻參照 TokenEconomizer（microsoft/TokenEconomizer）：
-/// 三次確認才採用、之後又犯三次就撤下；工具包在最近的指令中至少一半用到才預載。
+/// 跨存檔的工具使用統計，存在 <c>SaveData/RimAgent/tool-usage.json</c>：每個工具的呼叫與失敗次數，
+/// 以及從「同一句裡先失敗、後成功」學到的經驗。經驗的門檻參照 TokenEconomizer（microsoft/TokenEconomizer）：
+/// 三次確認才採用、之後又犯三次就撤下。
 /// 每句指令結束時在背景寫入，所以上鎖。
 /// </summary>
 public sealed partial class ToolUsageStats
@@ -22,9 +22,6 @@ public sealed partial class ToolUsageStats
     public const int LessonConfirmations = 3;
     public const int LessonRetireRecurrences = 3;
     public const int MaxLessons = 8;
-    public const int RecentWindow = 20;
-    public const int MinRecentForPreload = 10;
-    public const double PreloadShare = 0.5;
     private const int MaxSignatureChars = 160;
     private const int MaxArgumentChars = 160;
 
@@ -39,6 +36,8 @@ public sealed partial class ToolUsageStats
     {
         _path = path;
         _data = Load(path);
+        // 舊統計檔可能留有已移除工具的經驗；那個工具不會再有失敗紀錄，撤下機制碰不到它。
+        _data.Lessons.RemoveAll(l => string.Equals(l.Tool, "load_toolpack", StringComparison.Ordinal));
     }
 
     public int Instructions
@@ -54,15 +53,13 @@ public sealed partial class ToolUsageStats
         lock (_lock) return _data.Tools.TryGetValue(tool, out ToolCounter? c) ? c : null;
     }
 
-    public void Record(IEnumerable<TranscriptEntry> entries, Func<string, ToolCategory, string?> packOf)
+    public void Record(IEnumerable<TranscriptEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(packOf);
         List<TranscriptEntry> tools = [.. entries.Where(e => e.Kind == TranscriptKind.Tool && !string.IsNullOrEmpty(e.ToolName))];
         lock (_lock)
         {
             _data.Instructions++;
-            var packs = new SortedSet<string>(StringComparer.Ordinal);
             foreach (TranscriptEntry e in tools)
             {
                 if (!_data.Tools.TryGetValue(e.ToolName, out ToolCounter? counter))
@@ -75,34 +72,10 @@ public sealed partial class ToolUsageStats
                 else if (e.Failed) counter.Failures++;
                 counter.LastUsedUtc = DateTime.UtcNow;
             }
-            // 工具包只套用在主 Agent；沒有呼叫任何工具的指令（純問答、供應商錯誤）不算，免得稀釋預載的比例。
             List<TranscriptEntry> mainAgent = [.. tools.Where(e => e.Agent.Length == 0)];
-            if (mainAgent.Count > 0)
-            {
-                foreach (TranscriptEntry e in mainAgent)
-                {
-                    string? pack = packOf(e.ToolName, e.ToolCategory);
-                    if (pack != null) packs.Add(pack);
-                }
-                _data.RecentPacks.Add([.. packs]);
-                if (_data.RecentPacks.Count > RecentWindow) _data.RecentPacks.RemoveRange(0, _data.RecentPacks.Count - RecentWindow);
-            }
             LearnFromFailures(mainAgent);
         }
         Save();
-    }
-
-    public IReadOnlyList<string> FrequentPacks()
-    {
-        lock (_lock)
-        {
-            List<List<string>> recent = _data.RecentPacks;
-            if (recent.Count < MinRecentForPreload) return [];
-            return [.. recent.SelectMany(p => p).GroupBy(p => p, StringComparer.Ordinal)
-                .Where(g => g.Count() >= recent.Count * PreloadShare)
-                .Select(g => g.Key)
-                .Order(StringComparer.Ordinal)];
-        }
     }
 
     public string? LessonsPrompt()
@@ -232,7 +205,6 @@ public sealed partial class ToolUsageStats
     {
         public int Instructions { get; set; }
         public Dictionary<string, ToolCounter> Tools { get; set; } = new(StringComparer.Ordinal);
-        public List<List<string>> RecentPacks { get; set; } = [];
         public List<ToolLesson> Lessons { get; set; } = [];
     }
 

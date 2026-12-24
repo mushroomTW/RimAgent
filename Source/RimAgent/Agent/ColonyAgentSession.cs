@@ -44,14 +44,10 @@ public sealed partial class ColonyAgentSession
     private string? _loopGoalMarker;
     private readonly RunOptionsCapture _runOptions;
     private readonly FunctionInvokingChatClient? _invoking;
-    private readonly AIFunction _toolPackLoader;
     /// <summary>run_script：一步依序執行多個工具呼叫；只給主 Agent。</summary>
     private readonly AIFunction _scriptRunner;
     private readonly bool _mainMenu;
     private readonly ImageAttachingChatClient _images;
-    /// <summary>本段對話展開過的工具包；清除對話、讀檔或手動壓縮時重置。工具（主線程）與組請求（背景）都會碰，所以上鎖。</summary>
-    private readonly List<string> _loadedPacks = [];
-    private bool _packsPreloaded;
 #pragma warning disable MAAI001 // 同建構式：AF 1.21 壓縮 API 評估中，鎖定版本並以回歸測試保護。
     private readonly CompactionProvider _compaction;
 #pragma warning restore MAAI001
@@ -177,7 +173,6 @@ public sealed partial class ColonyAgentSession
         var invokingClient = _runOptions.AsMainThreadFunctionInvokingClient(options.MaxSteps);
         _invoking = invokingClient as FunctionInvokingChatClient;
         if (_invoking != null) _runOptions.RecordToolResults(_invoking);
-        _toolPackLoader = CreateToolPackLoader(world);
         _scriptRunner = CreateScriptRunner();
         _suggester = innerClient;
         _summarizer = new ModelSlotChatClient(innerClient, options.Routing?.CompactModel, options.Routing?.CompactReasoning);
@@ -321,21 +316,11 @@ public sealed partial class ColonyAgentSession
     }
 #pragma warning restore MAAI001
 
-    /// <summary>經行動紀錄包裝：展開會出現在對話裡，也能順帶送達玩家插話；不碰遊戲世界，不扣自主模式的工具額度。</summary>
-    private LoggingAIFunction CreateToolPackLoader(IGameWorld world)
-    {
-        var tools = new ToolPackTools(LoadToolPack);
-        return new LoggingAIFunction(
-            AIFunctionFactory.Create(tools.LoadToolpack, ToolPackTools.ToolName),
-            Transcript, world, ToolCategory.Observe, ToolRisk.Query, ConfirmGate, classifier: null, _registry.Outputs, _interjections,
-            consumesBudget: false, activity: Activity, requiresMap: false);
-    }
-
-    /// <summary>腳本工具：每步呼叫登錄表裡的原工具（含未公告的工具包），照常受權限、模式、閘門與紀錄管控。</summary>
+    /// <summary>腳本工具：每步呼叫登錄表裡的原工具，照常受權限、模式、閘門與紀錄管控。</summary>
     private AIFunction CreateScriptRunner()
     {
         var tools = new ScriptTools(() => _registry.Select(_permissions()), _registry.Outputs, _interjections, ConfirmGate, _classifier, Transcript, Activity, _loopGuard);
-        return AIFunctionFactory.Create(tools.RunScript, ScriptTools.ToolName);
+        return tools.CreateFunction();
     }
 
     /// <summary>建構時不綁 tools（每輪經 RunOptions 傳，權限變更下一句生效）。提示詞只走 run 層 Instructions：AF 1.28 的 ChatClientAgent 會把 agent 層與 run 層 Instructions 以換行串接而非覆寫，agent 層再放保底前情會讓它每句重複一次。</summary>
