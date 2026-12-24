@@ -164,7 +164,7 @@ public sealed class AutonomousScheduler : IExposable
         }
 
         // 襲擊是雙向條件：上升邊是 Raid，下降邊是 RaidEnded。
-        // 兩邊都值得重試——敵人還在就再部署一次，收尾沒做完就再收一次。
+        // 兩邊都值得重試——敵人還在就再部署一次，收尾那輪沒跑成就再收一次（見 RecordRunFinished）。
         bool raid = signals.HostileCount > 0;
         if (raid != _prevRaid)
         {
@@ -369,12 +369,18 @@ public sealed class AutonomousScheduler : IExposable
     }
 
     /// <summary>觸發條件改從結束時刻起算重試退避：一輪任務在高速下常跑掉十幾個遊戲小時，從觸發時刻算的話，重試一結束就到期，上一輪做的事還沒反映到訊號上就被當成失敗重來。</summary>
-    public void RecordRunFinished(AutonomousTrigger trigger, long tick)
+    /// <param name="completed">模型正常跑完這輪，沒有因額度提前收尾。襲擊收尾沒有可觀察的解除訊號，只能以此視為完成；其餘條件仍由訊號判斷。</param>
+    public void RecordRunFinished(AutonomousTrigger trigger, long tick, bool completed = false)
     {
         int index = (int)trigger;
         if (index < 0 || index >= WatcherCount) return;
         ref Watcher w = ref _watch[index];
         if (!w.Fired) return;
+        if (completed && trigger == AutonomousTrigger.RaidEnded)
+        {
+            w = default(Watcher);
+            return;
+        }
         w.LastTick = tick;
     }
 

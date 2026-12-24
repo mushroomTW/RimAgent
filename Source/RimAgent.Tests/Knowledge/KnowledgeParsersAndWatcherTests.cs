@@ -122,6 +122,20 @@ public class KnowledgeParsersAndWatcherTests
         Assert.That(index.Search("UniquePostDisposeToken", 3), Is.Empty);
     }
 
+    [Test]
+    public async Task DirectoryWatcherForgetsAFileThatNoLongerHasDocuments()
+    {
+        string notePath = Path.Combine(_tempDir, "emptied.json");
+        await File.WriteAllTextAsync(notePath, """{"title":"Chronos Beacon","overview":"Emits temporal pulses across the map."}""", Encoding.UTF8);
+        using var store = new WikiKnowledgeStore(() => [_tempDir], enableWatch: true);
+        WikiBm25Index index = store.GetIndex();
+        Assert.That(index.Search("temporal pulses", 3), Is.Not.Empty);
+
+        await File.WriteAllTextAsync(notePath, """{"docs":[]}""", Encoding.UTF8);
+
+        Assert.That(await WaitUntilAsync(() => index.Search("temporal pulses", 3).Count == 0), Is.True);
+    }
+
     private static async Task<bool> WaitUntilAsync(Func<bool> predicate, int timeoutMs = 4000)
     {
         DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);

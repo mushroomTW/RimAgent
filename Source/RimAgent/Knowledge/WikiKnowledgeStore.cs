@@ -190,11 +190,13 @@ public sealed class WikiKnowledgeStore : IDisposable
                 if (!string.IsNullOrWhiteSpace(parsed.Version))
                     _version = parsed.Version;
 
-                if (parsed.Documents.Count > 0)
+                if (parsed.Documents.Count == 0)
                 {
-                    index.UpsertSource(fullPath, parsed.Documents);
-                    lock (_gate) _indexedFiles.Add(fullPath);
+                    RemoveFile(index, fullPath);
+                    return;
                 }
+                index.UpsertSource(fullPath, parsed.Documents);
+                lock (_gate) _indexedFiles.Add(fullPath);
                 return;
             }
             catch (IOException) when (attempt < 2)

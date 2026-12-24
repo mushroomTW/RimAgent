@@ -56,6 +56,7 @@ public sealed class ConfirmationGate
     private int _lastApprovalExecutedCount;
     // -1 代表本輪不限制；自主排程器會在送出前設成當日剩餘工具額度。
     private int _remainingToolCalls = -1;
+    private bool _toolBudgetExceeded;
     private bool _autonomousRun;
     private bool _interactiveConfirmation;
     private int _consecutiveAutoBlocks;
@@ -345,6 +346,7 @@ public sealed class ConfirmationGate
         lock (_gate)
         {
             _remainingToolCalls = maximumCalls.HasValue ? Math.Max(0, maximumCalls.Value) : -1;
+            _toolBudgetExceeded = false;
             _autonomousRun = autonomousRun;
             _interactiveConfirmation = interactiveConfirmation && !autonomousRun;
             // 新的一句指令：失敗紀錄與分類器快取（由呼叫端另行清空）都不跨指令。
@@ -374,6 +376,15 @@ public sealed class ConfirmationGate
         }
     }
 
+    /// <summary>這句指令是否有工具呼叫因額度用完而被擋下。</summary>
+    internal bool ToolBudgetExceeded
+    {
+        get
+        {
+            lock (_gate) return _toolBudgetExceeded;
+        }
+    }
+
     /// <summary>在工具碰觸世界前原子扣除一次額度；無預算限制的玩家指令不計入自主配額。</summary>
     internal bool TryConsumeToolBudget(out bool consumed)
     {
@@ -387,6 +398,7 @@ public sealed class ConfirmationGate
             }
             if (_remainingToolCalls == 0)
             {
+                _toolBudgetExceeded = true;
                 consumed = false;
                 return false;
             }

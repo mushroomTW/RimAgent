@@ -29,7 +29,18 @@ internal static class ModKnowledgeSource
         mod.AllDefs.Where(d => IsGameplayDef(d) && IsInUse(d)).Select(d => Describe(mod, d, originals)).OfType<ModDefText>();
 
     // 同名 Def 只有最後載入的進 DefDatabase，被取代的仍留在原模組的 AllDefs。
-    private static bool IsInUse(Def def) => GenDefDatabase.GetDefSilentFail(def.GetType(), def.defName, specialCaseForSoundDefs: false) == def;
+    private static bool IsInUse(Def def) => GenDefDatabase.GetDefSilentFail(DatabaseType(def.GetType()), def.defName, specialCaseForSoundDefs: false) == def;
+
+    // 遊戲只為最上層的非抽象型別建資料庫（GenDefDatabase.AllDefTypesWithDatabases）；模組自訂的子類別登記在父型別底下。
+    private static Type DatabaseType(Type defType)
+    {
+        Type result = defType;
+        for (Type? parent = defType.BaseType; parent != null && parent != typeof(Def); parent = parent.BaseType)
+        {
+            if (!parent.IsAbstract) result = parent;
+        }
+        return result;
+    }
 
     private static ModDefText? Describe(ModContentPack mod, Def def, ILookup<string, OriginalText> originals)
     {

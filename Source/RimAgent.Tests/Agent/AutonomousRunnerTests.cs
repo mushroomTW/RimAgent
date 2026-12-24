@@ -49,6 +49,30 @@ public class AutonomousRunnerTests
         return new ColonyAgentSession(_client, _world, () => ToolPermissions.For(ToolCategory.Observe, ToolCategory.Work), 8, () => AgentMode.Autonomous);
     }
 
+    [TestCase(1, 1)]
+    [TestCase(2, 3)]
+    public async Task RaidCleanupCutShortByTheToolBudgetIsRetried(int maxToolSteps, int parallelCalls)
+    {
+        _config.OnRaid = true;
+        _config.IntervalTicks = 0;
+        _config.CooldownTicks = 0;
+        var calm = new AutonomousSignals { FoodNutrition = 100f, ColonistCount = 1 };
+        AutonomousSignals raid = calm;
+        raid.HostileCount = 2;
+        _scheduler.Evaluate(0, raid, _config);
+        Assert.That(_scheduler.Evaluate(1000, calm, _config), Is.EqualTo(AutonomousTrigger.RaidEnded));
+        var calls = new[] { "1", "2", "3" }.Take(parallelCalls).Select(p => ("set_work_priorities", (object)new { assignments = "Ali:doctor=" + p }));
+        _client.CallTools([.. calls]).Reply("Some cleanup is left.");
+        _now = 1000;
+
+        await RunAsync(new AutonomousRunRequest
+        {
+            Session = NewSession(), Trigger = AutonomousTrigger.RaidEnded, Tick = 1000, Config = _config, Instruction = "Clean up.", MaxToolSteps = maxToolSteps
+        });
+
+        Assert.That(_scheduler.Evaluate(1000 + AutonomousScheduler.RetryBaseTicks, calm, _config), Is.EqualTo(AutonomousTrigger.RaidEnded));
+    }
+
     private static AutonomousSignals ActiveFire()
     {
         return new AutonomousSignals { FoodNutrition = 100f, ColonistCount = 1, FireCount = 1 };
@@ -65,6 +89,30 @@ public class AutonomousRunnerTests
         (bool, string) outcome = default;
         await _runner.RunGuardedAsync(async (generation, token) => outcome = await _runner.RunTaskAsync(request, generation, token));
         return outcome;
+    }
+
+    [TestCase(true, AutonomousTrigger.None)]
+    [TestCase(false, AutonomousTrigger.RaidEnded)]
+    public async Task RaidCleanupIsRetriedOnlyWhenTheRunFailed(bool succeeds, AutonomousTrigger expected)
+    {
+        _config.OnRaid = true;
+        _config.IntervalTicks = 0;
+        _config.CooldownTicks = 0;
+        var calm = new AutonomousSignals { FoodNutrition = 100f, ColonistCount = 1 };
+        AutonomousSignals raid = calm;
+        raid.HostileCount = 2;
+        _scheduler.Evaluate(0, raid, _config);
+        Assert.That(_scheduler.Evaluate(1000, calm, _config), Is.EqualTo(AutonomousTrigger.RaidEnded));
+        if (succeeds) _client.Reply("Everything is cleaned up.");
+        else _client.Throw(new System.InvalidOperationException("provider failed"));
+        _now = 1000;
+
+        await RunAsync(Request(NewSession(), AutonomousTrigger.RaidEnded, tick: 1000));
+
+        Assert.That(_scheduler.Evaluate(1000 + AutonomousScheduler.RetryBaseTicks, calm, _config), Is.EqualTo(expected));
+        _scheduler.Evaluate(50000, calm, _config);
+        _scheduler.Evaluate(100000, calm, _config);
+        if (succeeds) Assert.That(_scheduler.TakeGiveUps(), Is.Empty, "已收尾完成，不該回報放棄");
     }
 
     [Test]

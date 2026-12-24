@@ -145,6 +145,13 @@ public class AgentPackTests
     }
 
     [Test]
+    public void AutonomousPromptsDoNotMentionRemovedToolPacks()
+    {
+        Assert.That(AgentPackLoader.ReadPrompt(AgentPackLoader.AutonomousFileName), Does.Not.Contain("memory_edit").And.Not.Contain("load_toolpack"),
+            "工具包已移除，所有允許的工具直接裝載");
+    }
+
+    [Test]
     public void LoadsAutonomousInEnglishOnly()
     {
         AutonomousPack autonomous = AgentPackLoader.ParseAutonomous("## Raid\nHostiles.");

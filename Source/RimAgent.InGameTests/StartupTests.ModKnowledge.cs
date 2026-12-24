@@ -52,6 +52,10 @@ internal sealed partial class StartupTests
         TestHelpers.AssertNone(failures, "mod knowledge");
     }
 
+    #pragma warning disable S2094 // 測試只需要一個自訂的 Def 子類別
+    private sealed class DerivedThingDef : ThingDef;
+    #pragma warning restore S2094
+
     /// <summary>被後面的模組取代的 Def 不收；讀取時丟例外的 Def 只略過自己；英文語言檔尚未載入時會先載入。</summary>
     [Test]
     public static void ModKnowledgeSkipsReplacedAndBrokenDefs()
@@ -66,12 +70,16 @@ internal sealed partial class StartupTests
             var broken = new QuestScriptDef { defName = "RimAgentTest_BrokenQuest", questDescriptionRules = new RulePack { include = [null] } };
             mod.AddDef(broken);
             DefDatabase<QuestScriptDef>.Add(broken);
+            var derived = new DerivedThingDef { defName = "RimAgentTest_Derived", category = ThingCategory.Item, label = "derived", description = "Declared with a mod's own Def subclass." };
+            mod.AddDef(derived);
+            DefDatabase<ThingDef>.Add(derived);
             LanguageDatabase.defaultLanguage = new LoadedLanguage(originalDefault.folderName);
 
             IReadOnlyList<WikiDocument> docs = ModKnowledgeSource.Knowledge.Build();
 
             var failures = new List<string>();
             if (docs.Any(d => d.Overview == "Replaced by a later mod.")) failures.Add("replaced def was indexed");
+            if (!docs.Any(d => d.Overview == derived.description)) failures.Add("def of a derived type was not indexed");
             if (LanguageDatabase.defaultLanguage.keyedReplacements.Count == 0) failures.Add("default language was not loaded");
             TestHelpers.AssertNone(failures, "mod knowledge defs");
         }
@@ -81,6 +89,8 @@ internal sealed partial class StartupTests
             defs.RemoveRange(originalCount, defs.Count - originalCount);
             if (DefDatabase<QuestScriptDef>.GetNamedSilentFail("RimAgentTest_BrokenQuest") is { } added)
                 GenGeneric.InvokeStaticMethodOnGenericType(typeof(DefDatabase<>), typeof(QuestScriptDef), "Remove", added);
+            if (DefDatabase<ThingDef>.GetNamedSilentFail("RimAgentTest_Derived") is { } addedThing)
+                GenGeneric.InvokeStaticMethodOnGenericType(typeof(DefDatabase<>), typeof(ThingDef), "Remove", addedThing);
         }
     }
 

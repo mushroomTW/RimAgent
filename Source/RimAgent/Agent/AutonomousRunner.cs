@@ -129,11 +129,11 @@ internal sealed class AutonomousRunner
         }
         // 讀檔／新局已把這個任務作廢：不要用舊遊戲的結果改新遊戲的排程器或冷卻。
         if (!IsCurrent(generation)) return (false, null);
-        RecordRun(request, cancellationToken.IsCancellationRequested, instructionId);
+        RecordRun(request, cancellationToken.IsCancellationRequested, outcome.Completed && !session.WasCutShort(instructionId), instructionId);
         return outcome;
     }
 
-    private void RecordRun(AutonomousRunRequest request, bool stopped, int instructionId)
+    private void RecordRun(AutonomousRunRequest request, bool stopped, bool completed, int instructionId)
     {
         // 冷卻、定期巡視與重試退避都從任務結束起算：一輪在高速下常跑掉十幾個遊戲小時，
         // 從起跑算的話一結束就全部到期。任務期間玩家退回主選單時沒有遊戲可讀，沿用起跑 tick。
@@ -147,7 +147,7 @@ internal sealed class AutonomousRunner
             e.Kind == TranscriptKind.Tool && e.InstructionId == instructionId && e.BudgetConsumed);
         // 停止且沒消耗工具配額就不吃冷卻（其他條件不受影響）。
         if (used > 0 || !stopped) _scheduler.RecordRun(finishTick, used, request.Config);
-        _scheduler.RecordRunFinished(request.Trigger, finishTick);
+        _scheduler.RecordRunFinished(request.Trigger, finishTick, completed);
         if (!stopped) request.Finished?.Invoke(instructionId);
 
         AgentErrorKind? error = transcript.ErrorKindOf(instructionId);

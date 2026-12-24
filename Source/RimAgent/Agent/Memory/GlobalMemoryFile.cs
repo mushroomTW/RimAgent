@@ -7,36 +7,62 @@ using System.Text.Json;
 
 namespace RimAgent.Agent;
 
-/// <summary>全域記憶的磁碟檔：跨所有存檔共用，玩家可直接檢視、備份或手動編輯。讀檔一律不丟例外：讀不了的檔案改名保留，再從空白的全域記憶開始。</summary>
+/// <summary>全域記憶的磁碟檔：跨所有存檔共用，玩家可直接檢視、備份或手動編輯。讀檔一律不丟例外：內容損毀的檔案改名保留，再從空白的全域記憶開始；暫時讀不到或保留不成時原檔不動，並拒絕寫回。</summary>
 public static class GlobalMemoryFile
 {
     public const string FileName = "global-memory.json";
     public const string PreservedSuffix = ".invalid.txt";
+    private const int ReadAttempts = 3;
+    private const int ReadRetryDelayMs = 100;
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>讀取全域記憶；<paramref name="warning"/> 非 null 代表檔案讀不了（原檔已改名保留）。</summary>
+    /// <summary>讀取全域記憶；<paramref name="warning"/> 非 null 代表檔案讀不了，內容說明原檔的去向。</summary>
     public static AgentMemoryStore Load(string? path, out string? warning)
     {
         warning = null;
         if (string.IsNullOrEmpty(path)) return new AgentMemoryStore();
         lock (Gate)
         {
+            _unreadablePath = null;
             if (!File.Exists(path)) return new AgentMemoryStore();
             try
             {
-                var document = JsonSerializer.Deserialize<MemoryDocumentDto>(File.ReadAllText(path, Utf8) ?? string.Empty, Options);
+                var document = JsonSerializer.Deserialize<MemoryDocumentDto>(ReadWithRetry(path), Options);
                 return new AgentMemoryStore(ToEntries(document));
+            }
+            catch (JsonException ex) when (TryPreserve(path, path + PreservedSuffix))
+            {
+                warning = "global memory " + path + " could not be read (" + ex.Message + "); starting from an empty global memory and keeping the file as " + path + PreservedSuffix;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
             {
-                string preserved = path + PreservedSuffix;
-                warning = "global memory " + path + " could not be read (" + ex.Message + "); starting from an empty global memory and keeping the file as " + preserved;
-                Preserve(path, preserved);
-                return new AgentMemoryStore();
+                _unreadablePath = path;
+                warning = "global memory " + path + " could not be read (" + ex.Message + "); the file is left untouched and global memory cannot be saved until a game is loaded again";
             }
+            return new AgentMemoryStore();
         }
     }
+
+    /// <summary>防毒或編輯器常只鎖住檔案一瞬間。</summary>
+    private static string ReadWithRetry(string path)
+    {
+        for (int attempt = 1; attempt < ReadAttempts; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(path, Utf8);
+            }
+            catch (IOException)
+            {
+                System.Threading.Thread.Sleep(ReadRetryDelayMs);
+            }
+        }
+        return File.ReadAllText(path, Utf8);
+    }
+
+    /// <summary>最近一次讀不到、原檔仍在原位的路徑：此時記憶體裡的內容不完整，寫回會蓋掉原檔。由 <see cref="Gate"/> 保護。</summary>
+    private static string? _unreadablePath;
 
     /// <summary>全域記憶寫入鎖；呼叫端需要讓「取快照＋寫檔」不可分割時也用這把（可重入）。</summary>
     internal static readonly System.Threading.Lock Gate = new();
@@ -56,6 +82,8 @@ public static class GlobalMemoryFile
         // 序列化存檔：多條寫入同時進來時，共用暫存檔會互相覆蓋或搶不到檔案。
         lock (Gate)
         {
+            if (string.Equals(path, _unreadablePath, StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+                throw new IOException(path + " could not be read earlier, so it is not overwritten; load a game to read it again");
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
@@ -82,16 +110,17 @@ public static class GlobalMemoryFile
         return entries;
     }
 
-    private static void Preserve(string path, string preserved)
+    private static bool TryPreserve(string path, string preserved)
     {
         try
         {
             if (File.Exists(preserved)) File.Delete(preserved);
             File.Move(path, preserved);
+            return true;
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
-            // 保留不成就放棄：原檔還在，提示訊息裡有它的路徑。
+            return false;
         }
     }
 

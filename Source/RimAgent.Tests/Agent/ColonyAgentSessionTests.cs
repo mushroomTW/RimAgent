@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
 using NUnit.Framework;
+using RimAgent.A2A;
 using RimAgent.Agent;
 using RimAgent.Game;
 using RimAgent.Tools;
@@ -908,6 +909,43 @@ public class ColonyAgentSessionTests
 
         Assert.That(result, Is.EqualTo("Executed 1 confirmed command(s)."));
         Assert.That(_world.Calls.Count(c => c == "OrderAttack(102,900)"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task FailedInstructionLeavesNoCapturedCommandsForTheNextOne()
+    {
+        _world.Threats.Add(new ThreatInfo { Id = 900, Label = "grizzly bear", Kind = "Manhunter", X = 20, Z = 20 });
+        _permissions.Set(ToolCategory.Combat, value: true);
+        _client.CallTool("order_attack", new { colonists = "Bob", targetId = 900 })
+               .Throw(new InvalidOperationException("provider failed"))
+               .Reply("Nothing to do.");
+        var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => AgentMode.Confirm);
+
+        await session.SendAsync("attack");
+        Assert.That(session.ConfirmGate.HasPendingApprovals, Is.False, "失敗的指令沒有請玩家確認，捕捉到的命令不能留著");
+        await session.SendAsync("how is the colony?");
+
+        Assert.That(session.HasPendingConfirmation, Is.False);
+        Assert.That(await session.ConfirmAsync(), Is.Null);
+        Assert.That(_world.Calls, Has.None.StartWith("OrderAttack"));
+    }
+
+    [Test]
+    public async Task RemoteInstructionDoesNotDiscardOrdersWaitingForThePlayer()
+    {
+        _world.Threats.Add(new ThreatInfo { Id = 900, Label = "grizzly bear", Kind = "Manhunter", X = 20, Z = 20 });
+        _permissions.Set(ToolCategory.Combat, value: true);
+        _client.CallTool("order_attack", new { colonists = "Bob", targetId = 900 })
+               .Reply("Attack needs confirmation.")
+               .Reply("Remote reply.");
+        var session = new ColonyAgentSession(_client, _world, () => _permissions, 8, () => AgentMode.Confirm);
+        await session.SendAsync("attack");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => A2AServerController.SendRemoteInstructionAsync(session, "status?", CancellationToken.None));
+
+        Assert.That(session.HasPendingConfirmation, Is.True, "遠端指令不能替玩家捨棄等待確認的命令");
+        Assert.That(await session.ConfirmAsync(), Is.EqualTo("Executed 1 confirmed command(s)."));
+        Assert.That(await A2AServerController.SendRemoteInstructionAsync(session, "status?", CancellationToken.None), Is.EqualTo("Remote reply."));
     }
 
     [Test]

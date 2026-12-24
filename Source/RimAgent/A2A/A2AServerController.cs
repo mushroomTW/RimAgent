@@ -221,7 +221,7 @@ public static class A2AServerController
             {
                 RimAgentGameComponent? component = RimAgentGameComponent.Active
                     ?? throw new InvalidOperationException("RimWorld is loading; try again shortly.");
-                return component.Session.SendAsync(instruction, displayText: "[A2A] " + instruction, cancellationToken: linked.Token);
+                return SendRemoteInstructionAsync(component.Session, instruction, linked.Token);
             }, linked.Token).ConfigureAwait(false);
         }
         catch (AgentBusyException ex)
@@ -237,5 +237,13 @@ public static class A2AServerController
         }
         linked.Token.ThrowIfCancellationRequested();
         return reply ?? throw new InvalidOperationException("RimAgent could not finish the instruction; the error is shown in its window in game.");
+    }
+
+    internal static Task<string?> SendRemoteInstructionAsync(ColonyAgentSession session, string instruction, CancellationToken cancellationToken)
+    {
+        // 新指令會捨棄等待中的確認；那批命令可能是玩家自己下的，遠端無權替玩家捨棄。
+        if (session.HasPendingConfirmation)
+            throw new InvalidOperationException("Orders are waiting for the player to confirm or discard them in game. Try again after that.");
+        return session.SendAsync(instruction, displayText: "[A2A] " + instruction, cancellationToken: cancellationToken);
     }
 }

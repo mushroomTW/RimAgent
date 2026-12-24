@@ -134,7 +134,7 @@ public static class A2AServerHost
             {
                 Id = "colony-instruction",
                 Name = "Colony instruction",
-                Description = "Carry out an instruction in the running colony, such as building, assigning work, managing prisoners or reporting colony status. In RimAgent's Confirm mode, orders that change the game are only staged: the reply says how many wait for the player, and they run after the player confirms them in game (a later instruction can check the result). Instructions can take minutes of game time: send with returnImmediately and poll GetTask. CancelTask only stops tasks sent with returnImmediately (a blocking call is stopped by disconnecting it).",
+                Description = "Carry out an instruction in the running colony, such as building, assigning work, managing prisoners or reporting colony status. In RimAgent's Confirm mode, orders that change the game are only staged: the reply says how many wait for the player, and they run after the player confirms them in game. New instructions are refused until the player confirms or discards them. Instructions can take minutes of game time: send with returnImmediately and poll GetTask. CancelTask only stops tasks sent with returnImmediately (a blocking call is stopped by disconnecting it).",
                 Tags = ["rimworld", "colony", "game"],
                 Examples = ["How many colonists are there and what are they doing?", "Build a 5x5 bedroom next to the kitchen."],
             },

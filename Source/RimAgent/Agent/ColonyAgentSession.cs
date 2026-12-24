@@ -74,6 +74,7 @@ public sealed partial class ColonyAgentSession
     private AgentSession? _session;
     private long _instructionTokens;
     private bool _tokenBudgetReached;
+    private int _cutShortInstructionId;
     private string? _serializedSession;
     /// <summary>每句指令結束時備妥的存檔內容；存檔直接取用，不在主線程序列化，也不因忙碌而漏存。</summary>
     private string? _saveSnapshot;

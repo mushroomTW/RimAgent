@@ -130,7 +130,7 @@ RimAgent can act as an [A2A](https://a2a-protocol.org/) server, so other AI agen
 - **Enable it:** Turn on **A2A server** in mod settings. It starts after you close the settings window. It is off by default.
 - **Endpoints:** The agent card is at `http://localhost:47120/.well-known/agent-card.json`. JSON-RPC is served at `http://localhost:47120/a2a`, and gRPC on the next port, `47121`. You can change the port in mod settings.
 - **Local only:** The server listens on this computer only and rejects requests whose `Host` header is not local.
-- **Same rules as the player:** Remote instructions follow your current permissions and execution mode. In Confirm mode, orders that change the game wait for you to confirm them in game.
+- **Same rules as the player:** Remote instructions follow your current permissions and execution mode. In Confirm mode, orders that change the game wait for you to confirm them in game, and new remote instructions are refused until you confirm or discard them.
 - **Long instructions:** An instruction can take minutes of game time. Send it with `returnImmediately` and poll `GetTask`; `CancelTask` stops it.
 
 ---

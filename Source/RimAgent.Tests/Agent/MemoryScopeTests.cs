@@ -146,6 +146,39 @@ public class MemoryScopeTests
     }
 
     [Test]
+    public void TemporarilyLockedGlobalFileIsNeverOverwritten()
+    {
+        GlobalMemoryFile.Save(_globalPath, new List<AgentMemoryEntry> { new() { name = "global_a.md", content = "keep me" } });
+        AgentMemoryStore global;
+        string warning;
+        using (new FileStream(_globalPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            global = GlobalMemoryFile.Load(_globalPath, out warning);
+        }
+
+        Assert.That(warning, Does.Contain("could not be read"));
+        Assert.Throws<IOException>(() => GlobalMemoryFile.Save(_globalPath, global.Snapshot()));
+
+        AgentMemoryStore reloaded = GlobalMemoryFile.Load(_globalPath, out warning);
+        Assert.That(warning, Is.Null);
+        Assert.That(reloaded.TryRead("global_a.md"), Is.EqualTo("keep me"));
+        Assert.DoesNotThrow(() => GlobalMemoryFile.Save(_globalPath, reloaded.Snapshot()), "重新讀到後恢復可寫");
+    }
+
+    [Test]
+    public void BrieflyLockedGlobalFileIsReadAfterARetry()
+    {
+        GlobalMemoryFile.Save(_globalPath, new List<AgentMemoryEntry> { new() { name = "global_a.md", content = "keep me" } });
+        var held = new FileStream(_globalPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var release = new System.Threading.Timer(_ => held.Dispose(), state: null, dueTime: 50, period: System.Threading.Timeout.Infinite);
+
+        AgentMemoryStore global = GlobalMemoryFile.Load(_globalPath, out string warning);
+
+        Assert.That(warning, Is.Null);
+        Assert.That(global.TryRead("global_a.md"), Is.EqualTo("keep me"));
+    }
+
+    [Test]
     public async Task ScopePrefixIsCaseInsensitive()
     {
         ScopedMemoryStore memory = NewMemory(new AgentMemoryStore());

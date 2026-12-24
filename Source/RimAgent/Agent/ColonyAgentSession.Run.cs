@@ -283,11 +283,15 @@ public sealed partial class ColonyAgentSession
         }
     }
 
+    /// <summary>這句指令雖有回覆，但因步數、工具額度或 token 上限而提前收尾。</summary>
+    internal bool WasCutShort(int instructionId) => Volatile.Read(ref _cutShortInstructionId) == instructionId;
+
     private string RecordReply(AgentResponse response, int instructionId, bool goalRun, ref string runOutcome)
     {
         string reply = FinalAssistantText(response);
         bool hitStepLimit = HitStepLimit(response.Messages, _invoking?.MaximumIterationsPerRequest ?? 0);
         if (hitStepLimit) reply = StripToolCallMarkup(reply);
+        if (hitStepLimit || ConfirmGate.ToolBudgetExceeded) Volatile.Write(ref _cutShortInstructionId, instructionId);
         reply = SplitRecap(reply, out string? recap);
         if (goalRun && _loopGoalMarker != null && GoalProgress.StatusLine(reply) == null) reply = reply.TrimEnd() + "\n" + _loopGoalMarker;
         if (goalRun) runOutcome = "goal_reported_" + GoalProgress.ParseStatus(reply).ToString().ToLowerInvariant();
@@ -382,6 +386,8 @@ public sealed partial class ColonyAgentSession
         // 失敗那句可能只做了一半，但做了的部分仍該能復原；空框會被 EndFrame 丟掉。
         Undo.EndFrame(text + " (failed)");
         KeepInterruptedSteps(runOutcome);
+        // 還沒請玩家確認就失敗：捕捉到的命令留著會混進之後某一批確認裡執行。
+        if (_pendingConfirmation == null) ConfirmGate.DiscardPendingApprovals();
         AgentErrorKind errorKind = Classify(ex);
         if (!(cancellationToken.IsCancellationRequested && errorKind == AgentErrorKind.Cancelled))
         {
