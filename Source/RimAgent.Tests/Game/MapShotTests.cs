@@ -64,6 +64,33 @@ public class MapShotTests
     }
 
     [Test]
+    public void SparseLinesRunThroughTheMiddleOfTheLabelledCellWithNumbersOnAllFourSides()
+    {
+        var rect = new CellRectSpec(100, 100, 149, 149);
+        MapShotLayout layout = MapShotLayout.For(rect);
+        byte[] image = MapShotOverlay.Compose(new byte[layout.MapWidthPx * layout.MapHeightPx * 4], layout);
+        Assert.That(layout.LabelStep, Is.EqualTo(5));
+
+        int cell = layout.LeftMargin + (120 - rect.MinX) * layout.PixelsPerCell;
+        int middle = cell + layout.PixelsPerCell / 2;
+        Assert.That(Pixel(image, layout, middle, layout.BottomMargin + 2).Item1, Is.GreaterThan(0));
+        Assert.That(Pixel(image, layout, cell, layout.BottomMargin + 2).Item1, Is.Zero, "no line on the cell's edge");
+
+        (byte, byte, byte, byte) white = (255, 255, 255, 255);
+        int[] columns = [.. Enumerable.Range(middle - 15, 30)];
+        int[] Lit(int fromY) => [.. columns.Where(x => Enumerable.Range(fromY, DigitFont.GlyphHeight).Any(y => Pixel(image, layout, x, y) == white))];
+        int[] below = Lit(DigitFont.Padding);
+        int[] above = Lit(layout.BottomMargin + layout.MapHeightPx + DigitFont.Padding);
+        Assert.That(below, Is.Not.Empty.And.EqualTo(above));
+        Assert.That((below[0] + below[^1]) / 2, Is.EqualTo(middle).Within(1), "label centred on its line");
+
+        int row = layout.BottomMargin + (120 - rect.MinZ) * layout.PixelsPerCell + layout.PixelsPerCell / 2;
+        bool RowLabel(int fromX) => Enumerable.Range(fromX, 20).Any(x => Enumerable.Range(row - 5, 10).Any(y => Pixel(image, layout, x, y) == white));
+        Assert.That(RowLabel(DigitFont.Padding), Is.True, "z label on the left");
+        Assert.That(RowLabel(layout.LeftMargin + layout.MapWidthPx + DigitFont.Padding), Is.True, "z label on the right");
+    }
+
+    [Test]
     public void WideStripUsesTheLongSideForScale()
     {
         MapShotLayout layout = MapShotLayout.For(new CellRectSpec(0, 0, 299, 19));

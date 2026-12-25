@@ -642,7 +642,7 @@ public sealed class ObserveTools
     };
 
     [AgentTool("take_screenshot", ToolCategory.Observe, ToolRisk.Safe)]
-    [Description("Saves a screenshot and returns its path; if your model accepts images you see it right after this result. No rectangle: the player's screen as is, windows included. With a rectangle: a top-down render of that part of the current map without moving the camera (north up, yellow coordinate lines, x labels at the bottom, z on the left, fog black). A cell read off the image is often 1-2 cells off, so confirm exact cells with a text tool before placing. The whole map fits one image (layout, terrain); zoom to about 50x50 cells to see walls, doors and furniture. Corners are clamped, so 0,0,999,999 is the whole map.")]
+    [Description("Saves a screenshot and returns its path; if your model accepts images you see it right after this result. No rectangle: the player's screen as is, windows included. With a rectangle: a top-down render of that part of the current map without moving the camera (north up, yellow coordinate lines, x labels along the top and bottom, z on the left and right, fog black). A cell read off the image is often 1-2 cells off, so confirm exact cells with a text tool before placing. The whole map fits one image (layout, terrain); zoom to about 50x50 cells to see walls, doors and furniture, and to 20x20 or less to read coordinates. Corners are clamped, so 0,0,999,999 is the whole map.")]
     public string TakeScreenshot(
         [Description("File name without directory or .png; empty uses a timestamped name.")] string? name = null,
         [Description("Rectangle corner x; leave all four corners at -1 to capture the player's screen instead.")] int x1 = -1,
@@ -686,12 +686,12 @@ public sealed class ObserveTools
         if (layout.LabelStep == 1)
         {
             return saved + Environment.NewLine + view
-                + string.Create(CultureInfo.InvariantCulture, $"Every cell is boxed by yellow lines, stronger every {layout.GridStep}; the number below a column is its x and the number left of a row is its z.");
+                + string.Create(CultureInfo.InvariantCulture, $"Every cell is boxed by yellow lines, stronger every {layout.GridStep}; the number above and below a column is its x and the number left and right of a row is its z.");
         }
 
         return saved + Environment.NewLine + view
-            + string.Create(CultureInfo.InvariantCulture, $"Yellow lines run along the west edge of cells whose x is a multiple of {layout.GridStep} ")
-            + string.Create(CultureInfo.InvariantCulture, $"and the south edge of cells whose z is a multiple of {layout.GridStep}; the number beside each line is that x (bottom margin) or z (left margin).");
+            + string.Create(CultureInfo.InvariantCulture, $"Yellow lines run through the middle of every column whose x is a multiple of {layout.GridStep} ")
+            + string.Create(CultureInfo.InvariantCulture, $"and every row whose z is a multiple of {layout.GridStep}; the number at both ends of a line is that x (top and bottom) or z (left and right).");
     }
 
     internal static string ResolveScreenshotName(string? input)

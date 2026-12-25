@@ -48,21 +48,22 @@ public sealed class MapShotLayout
     public int ImageWidth => LeftMargin + MapWidthPx + RightMargin;
     public int ImageHeight => BottomMargin + MapHeightPx + TopMargin;
 
+    /// <summary>逐格標籤時線框住格子；否則線穿過標示的那一格正中央，畫在格緣時模型常把座標少讀一格。</summary>
+    internal int LineOffset => LabelStep == 1 ? 0 : PixelsPerCell / 2;
+
     public static MapShotLayout For(CellRectSpec rect)
     {
         int left = DigitFont.TextWidth(Math.Max(rect.MaxZ, 0).ToString(CultureInfo.InvariantCulture)) + 2 * DigitFont.Padding;
-        int right = DigitFont.TextWidth(Math.Max(rect.MaxX, 0).ToString(CultureInfo.InvariantCulture)) + DigitFont.Padding;
         int bottom = DigitFont.GlyphHeight + 2 * DigitFont.Padding;
-        int top = DigitFont.Padding;
 
         int cellsWide = rect.MaxX - rect.MinX + 1;
         int cellsHigh = rect.MaxZ - rect.MinZ + 1;
-        int byWidth = (MaxEdge - left - right) / cellsWide;
-        int byHeight = (MaxEdge - bottom - top) / cellsHigh;
+        int byWidth = (MaxEdge - 2 * left) / cellsWide;
+        int byHeight = (MaxEdge - 2 * bottom) / cellsHigh;
         int ppc = Math.Clamp(Math.Min(byWidth, byHeight), 1, MaxPixelsPerCell);
 
         int step = GridSteps.FirstOrDefault(candidate => candidate * ppc >= MinGridSpacingPixels, GridSteps[GridSteps.Length - 1]);
-        return new MapShotLayout(rect, ppc, step, left, right, bottom, top);
+        return new MapShotLayout(rect, ppc, step, left, left, bottom, bottom);
     }
 }
 
@@ -119,12 +120,18 @@ public static class MapShotOverlay
 
         for (int cx = FirstMultiple(rect.MinX, step); cx <= rect.MaxX; cx += step)
         {
-            int px = layout.LeftMargin + (cx - rect.MinX) * ppc;
+            int cellX = layout.LeftMargin + (cx - rect.MinX) * ppc;
+            int px = cellX + layout.LineOffset;
             for (int y = 0; y < mapH; y++) Blend(image, width, px, layout.BottomMargin + y, LineColor, cx % layout.GridStep == 0 ? LineAlpha : CellLineAlpha);
-            for (int t = 1; t <= TickLength; t++) Blend(image, width, px, layout.BottomMargin - t, LineColor, 255);
+            for (int t = 1; t <= TickLength; t++)
+            {
+                Blend(image, width, px, layout.BottomMargin - t, LineColor, 255);
+                Blend(image, width, px, layout.BottomMargin + mapH - 1 + t, LineColor, 255);
+            }
             string label = cx.ToString(CultureInfo.InvariantCulture);
-            int labelX = Math.Min(px + (step == 1 ? (ppc - DigitFont.TextWidth(label)) / 2 : 1), width - DigitFont.TextWidth(label) - 1);
+            int labelX = cellX + (ppc - DigitFont.TextWidth(label)) / 2;
             DigitFont.Draw(image, width, height, label, labelX, layout.BottomMargin - DigitFont.Padding - DigitFont.GlyphHeight, LabelColor);
+            DigitFont.Draw(image, width, height, label, labelX, layout.BottomMargin + mapH + DigitFont.Padding, LabelColor);
         }
     }
 
@@ -139,12 +146,18 @@ public static class MapShotOverlay
 
         for (int cz = FirstMultiple(rect.MinZ, step); cz <= rect.MaxZ; cz += step)
         {
-            int py = layout.BottomMargin + (cz - rect.MinZ) * ppc;
+            int cellY = layout.BottomMargin + (cz - rect.MinZ) * ppc;
+            int py = cellY + layout.LineOffset;
             for (int x = 0; x < mapW; x++) Blend(image, width, layout.LeftMargin + x, py, LineColor, cz % layout.GridStep == 0 ? LineAlpha : CellLineAlpha);
-            for (int t = 1; t <= TickLength; t++) Blend(image, width, layout.LeftMargin - t, py, LineColor, 255);
+            for (int t = 1; t <= TickLength; t++)
+            {
+                Blend(image, width, layout.LeftMargin - t, py, LineColor, 255);
+                Blend(image, width, layout.LeftMargin + mapW - 1 + t, py, LineColor, 255);
+            }
             string label = cz.ToString(CultureInfo.InvariantCulture);
-            int labelY = Math.Min(py + (step == 1 ? (ppc - DigitFont.GlyphHeight) / 2 : 1), height - DigitFont.GlyphHeight - 1);
+            int labelY = cellY + (ppc - DigitFont.GlyphHeight) / 2;
             DigitFont.Draw(image, width, height, label, layout.LeftMargin - DigitFont.Padding - DigitFont.TextWidth(label), labelY, LabelColor);
+            DigitFont.Draw(image, width, height, label, layout.LeftMargin + mapW + DigitFont.Padding, labelY, LabelColor);
         }
     }
 
