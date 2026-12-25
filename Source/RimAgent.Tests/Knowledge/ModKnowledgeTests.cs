@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -167,6 +168,54 @@ public class ModKnowledgeTests
         ], []));
 
         Assert.That(index.ExtractAssociativeTerms(index.SearchBlocks("seraph suit", 1), "seraph suit"), Does.Contain("milian knight (Milira_Knight)"));
+    }
+
+    [Test]
+    public void RelationsFollowTheDescriptionAndLongListsAreCapped()
+    {
+        WikiDocument doc = ModKnowledgeBuilder.Build(
+        [
+            new(Milira, "ResearchProjectDef", "Milira_Tech", "tech", "Opens the forge.", Relations:
+            [
+                new("Requires research", []),
+                new("Unlocks", [.. Enumerable.Range(1, 14).Select(i => "thing" + i.ToString(CultureInfo.InvariantCulture))])
+            ])
+        ], []).Single();
+
+        Assert.That(doc.Overview, Is.EqualTo("Opens the forge.\nUnlocks: thing1, thing2, thing3, thing4, thing5, thing6, thing7, thing8, thing9, thing10, thing11, thing12 and 2 more"));
+    }
+
+    [Test]
+    public async Task SearchFollowsRelationsFromAnItemToItsBenchAndResearch()
+    {
+        ModRelation[] relations = [new("Requires research", ["日晷科技 (Milira_Sundial)"]), new("Made at", ["天火熔炉 (Milira_Furnace)"])];
+        ModDefText[] defs =
+        [
+            new(Milira, "ThingDef", "Milira_Lance", "辉光骑枪", "近战武器。", Relations: relations),
+            new(Milira, "ResearchProjectDef", "Milira_Sundial", "日晷科技", "收集阳光。"),
+            new(Milira, "ThingDef", "Milira_Furnace", "天火熔炉", "冶炼合金。")
+        ];
+
+        Assert.That(await LinkedTerms(defs), Is.SupersetOf((string[])["日晷科技 (Milira_Sundial)", "天火熔炉 (Milira_Furnace)"]));
+        Assert.That(await LinkedTerms([.. defs.Select(d => d with { Relations = null })]), Has.None.Contains("(Milira_"));
+
+        static async Task<IReadOnlyList<string>> LinkedTerms(ModDefText[] defs)
+        {
+            var retriever = new WikiSag2Retriever(new WikiBm25Index(ModKnowledgeBuilder.Build(defs, [])), queryExpander: null);
+            return (await retriever.RetrieveMultiHopAsync("辉光骑枪", topK: 1)).AssociativeTerms;
+        }
+    }
+
+    [Test]
+    public void CategoryMakesADefSearchableByWhatItIs()
+    {
+        var index = new WikiBm25Index(ModKnowledgeBuilder.Build(
+        [
+            new(Milira, "ThingDef", "Milira_Suit", "daedalus suit", "Senses every Milian.", Category: "equipment, apparel"),
+            new(Milira, "ThingDef", "Milira_Pod", "daedalus pod", "Senses every Milian.", Category: "building")
+        ], []));
+
+        Assert.That(index.Search("equipment", 5).Select(h => h.Document.Title), Is.EqualTo((string[])["daedalus suit (Milira_Suit)"]));
     }
 
     [Test]

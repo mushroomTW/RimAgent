@@ -699,6 +699,8 @@ public sealed class WikiBm25Index
         emit(word);
         if (wordLen >= 4 && word[^1] == 's' && word[^2] != 's')
             emit(word[..^1]);
+        else if (wordLen >= 7 && word.EndsWith("ing", StringComparison.Ordinal))
+            emit(word[..^3]);
     }
 
     private static void ConsumeBigramTokens(string folded, ref int i, Action<string> emit)

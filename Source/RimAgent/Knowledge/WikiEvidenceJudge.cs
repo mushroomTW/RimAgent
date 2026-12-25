@@ -34,8 +34,10 @@ public sealed class LexicalEvidenceJudge : IWikiEvidenceJudge
 
         double topScore = candidates[0].Score;
         double cutoff = topScore * MinRelativeScore;
+        // 候選是要求筆數的兩倍；固定上限會讓 topK=10 仍只拿到 4 筆。
+        int maxSelected = Math.Max(4, candidates.Count / 2);
         var selected = new List<int> { 0 };
-        for (int i = 1; i < candidates.Count && selected.Count < 4; i++)
+        for (int i = 1; i < candidates.Count && selected.Count < maxSelected; i++)
         {
             if (candidates[i].Score >= cutoff)
                 selected.Add(i);

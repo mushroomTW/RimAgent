@@ -130,6 +130,6 @@ public static class AgentPromptComposer
         if (shown.Count < modNames.Count) list += string.Create(CultureInfo.InvariantCulture, $" (+{modNames.Count - shown.Count} more)");
         return "Mods active: " + list + ". Mods can change vanilla rules, mechanics, costs and needs, so your RimWorld knowledge may not apply. " +
                "When tool results, menus, alerts or lookup_def disagree with what you expect, trust the game and adapt. " +
-               "lookup_def with kind=mod shows what a mod adds and which game code it patches.";
+               "wiki_search finds what a mod's content is and how it works; lookup_def gives exact data for a named thing, or with kind=mod which game code a mod patches.";
     }
 }

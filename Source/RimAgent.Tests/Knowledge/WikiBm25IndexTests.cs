@@ -59,6 +59,26 @@ public class WikiBm25IndexTests
         }
     ];
 
+    [TestCase("commanding", "command")]
+    [TestCase("milians", "milian")]
+    public void InflectedEnglishWordsMatchTheirBaseForm(string written, string searched)
+    {
+        var index = new WikiBm25Index([new WikiDocument { Title = "Suit", Overview = $"An armor for {written} units." }]);
+
+        Assert.That(index.Search(searched, 1), Has.Count.EqualTo(1));
+        Assert.That(WikiBm25Index.Tokenize("string king"), Is.EqualTo((string[])["string", "king"]));
+    }
+
+    [Test]
+    public async Task LexicalJudgeReturnsAsManyResultsAsRequested()
+    {
+        var index = new WikiBm25Index([.. Enumerable.Range(0, 20).Select(i => new WikiDocument { Title = "Entry " + (char)('A' + i), Overview = "Commands a squad." })]);
+
+        WikiMultiHopResult result = await new WikiSag2Retriever(index, queryExpander: null).RetrieveMultiHopAsync("squad", topK: 10, maxHops: 1);
+
+        Assert.That(result.EvidenceBlocks, Has.Count.EqualTo(10));
+    }
+
     [Test]
     public void TokenizeFoldsTraditionalChineseAndEmitsBigrams()
     {

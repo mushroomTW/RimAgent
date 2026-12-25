@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  lookup_def 真模型實測的啟動標記（LookupDefExperiment.cs）。內容不會被讀取，只看檔案是否存在。
+  wiki_search 與 lookup_def 分工真模型實測的啟動標記（LookupDefExperiment.cs）。
+  根節點可加 model="供應商:模型" 覆寫受測模型、rounds="輪數"（預設 1）；companion 要含 Ancot.MiliraRace 與它的相依模組。
   run_test_cycle 的 seed_config 要同時帶入：
     1. 本檔
     2. 玩家 Config 裡的 Mod_RimAgent_RimAgentMod.xml（模型照玩家設定；模式與自主任務由實驗在記憶體裡改）

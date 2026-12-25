@@ -71,7 +71,7 @@
 | 地圖截圖與總覽 | `view_map` 類工具 | `MapShotTests`、`MapOverviewToolsTests`；遊戲內 `MapViewCheck` |
 | 房型藍圖 | `place_blueprint shape=layout` | `BuildToolsTests`；遊戲內 `LayoutCheck`、`ShipLayoutCheck`（截圖） |
 | 腳本工具 `run_script` | 模型呼叫 | `ScriptToolsTests`；遊戲內 `VisionScriptCheck` |
-| 知識庫 `wiki_search`／`wiki_read`（SAG2；自動收錄啟用模組的 Def 說明、任務與事件文字、介面說明） | 自動；Wiki 與筆記在 `AgentPack/Knowledge/`、`<存檔資料夾>/RimAgent/Knowledge/`，模組內容第一次查詢時從遊戲讀取 | `ModKnowledgeTests`、`WikiBm25IndexTests`；遊戲內 `StartupTests.ActiveModContentIsIndexedForWikiSearch`（加載 Milira Race 時多驗實際內容） |
+| 知識庫 `wiki_search`／`wiki_read`（SAG2；自動收錄啟用模組的 Def 說明與研究／製作／生態區關聯、任務與事件文字、介面說明） | 自動；Wiki 與筆記在 `AgentPack/Knowledge/`、`<存檔資料夾>/RimAgent/Knowledge/`，模組內容第一次查詢時從遊戲讀取 | `ModKnowledgeTests`、`WikiBm25IndexTests`；遊戲內 `StartupTests.ActiveModContentIsIndexedForWikiSearch`（加載 Milira Race 時多驗實際內容）、`ModKnowledgeRelatesWildlifeToBiomes` |
 | 技能 `load_skill`（AF AgentSkillsProvider） | `AgentPack/Skills/` | `AgentPackTests` |
 | 子代理（寫入走 `delegate_task`；唯讀走 AF 背景代理，LoopAgent 等任務收尾） | `AgentPack/SubAgents/` | `SubagentTests` |
 | 記憶 | 模型呼叫記憶工具 | `MemoryScopeTests`、`WebAndMemoryTests` |

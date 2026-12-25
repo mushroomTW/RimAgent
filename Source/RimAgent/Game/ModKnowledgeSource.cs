@@ -22,11 +22,12 @@ internal static class ModKnowledgeSource
         ModContentPack? self = LoadedModManager.GetMod<RimAgentMod>()?.Content;
         List<ModContentPack> mods = [.. LoadedModManager.RunningModsListForReading.Where(m => !m.IsOfficialMod && m != self)];
         ILookup<string, OriginalText> originals = OriginalTexts().ToLookup(o => o.DefName, StringComparer.Ordinal);
-        return ModKnowledgeBuilder.Build(mods.SelectMany(m => DefTexts(m, originals)), InterfaceTexts(mods));
+        RecipeLinks recipes = RecipeLinks.FromDatabase();
+        return ModKnowledgeBuilder.Build(mods.SelectMany(m => DefTexts(m, originals, recipes)), InterfaceTexts(mods));
     }
 
-    private static IEnumerable<ModDefText> DefTexts(ModContentPack mod, ILookup<string, OriginalText> originals) =>
-        mod.AllDefs.Where(d => IsGameplayDef(d) && IsInUse(d)).Select(d => Describe(mod, d, originals)).OfType<ModDefText>();
+    private static IEnumerable<ModDefText> DefTexts(ModContentPack mod, ILookup<string, OriginalText> originals, RecipeLinks recipes) =>
+        mod.AllDefs.Where(d => IsGameplayDef(d) && IsInUse(d)).Select(d => Describe(mod, d, originals, recipes)).OfType<ModDefText>();
 
     // 同名 Def 只有最後載入的進 DefDatabase，被取代的仍留在原模組的 AllDefs。
     private static bool IsInUse(Def def) => GenDefDatabase.GetDefSilentFail(DatabaseType(def.GetType()), def.defName, specialCaseForSoundDefs: false) == def;
@@ -42,7 +43,7 @@ internal static class ModKnowledgeSource
         return result;
     }
 
-    private static ModDefText? Describe(ModContentPack mod, Def def, ILookup<string, OriginalText> originals)
+    private static ModDefText? Describe(ModContentPack mod, Def def, ILookup<string, OriginalText> originals, RecipeLinks recipes)
     {
         try
         {
@@ -50,12 +51,39 @@ internal static class ModKnowledgeSource
             return new ModDefText(
                 mod.Name, def.GetType().Name, def.defName, Label(def).StripTags(), Text(def).StripTags(),
                 (original.Find(o => o.IsLabel)?.Value ?? string.Empty).StripTags(),
-                string.Join('\n', original.Where(o => !o.IsLabel).Select(o => o.Value)).StripTags());
+                string.Join('\n', original.Where(o => !o.IsLabel).Select(o => o.Value)).StripTags(),
+                Relations(mod, def, recipes), Category(def));
         }
         catch (Exception ex)
         {
             Log.Warning($"[RimAgent] Skipped {def.defName} from {mod.Name} in the knowledge index: {ex.GetType().Name}: {ex.Message}");
             return null;
+        }
+    }
+
+    /// <summary>說明常只寫專有名稱，不寫「這是裝備」；補上英文類別與遊戲語言的分類名稱，用類別才搜得到。</summary>
+    private static string Category(Def def)
+    {
+        if (def is not ThingDef thing) return string.Empty;
+        string kind = thing switch
+        {
+            { IsApparel: true } => "equipment, apparel",
+            { IsWeapon: true } => "equipment, weapon",
+            _ => thing.category.ToString().ToLowerInvariant()
+        };
+        return string.Join(", ", (thing.thingCategories ?? []).Select(c => c.label).Where(l => !l.NullOrEmpty()).Prepend(kind).Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static List<ModRelation> Relations(ModContentPack mod, Def def, RecipeLinks recipes)
+    {
+        try
+        {
+            return [.. ModKnowledgeRelations.Of(def, recipes)];
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"[RimAgent] Skipped the relations of {def.defName} from {mod.Name} in the knowledge index: {ex.GetType().Name}: {ex.Message}");
+            return [];
         }
     }
 

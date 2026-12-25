@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace RimAgent.Knowledge;
 
-public sealed record ModDefText(string ModName, string Kind, string DefName, string Label, string Text, string OriginalLabel = "", string OriginalText = "");
+public sealed record ModDefText(string ModName, string Kind, string DefName, string Label, string Text, string OriginalLabel = "", string OriginalText = "", IReadOnlyList<ModRelation>? Relations = null, string Category = "");
+
+public sealed record ModRelation(string Name, IReadOnlyList<string> Targets);
 
 public sealed record ModInterfaceText(string ModName, string Key, string Text, string OriginalText = "");
 
@@ -14,6 +17,7 @@ public static class ModKnowledgeBuilder
 {
     private const int MinInterfaceChars = 50;
     private const int MinInterfaceCjkChars = 20;
+    private const int MaxRelationTargets = 12;
     private const string OriginalHeading = "Original text";
 
     public static IReadOnlyList<WikiDocument> Build(IEnumerable<ModDefText> defs, IEnumerable<ModInterfaceText> interfaceTexts)
@@ -45,12 +49,25 @@ public static class ModKnowledgeBuilder
             Title = hasLabel ? $"{label} ({id})" : id,
             // 同名的 Def 不登記別名，wiki_read 才會列出候選而不是任選一個。
             Aliases = [.. Labels(def).Where(l => !sharedLabels.Contains(l)), .. sharedDefNames.Contains(def.DefName) ? (string[])[] : [def.DefName]],
-            Infobox = new Dictionary<string, string>(StringComparer.Ordinal) { ["Mod"] = def.ModName, ["Type"] = def.Kind },
-            Overview = def.Text.Trim(),
+            Infobox = Infobox(def),
+            // 放在 Overview 而不另開段落：多跳檢索只從命中的區塊往外連，說明命中時才能一併連到關聯條目。
+            Overview = string.Join('\n', RelationLines(def).Prepend(def.Text.Trim())),
             Sections = IsTranslated(def.Text, def.OriginalText) ? [new WikiSection { Heading = OriginalHeading, Content = def.OriginalText.Trim() }] : [],
             IsModContent = true
         };
     }
+
+    private static Dictionary<string, string> Infobox(ModDefText def)
+    {
+        var infobox = new Dictionary<string, string>(StringComparer.Ordinal) { ["Mod"] = def.ModName, ["Type"] = def.Kind };
+        if (def.Category.Length > 0) infobox["Category"] = def.Category;
+        return infobox;
+    }
+
+    private static IEnumerable<string> RelationLines(ModDefText def) =>
+        (def.Relations ?? []).Where(r => r.Targets.Count > 0).Select(r =>
+            $"{r.Name}: {string.Join(", ", r.Targets.Take(MaxRelationTargets))}"
+            + (r.Targets.Count > MaxRelationTargets ? string.Create(CultureInfo.InvariantCulture, $" and {r.Targets.Count - MaxRelationTargets} more") : string.Empty));
 
     private static WikiDocument ToInterfaceDocument(IGrouping<string, ModInterfaceText> mod) => new()
     {
